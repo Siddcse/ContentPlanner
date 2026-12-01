@@ -227,7 +227,12 @@ export default function AdminMonitoringPage() {
               </div>
               <Select value={employeeFilter} onValueChange={(v) => setEmployeeFilter(v ?? 'all')}>
                 <SelectTrigger>
-                  <SelectValue placeholder="All Employees" />
+                  <SelectValue>
+                    {employeeFilter === 'all'
+                      ? 'All Employees'
+                      : employeeStats.find((r) => r.employee._id === employeeFilter)?.employee
+                          .name || 'Employee'}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Employees</SelectItem>
@@ -240,7 +245,14 @@ export default function AdminMonitoringPage() {
               </Select>
               <Select value={clientFilter} onValueChange={(v) => setClientFilter(v ?? 'all')}>
                 <SelectTrigger>
-                  <SelectValue placeholder="All Companies" />
+                  <SelectValue>
+                    {clientFilter === 'all'
+                      ? 'All Companies'
+                      : (() => {
+                          const cl = companyStats.find((r) => r.client._id === clientFilter)?.client;
+                          return cl ? cl.companyName || cl.name : 'Company';
+                        })()}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Companies</SelectItem>
@@ -253,7 +265,9 @@ export default function AdminMonitoringPage() {
               </Select>
               <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'all')}>
                 <SelectTrigger>
-                  <SelectValue placeholder="All Statuses" />
+                  <SelectValue className="capitalize">
+                    {statusFilter === 'all' ? 'All Statuses' : statusFilter.replace('_', ' ')}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Statuses</SelectItem>
@@ -316,7 +330,7 @@ export default function AdminMonitoringPage() {
                           }}
                         >
                           <SelectTrigger className="h-8 w-44 text-xs">
-                            <SelectValue placeholder="Assign employee" />
+                            <SelectValue>{task.assignedTo?.name || 'Assign employee'}</SelectValue>
                           </SelectTrigger>
                           <SelectContent>
                             {employeeStats.map((row) => (

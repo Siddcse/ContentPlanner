@@ -321,7 +321,14 @@ export default function EmployeeWorkspacePage() {
           </div>
           <Select value={clientFilter} onValueChange={(v) => setClientFilter(v ?? 'all')}>
             <SelectTrigger>
-              <SelectValue placeholder="All Companies" />
+              <SelectValue>
+                {clientFilter === 'all'
+                  ? 'All Companies'
+                  : (() => {
+                      const cl = assignedClients.find((c) => c._id === clientFilter);
+                      return cl ? cl.companyName || cl.name : 'Company';
+                    })()}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Companies</SelectItem>
@@ -334,7 +341,9 @@ export default function EmployeeWorkspacePage() {
           </Select>
           <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'all')}>
             <SelectTrigger>
-              <SelectValue placeholder="All Work Statuses" />
+              <SelectValue className="capitalize">
+                {statusFilter === 'all' ? 'All Statuses' : statusFilter.replace('_', ' ')}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Statuses</SelectItem>
@@ -348,7 +357,9 @@ export default function EmployeeWorkspacePage() {
           </Select>
           <Select value={priorityFilter} onValueChange={(v) => setPriorityFilter(v ?? 'all')}>
             <SelectTrigger>
-              <SelectValue placeholder="All Priorities" />
+              <SelectValue className="capitalize">
+                {priorityFilter === 'all' ? 'All Priorities' : priorityFilter}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Priorities</SelectItem>
