@@ -621,7 +621,7 @@ export function ImportHtmlDialog({
                           </Select>
                         </div>
                         <div>
-                          <Label className="text-xs text-slate-500">Content Pillar</Label>
+                          <Label className="text-xs text-slate-500">Content Goal</Label>
                           <Input
                             value={post.contentPillar || ''}
                             onChange={(e) =>

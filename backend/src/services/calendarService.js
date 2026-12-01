@@ -5,7 +5,7 @@ const ApiError = require('../utils/ApiError');
  * Get calendar events (posts with scheduledDate), filterable.
  */
 const getCalendarEvents = async (agencyId, filters = {}, user = null) => {
-  const query = { agencyId, scheduledDate: { $exists: true, $ne: null } };
+  const query = { agencyId, isDeleted: { $ne: true }, scheduledDate: { $exists: true, $ne: null } };
 
   if (user?.role === 'team_member') {
     query.$or = [

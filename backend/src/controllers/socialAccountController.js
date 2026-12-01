@@ -4,7 +4,8 @@ const catchAsync = require('../utils/catchAsync');
 const getSocialAccounts = catchAsync(async (req, res) => {
   const accounts = await socialAccountService.getSocialAccounts(
     req.agencyId,
-    req.query.clientId
+    req.query.clientId,
+    req.user
   );
 
   res.status(200).json({

@@ -113,6 +113,18 @@ export const postsApi = {
     const res = await api.delete(`/posts/${id}`);
     return res.data;
   },
+  bulkDeletePosts: async (ids: string[]) => {
+    const res = await api.post('/posts/bulk-delete', { ids });
+    return res.data;
+  },
+  restorePosts: async (ids: string[]) => {
+    const res = await api.post('/posts/restore', { ids });
+    return res.data;
+  },
+  permanentDeletePosts: async (ids: string[]) => {
+    const res = await api.post('/posts/permanent-delete', { ids });
+    return res.data;
+  },
   updatePostStatus: async (id: string, status: string) => {
     const res = await api.patch(`/posts/${id}/status`, { status });
     return res.data;

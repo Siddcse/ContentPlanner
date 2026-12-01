@@ -16,7 +16,7 @@ const getClients = catchAsync(async (req, res) => {
 });
 
 const getClient = catchAsync(async (req, res) => {
-  const client = await clientService.getClient(req.params.id, req.user.agencyId);
+  const client = await clientService.getClient(req.params.id, req.user.agencyId, req.user);
 
   res.status(200).json({
     success: true,

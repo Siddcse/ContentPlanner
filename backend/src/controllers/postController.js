@@ -116,11 +116,56 @@ const deletePost = catchAsync(async (req, res) => {
   const existing = await postService.getPost(req.params.id, req.user.agencyId);
   await ensurePostAccess(existing, req.user);
 
-  await postService.deletePost(req.params.id, req.user.agencyId);
+  await postService.deletePost(req.params.id, req.user.agencyId, req.user);
 
   res.status(200).json({
     success: true,
-    message: 'Post deleted successfully',
+    message: 'Post moved to Trash',
+  });
+});
+
+const bulkDeletePosts = catchAsync(async (req, res) => {
+  const { ids } = req.body;
+  const result = await postService.bulkDeletePosts(
+    ids,
+    req.user.agencyId,
+    req.user
+  );
+
+  res.status(200).json({
+    success: true,
+    data: result,
+    message: `${result.deletedCount} post(s) moved to Trash`,
+  });
+});
+
+const restorePosts = catchAsync(async (req, res) => {
+  const { ids } = req.body;
+  const result = await postService.restorePosts(
+    ids,
+    req.user.agencyId,
+    req.user
+  );
+
+  res.status(200).json({
+    success: true,
+    data: result,
+    message: `${result.restoredCount} post(s) restored`,
+  });
+});
+
+const permanentDeletePosts = catchAsync(async (req, res) => {
+  const { ids } = req.body;
+  const result = await postService.permanentDeletePosts(
+    ids,
+    req.user.agencyId,
+    req.user
+  );
+
+  res.status(200).json({
+    success: true,
+    data: result,
+    message: `${result.deletedCount} post(s) permanently deleted`,
   });
 });
 
@@ -161,6 +206,9 @@ module.exports = {
   createPost,
   updatePost,
   deletePost,
+  bulkDeletePosts,
+  restorePosts,
+  permanentDeletePosts,
   updatePostStatus,
   submitForApproval,
 };

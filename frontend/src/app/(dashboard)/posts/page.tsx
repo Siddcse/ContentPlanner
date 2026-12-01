@@ -16,6 +16,7 @@ import {
   FileText,
   Loader2,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
   X,
@@ -39,6 +40,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -175,6 +177,9 @@ export default function PostsPage() {
 
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
   const [deleteTarget, setDeleteTarget] = useState<PostListItem | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<'active' | 'trash'>('active');
   const [importOpen, setImportOpen] = useState(false);
   const currentUser = useAuthStore((state) => state.user);
   const isAdmin = currentUser?.role === 'agency_admin';
@@ -212,6 +217,7 @@ export default function PostsPage() {
         platform: platformFilter,
         status: statusFilter,
         date: dateFilter,
+        viewMode,
       },
     ],
     queryFn: () =>
@@ -224,20 +230,88 @@ export default function PostsPage() {
         platform: platformFilter !== 'all' ? platformFilter : undefined,
         status: statusFilter !== 'all' ? statusFilter : undefined,
         date: dateFilter || undefined,
+        onlyDeleted: viewMode === 'trash' ? true : undefined,
       }),
   });
 
+  const invalidateAllPlanQueries = () => {
+    queryClient.invalidateQueries({ queryKey: ['posts'] });
+    queryClient.invalidateQueries({ queryKey: ['calendar'] });
+    queryClient.invalidateQueries({ queryKey: ['work'] });
+    queryClient.invalidateQueries({ queryKey: ['reports'] });
+  };
+
+  const restoreMutation = useMutation({
+    mutationFn: (ids: string[]) => postsApi.restorePosts(ids),
+    onSuccess: (res, ids) => {
+      const count = res?.data?.restoredCount ?? ids.length;
+      toast.success(`${count} content plan(s) restored`);
+      setSelectedIds([]);
+      invalidateAllPlanQueries();
+    },
+    onError: (error) => {
+      toast.error(extractErrorMessage(error, 'Failed to restore content plan(s)'));
+    },
+  });
+
+  const showUndoToast = (deletedIds: string[], label: string) => {
+    toast(
+      (t) => (
+        <div className="flex items-center gap-3 text-sm">
+          <span>{label}</span>
+          <button
+            type="button"
+            onClick={() => {
+              toast.dismiss(t.id);
+              restoreMutation.mutate(deletedIds);
+            }}
+            className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-700"
+          >
+            Undo
+          </button>
+        </div>
+      ),
+      { duration: 8000 }
+    );
+  };
+
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => postsApi.deletePost(id),
-    onSuccess: () => {
-      toast.success('Content plan deleted');
+    mutationFn: (id: string) =>
+      viewMode === 'trash'
+        ? postsApi.permanentDeletePosts([id])
+        : postsApi.deletePost(id),
+    onSuccess: (_res, id) => {
       setDeleteTarget(null);
-      queryClient.invalidateQueries({ queryKey: ['posts'] });
-      queryClient.invalidateQueries({ queryKey: ['calendar'] });
-      queryClient.invalidateQueries({ queryKey: ['reports'] });
+      invalidateAllPlanQueries();
+      if (viewMode === 'trash') {
+        toast.success('Content plan permanently deleted');
+      } else {
+        showUndoToast([id], 'Moved to Trash');
+      }
     },
     onError: (error) => {
       toast.error(extractErrorMessage(error, 'Failed to delete content plan'));
+    },
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: (ids: string[]) =>
+      viewMode === 'trash'
+        ? postsApi.permanentDeletePosts(ids)
+        : postsApi.bulkDeletePosts(ids),
+    onSuccess: (res, ids) => {
+      const count = res?.data?.deletedCount ?? ids.length;
+      setSelectedIds([]);
+      setBulkDeleteOpen(false);
+      invalidateAllPlanQueries();
+      if (viewMode === 'trash') {
+        toast.success(`${count} content plan(s) permanently deleted`);
+      } else {
+        showUndoToast(ids, `${count} plan(s) moved to Trash`);
+      }
+    },
+    onError: (error) => {
+      toast.error(extractErrorMessage(error, 'Failed to delete selected plans'));
     },
   });
 
@@ -301,6 +375,23 @@ export default function PostsPage() {
     setExpandedCards((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
+  const allVisibleSelected =
+    posts.length > 0 && posts.every((p: PostListItem) => selectedIds.includes(p._id));
+
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(posts.map((p: PostListItem) => p._id));
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -318,6 +409,25 @@ export default function PostsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant={viewMode === 'trash' ? 'default' : 'outline'}
+            onClick={() => {
+              setViewMode((prev) => (prev === 'trash' ? 'active' : 'trash'));
+              setSelectedIds([]);
+              setPage(1);
+            }}
+            className={cn(
+              'h-9 gap-2',
+              viewMode === 'trash'
+                ? 'bg-rose-600 text-white hover:bg-rose-700'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+            )}
+          >
+            <Trash2 className="h-4 w-4" />
+            {viewMode === 'trash' ? 'Exit Trash' : 'Trash'}
+          </Button>
+
           {isAdmin && (
             <Button
               type="button"
@@ -471,18 +581,48 @@ export default function PostsPage() {
       ) : posts.length === 0 ? (
         <Card className="border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <CardContent className="flex flex-col items-center justify-center px-6 py-14 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-600">
-              <FileText className="h-6 w-6" />
+            <div
+              className={cn(
+                'flex h-12 w-12 items-center justify-center rounded-full',
+                viewMode === 'trash'
+                  ? 'bg-rose-50 text-rose-600'
+                  : 'bg-blue-50 text-blue-600'
+              )}
+            >
+              {viewMode === 'trash' ? (
+                <Trash2 className="h-6 w-6" />
+              ) : (
+                <FileText className="h-6 w-6" />
+              )}
             </div>
             <h3 className="mt-3 text-base font-semibold text-slate-900">
-              {hasFilters ? 'No matching content plans' : 'No content plans yet'}
+              {viewMode === 'trash'
+                ? 'Trash is empty'
+                : hasFilters
+                ? 'No matching content plans'
+                : 'No content plans yet'}
             </h3>
             <p className="mt-1 max-w-sm text-sm text-slate-500">
-              {hasFilters
+              {viewMode === 'trash'
+                ? 'Deleted content plans will appear here so you can restore or permanently delete them.'
+                : hasFilters
                 ? 'Try adjusting your search or filter criteria.'
                 : 'Create your first social media content plan to start organizing your schedule.'}
             </p>
-            {hasFilters ? (
+            {viewMode === 'trash' ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setViewMode('active');
+                  setSelectedIds([]);
+                  setPage(1);
+                }}
+                className="mt-4"
+              >
+                Back to Active Plans
+              </Button>
+            ) : hasFilters ? (
               <Button variant="outline" size="sm" onClick={clearFilters} className="mt-4">
                 Clear Filters
               </Button>
@@ -499,6 +639,59 @@ export default function PostsPage() {
         </Card>
       ) : (
         <div className="space-y-6">
+          {/* Bulk Selection Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-700">
+              <Checkbox
+                checked={allVisibleSelected}
+                onCheckedChange={toggleSelectAllVisible}
+              />
+              <span>
+                Select All ({posts.length})
+              </span>
+            </label>
+
+            {selectedIds.length > 0 && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-slate-500">
+                  {selectedIds.length} selected
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedIds([])}
+                  className="h-8 text-xs text-slate-600"
+                >
+                  Clear
+                </Button>
+                {viewMode === 'trash' && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={restoreMutation.isPending}
+                    onClick={() => restoreMutation.mutate(selectedIds)}
+                    className="h-8 gap-1.5 bg-emerald-600 text-xs text-white hover:bg-emerald-700"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Restore Selected ({selectedIds.length})
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setBulkDeleteOpen(true)}
+                  className="h-8 gap-1.5 bg-rose-600 text-xs text-white hover:bg-rose-700"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {viewMode === 'trash'
+                    ? `Delete Permanently (${selectedIds.length})`
+                    : `Delete Selected (${selectedIds.length})`}
+                </Button>
+              </div>
+            )}
+          </div>
+
           {weekGroups.map((group) => (
             <div key={group.key} className="space-y-3">
               {/* Week Divider Banner */}
@@ -557,6 +750,17 @@ export default function PostsPage() {
                           className="flex cursor-pointer items-center justify-between gap-3.5 px-4 py-3.5 sm:px-5"
                         >
                           <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => e.stopPropagation()}
+                              className="flex shrink-0 items-center"
+                            >
+                              <Checkbox
+                                checked={selectedIds.includes(post._id)}
+                                onCheckedChange={() => toggleSelectOne(post._id)}
+                                aria-label={`Select ${post.title}`}
+                              />
+                            </div>
                             {/* Left Date Square */}
                             <div
                               className={cn(
@@ -645,7 +849,6 @@ export default function PostsPage() {
                                 <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
                                   <Building2 className="h-3 w-3 text-slate-400" />
                                   {clientName}
-                                  {post.deptLead ? ` · ${post.deptLead}` : ''}
                                   {assignee ? ` · ${assignee.name}` : ''}
                                 </span>
                               </div>
@@ -683,7 +886,7 @@ export default function PostsPage() {
                                   </div>
                                   <div>
                                     <span className="text-[11px] font-medium text-slate-400">
-                                      Content Pillar
+                                      Content Goal
                                     </span>
                                     <p className="mt-0.5 font-semibold text-slate-800">
                                       {post.contentPillar || '—'}
@@ -691,7 +894,7 @@ export default function PostsPage() {
                                   </div>
                                   <div>
                                     <span className="text-[11px] font-medium text-slate-400">
-                                      Pillar Subtype
+                                      Target Audience
                                     </span>
                                     <p className="mt-0.5 font-semibold text-slate-800">
                                       {post.contentPillarSubtype || '—'}
@@ -703,14 +906,6 @@ export default function PostsPage() {
                                     </span>
                                     <p className="mt-0.5 font-semibold text-slate-800">
                                       {post.contentFormat || post.postType || '—'}
-                                    </p>
-                                  </div>
-                                  <div>
-                                    <span className="text-[11px] font-medium text-slate-400">
-                                      Doctor / Dept Lead
-                                    </span>
-                                    <p className="mt-0.5 font-semibold text-slate-800">
-                                      {post.deptLead || '—'}
                                     </p>
                                   </div>
                                   <div>
@@ -819,6 +1014,19 @@ export default function PostsPage() {
                                 </div>
 
                                 <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-2.5">
+                                  {viewMode === 'trash' && (
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      disabled={restoreMutation.isPending}
+                                      onClick={() => restoreMutation.mutate([post._id])}
+                                      className="h-8 gap-1 border-emerald-200 text-xs text-emerald-700 hover:bg-emerald-50"
+                                    >
+                                      <RotateCcw className="h-3.5 w-3.5" />
+                                      Restore
+                                    </Button>
+                                  )}
                                   <Button
                                     type="button"
                                     variant="outline"
@@ -827,7 +1035,7 @@ export default function PostsPage() {
                                     className="h-8 gap-1 border-rose-200 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
-                                    Delete
+                                    {viewMode === 'trash' ? 'Delete Permanently' : 'Delete'}
                                   </Button>
                                   <Button
                                     type="button"
@@ -910,6 +1118,47 @@ export default function PostsPage() {
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
               Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk Delete Confirmation Dialog */}
+      <AlertDialog open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {viewMode === 'trash'
+                ? 'Permanently Delete Content Plans'
+                : 'Move Selected Content Plans to Trash'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {viewMode === 'trash' ? (
+                <>
+                  Are you sure you want to <strong>permanently delete {selectedIds.length}</strong> content plan(s)? This cannot be undone.
+                </>
+              ) : (
+                <>
+                  <strong>{selectedIds.length}</strong> selected content plan(s) will be moved to Trash. You can Undo immediately or restore them anytime from Trash.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={bulkDeleteMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => bulkDeleteMutation.mutate(selectedIds)}
+              disabled={bulkDeleteMutation.isPending}
+              className="bg-rose-600 text-white hover:bg-rose-700"
+            >
+              {bulkDeleteMutation.isPending && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
+              {viewMode === 'trash'
+                ? `Delete Permanently (${selectedIds.length})`
+                : `Move ${selectedIds.length} to Trash`}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

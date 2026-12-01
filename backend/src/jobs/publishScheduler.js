@@ -11,6 +11,7 @@ const startPublishScheduler = () => {
     try {
       const duePosts = await Post.find({
         status: 'scheduled',
+        isDeleted: { $ne: true },
         scheduledDate: { $lte: new Date() },
       }).limit(20);
 

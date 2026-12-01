@@ -4,9 +4,27 @@ const ApiError = require('../utils/ApiError');
 /**
  * Get social accounts for an agency, optionally filtered by clientId.
  */
-const getSocialAccounts = async (agencyId, clientId) => {
+const getSocialAccounts = async (agencyId, clientId, user = null) => {
   const query = { agencyId };
-  if (clientId) {
+
+  if (user?.role === 'team_member') {
+    const assignedClients = await Client.find({
+      agencyId,
+      assignedMembers: user._id,
+      status: { $ne: 'archived' },
+    })
+      .select('_id')
+      .lean();
+    const assignedIds = assignedClients.map((c) => c._id.toString());
+    if (clientId) {
+      if (!assignedIds.includes(String(clientId))) {
+        return [];
+      }
+      query.clientId = clientId;
+    } else {
+      query.clientId = { $in: assignedClients.map((c) => c._id) };
+    }
+  } else if (clientId) {
     query.clientId = clientId;
   }
 

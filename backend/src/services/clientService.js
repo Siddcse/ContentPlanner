@@ -30,8 +30,13 @@ const getClients = async (agencyId, queryStr = {}, user = null) => {
 /**
  * Get a single client by ID, scoped to agency.
  */
-const getClient = async (id, agencyId) => {
-  const client = await Client.findOne({ _id: id, agencyId }).populate(
+const getClient = async (id, agencyId, user = null) => {
+  const filter = { _id: id, agencyId };
+  if (user?.role === 'team_member') {
+    filter.assignedMembers = user._id;
+  }
+
+  const client = await Client.findOne(filter).populate(
     'assignedMembers',
     'name email avatar role status'
   );

@@ -371,25 +371,25 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                 )}
               </div>
 
-              {/* C & D: Content Pillar & Subtype */}
+              {/* C & D: Content Goal & Target Audience */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="contentPillar" className="text-sm font-medium text-slate-700">
-                    Content Pillar
+                    Content Goal
                   </Label>
                   <Input
                     id="contentPillar"
-                    placeholder="e.g., Pillar 1: Doctor Diaries"
+                    placeholder="e.g., Awareness, Engagement, Leads & Bookings"
                     {...register('contentPillar')}
                   />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="contentPillarSubtype" className="text-sm font-medium text-slate-700">
-                    Content Pillar Subtype
+                    Target Audience
                   </Label>
                   <Input
                     id="contentPillarSubtype"
-                    placeholder="e.g., Cardiology / Brand Storytelling"
+                    placeholder="e.g., Brides & Wedding Planners, Ages 25-40"
                     {...register('contentPillarSubtype')}
                   />
                 </div>

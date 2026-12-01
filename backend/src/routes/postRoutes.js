@@ -12,6 +12,24 @@ const {
 
 router.use(protect, ensureAgencyAccess);
 
+router.post(
+  '/bulk-delete',
+  authorize('agency_admin', 'team_member'),
+  postController.bulkDeletePosts
+);
+
+router.post(
+  '/restore',
+  authorize('agency_admin', 'team_member'),
+  postController.restorePosts
+);
+
+router.post(
+  '/permanent-delete',
+  authorize('agency_admin', 'team_member'),
+  postController.permanentDeletePosts
+);
+
 router
   .route('/')
   .get(postController.getPosts)

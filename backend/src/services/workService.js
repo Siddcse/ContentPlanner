@@ -37,6 +37,7 @@ const getMyWorkspaceTasks = async (user, query = {}) => {
 
   const postFilter = {
     agencyId,
+    isDeleted: { $ne: true },
     assignedTo: userId,
   };
 
@@ -225,7 +226,7 @@ const getAdminMonitoring = async (agencyId, query = {}) => {
       .select('name companyName assignedMembers')
       .sort('name')
       .lean(),
-    Post.find({ agencyId })
+    Post.find({ agencyId, isDeleted: { $ne: true } })
       .populate('clientId', 'name companyName')
       .populate('assignedTo', 'name email profession')
       .populate('importBatchId', 'campaignName dateRange')

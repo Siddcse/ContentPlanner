@@ -24,11 +24,47 @@ const buildDateFilter = (query = {}) => {
 };
 
 /**
+ * Build an optional team_member scope for posts and clients.
+ */
+const buildEmployeeScope = async (agencyId, user) => {
+  if (user?.role !== 'team_member') {
+    return { postScope: {}, clientCountFilter: { agencyId, status: { $ne: 'archived' } } };
+  }
+
+  const assignedClients = await Client.find({
+    agencyId,
+    assignedMembers: user._id,
+    status: { $ne: 'archived' },
+  })
+    .select('_id')
+    .lean();
+
+  const clientIds = assignedClients.map((c) => c._id);
+  const userObjectId = new mongoose.Types.ObjectId(user._id);
+
+  return {
+    postScope: {
+      $or: [
+        { assignedTo: userObjectId },
+        { createdBy: userObjectId },
+        ...(clientIds.length > 0 ? [{ clientId: { $in: clientIds } }] : []),
+      ],
+    },
+    clientCountFilter: {
+      agencyId,
+      assignedMembers: user._id,
+      status: { $ne: 'archived' },
+    },
+  };
+};
+
+/**
  * Get overview report – aggregate counts, failed publishing count, and 6-month trend.
  */
-const getOverview = async (agencyId, query = {}) => {
+const getOverview = async (agencyId, query = {}, user = null) => {
   const dateFilter = buildDateFilter(query);
   const agencyObjectId = new mongoose.Types.ObjectId(agencyId);
+  const { postScope, clientCountFilter } = await buildEmployeeScope(agencyId, user);
 
   const sixMonthsAgo = new Date();
   sixMonthsAgo.setUTCMonth(sixMonthsAgo.getUTCMonth() - 5);
@@ -43,16 +79,18 @@ const getOverview = async (agencyId, query = {}) => {
     monthlyTrend,
   ] = await Promise.all([
     Post.aggregate([
-      { $match: { agencyId: agencyObjectId, ...dateFilter } },
+      { $match: { agencyId: agencyObjectId, isDeleted: { $ne: true }, ...postScope, ...dateFilter } },
       { $group: { _id: '$status', count: { $sum: 1 } } },
     ]),
-    Client.countDocuments({ agencyId, status: { $ne: 'archived' } }),
+    Client.countDocuments(clientCountFilter),
     Approval.countDocuments({ agencyId, ...dateFilter }),
     PublishingLog.countDocuments({ agencyId, status: 'failed', ...dateFilter }),
     Post.aggregate([
       {
         $match: {
           agencyId: agencyObjectId,
+          isDeleted: { $ne: true },
+          ...postScope,
           createdAt: { $gte: sixMonthsAgo },
         },
       },
@@ -122,11 +160,12 @@ const getOverview = async (agencyId, query = {}) => {
 /**
  * Get per-client report with post counts.
  */
-const getClientReport = async (agencyId, query = {}) => {
+const getClientReport = async (agencyId, query = {}, user = null) => {
   const dateFilter = buildDateFilter(query);
+  const { postScope } = await buildEmployeeScope(agencyId, user);
 
   const report = await Post.aggregate([
-    { $match: { agencyId: new mongoose.Types.ObjectId(agencyId), ...dateFilter } },
+    { $match: { agencyId: new mongoose.Types.ObjectId(agencyId), isDeleted: { $ne: true }, ...postScope, ...dateFilter } },
     {
       $group: {
         _id: '$clientId',
@@ -172,11 +211,12 @@ const getClientReport = async (agencyId, query = {}) => {
 /**
  * Get per-platform report with post counts.
  */
-const getPlatformReport = async (agencyId, query = {}) => {
+const getPlatformReport = async (agencyId, query = {}, user = null) => {
   const dateFilter = buildDateFilter(query);
+  const { postScope } = await buildEmployeeScope(agencyId, user);
 
   const report = await Post.aggregate([
-    { $match: { agencyId: new mongoose.Types.ObjectId(agencyId), ...dateFilter } },
+    { $match: { agencyId: new mongoose.Types.ObjectId(agencyId), isDeleted: { $ne: true }, ...postScope, ...dateFilter } },
     { $unwind: '$platforms' },
     {
       $group: {

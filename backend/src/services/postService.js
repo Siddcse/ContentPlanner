@@ -1,4 +1,4 @@
-const { Post, Client } = require('../models');
+const { Post, Client, WorkActivity } = require('../models');
 const ApiError = require('../utils/ApiError');
 const ApiFeatures = require('../utils/apiFeatures');
 
@@ -8,6 +8,14 @@ const ApiFeatures = require('../utils/apiFeatures');
 const getPosts = async (agencyId, queryStr = {}) => {
   const cleanQuery = { ...queryStr };
   const baseFilter = { agencyId };
+
+  if (cleanQuery.onlyDeleted === 'true' || cleanQuery.onlyDeleted === true) {
+    baseFilter.isDeleted = true;
+    delete cleanQuery.onlyDeleted;
+  } else {
+    baseFilter.isDeleted = { $ne: true };
+    delete cleanQuery.onlyDeleted;
+  }
 
   // Map `platform` query param to `platforms` array field
   if (cleanQuery.platform) {
@@ -146,14 +154,109 @@ const updatePost = async (id, data, agencyId) => {
 /**
  * Delete a post.
  */
-const deletePost = async (id, agencyId) => {
-  const post = await Post.findOneAndDelete({ _id: id, agencyId });
+const deletePost = async (id, agencyId, user = null) => {
+  const post = await Post.findOneAndUpdate(
+    { _id: id, agencyId, isDeleted: { $ne: true } },
+    {
+      isDeleted: true,
+      deletedAt: new Date(),
+      deletedBy: user?._id || null,
+    },
+    { new: true }
+  );
 
   if (!post) {
     throw new ApiError('Post not found', 404);
   }
 
   return post;
+};
+
+/**
+ * Bulk soft-delete multiple posts (move to Trash).
+ */
+const bulkDeletePosts = async (ids, agencyId, user = null) => {
+  if (!Array.isArray(ids) || ids.length === 0) {
+    throw new ApiError('Please select at least one post to delete', 400);
+  }
+
+  const filter = {
+    _id: { $in: ids },
+    agencyId,
+    isDeleted: { $ne: true },
+  };
+
+  if (user?.role === 'team_member') {
+    filter.$or = [{ assignedTo: user._id }, { createdBy: user._id }];
+  }
+
+  const result = await Post.updateMany(filter, {
+    isDeleted: true,
+    deletedAt: new Date(),
+    deletedBy: user?._id || null,
+  });
+
+  const deletedCount = result.modifiedCount || 0;
+  if (deletedCount === 0) {
+    throw new ApiError('No matching posts found to delete', 404);
+  }
+
+  return { deletedCount };
+};
+
+/**
+ * Restore soft-deleted posts from Trash.
+ */
+const restorePosts = async (ids, agencyId, user = null) => {
+  if (!Array.isArray(ids) || ids.length === 0) {
+    throw new ApiError('Please select at least one post to restore', 400);
+  }
+
+  const filter = {
+    _id: { $in: ids },
+    agencyId,
+    isDeleted: true,
+  };
+
+  if (user?.role === 'team_member') {
+    filter.$or = [{ assignedTo: user._id }, { createdBy: user._id }];
+  }
+
+  const result = await Post.updateMany(filter, {
+    $set: { isDeleted: false, deletedAt: null, deletedBy: null },
+  });
+
+  return { restoredCount: result.modifiedCount || 0 };
+};
+
+/**
+ * Permanently delete posts from Trash.
+ */
+const permanentDeletePosts = async (ids, agencyId, user = null) => {
+  if (!Array.isArray(ids) || ids.length === 0) {
+    throw new ApiError('Please select at least one post to permanently delete', 400);
+  }
+
+  const filter = {
+    _id: { $in: ids },
+    agencyId,
+  };
+
+  if (user?.role === 'team_member') {
+    filter.$or = [{ assignedTo: user._id }, { createdBy: user._id }];
+  }
+
+  const matchingPosts = await Post.find(filter).select('_id').lean();
+  const matchingIds = matchingPosts.map((p) => p._id);
+
+  if (matchingIds.length === 0) {
+    throw new ApiError('No matching posts found', 404);
+  }
+
+  const result = await Post.deleteMany({ _id: { $in: matchingIds }, agencyId });
+  await WorkActivity.deleteMany({ agencyId, postId: { $in: matchingIds } });
+
+  return { deletedCount: result.deletedCount || matchingIds.length };
 };
 
 /**
@@ -200,6 +303,9 @@ module.exports = {
   createPost,
   updatePost,
   deletePost,
+  bulkDeletePosts,
+  restorePosts,
+  permanentDeletePosts,
   updatePostStatus,
   submitForApproval,
 };
