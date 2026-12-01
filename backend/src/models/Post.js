@@ -1,0 +1,200 @@
+const mongoose = require('mongoose');
+
+const PLATFORM_ENUM = ['instagram', 'facebook', 'linkedin', 'twitter', 'pinterest', 'youtube'];
+
+const PostSchema = new mongoose.Schema(
+  {
+    agencyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Agency',
+      required: true,
+    },
+    clientId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Client',
+      required: false,
+    },
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    },
+    assignedTo: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    title: {
+      type: String,
+      required: true,
+    },
+    description: {
+      type: String,
+      default: '',
+    },
+    category: {
+      type: String,
+      default: 'General',
+    },
+    contentPillar: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    contentPillarSubtype: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    contentFormat: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    contentCopy: {
+      type: String,
+      default: '',
+    },
+    deptLead: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    stage: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    liveUrl: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    notes: {
+      type: String,
+      default: '',
+    },
+    postType: {
+      type: String,
+      enum: ['image', 'video', 'carousel', 'story', 'reel', 'text'],
+      default: 'text',
+    },
+    platforms: [
+      {
+        type: String,
+        enum: PLATFORM_ENUM,
+      },
+    ],
+    captions: {
+      type: mongoose.Schema.Types.Mixed,
+    },
+    media: [
+      {
+        url: { type: String },
+        publicId: { type: String },
+        type: { type: String },
+        thumbnail: { type: String },
+      },
+    ],
+    hashtags: {
+      type: [String],
+    },
+    scheduledDate: {
+      type: Date,
+    },
+    scheduledEndDate: {
+      type: Date,
+    },
+    goLiveDate: {
+      type: Date,
+    },
+    scheduledTime: {
+      type: String,
+    },
+    publishedAt: {
+      type: Date,
+    },
+    status: {
+      type: String,
+      enum: [
+        'idea',
+        'planned',
+        'draft',
+        'scheduled',
+        'published',
+        'cancelled',
+        'pending_approval',
+        'approved',
+        'rejected',
+        'revision_requested',
+        'publishing',
+        'failed',
+      ],
+      default: 'planned',
+    },
+    approvalStatus: {
+      type: String,
+      enum: ['pending', 'approved', 'rejected', 'revision_requested'],
+      default: 'pending',
+    },
+    importBatchId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ContentImportBatch',
+    },
+    priority: {
+      type: String,
+      enum: ['low', 'medium', 'high', 'urgent'],
+      default: 'medium',
+    },
+    deadline: {
+      type: Date,
+    },
+    shotList: {
+      type: String,
+      default: '',
+    },
+    onScreenText: {
+      type: String,
+      default: '',
+    },
+    cta: {
+      type: String,
+      default: '',
+    },
+    weekLabel: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    workStatus: {
+      type: String,
+      enum: ['pending', 'in_progress', 'submitted', 'approved', 'changes_requested', 'rejected'],
+      default: 'pending',
+    },
+    workNotes: {
+      type: String,
+      default: '',
+    },
+    submittedAt: {
+      type: Date,
+    },
+    reviewedAt: {
+      type: Date,
+    },
+    reviewedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    reviewFeedback: {
+      type: String,
+      default: '',
+    },
+  },
+  { timestamps: true }
+);
+
+// Compound index on agencyId, clientId, status, scheduledDate
+PostSchema.index({ agencyId: 1, clientId: 1, status: 1, scheduledDate: 1 });
+PostSchema.index({ agencyId: 1, assignedTo: 1, workStatus: 1, deadline: 1 });
+PostSchema.index({ agencyId: 1, importBatchId: 1 });
+
+module.exports = mongoose.model('Post', PostSchema);

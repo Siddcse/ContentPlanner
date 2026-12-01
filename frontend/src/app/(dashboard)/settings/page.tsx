@@ -1,0 +1,941 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
+import toast from 'react-hot-toast';
+import {
+  AlertCircle,
+  Building2,
+  CreditCard,
+  Eye,
+  EyeOff,
+  Globe,
+  Info,
+  KeyRound,
+  Loader2,
+  Mail,
+  MapPin,
+  Phone,
+  RefreshCw,
+  Save,
+  ShieldCheck,
+  User as UserIcon,
+} from 'lucide-react';
+import api from '@/lib/axios';
+import { useAuthStore } from '@/store/authStore';
+import type { Agency, SubscriptionPlan, User, UserRole } from '@/types';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/utils/cn';
+
+interface ExtendedUser extends User {
+  phone?: string;
+}
+
+interface AgencyDetails extends Agency {
+  phone?: string;
+  website?: string;
+  address?: string;
+  description?: string;
+}
+
+const ROLE_CONFIG: Record<UserRole, { label: string; className: string }> = {
+  agency_admin: {
+    label: 'Agency Admin',
+    className: 'border-indigo-200 bg-indigo-50 text-indigo-700',
+  },
+  team_member: {
+    label: 'Team Member',
+    className: 'border-sky-200 bg-sky-50 text-sky-700',
+  },
+  client: {
+    label: 'Client',
+    className: 'border-slate-200 bg-slate-100 text-slate-700',
+  },
+};
+
+const PLAN_CONFIG: Record<SubscriptionPlan, { label: string; className: string }> = {
+  free: {
+    label: 'Free Plan',
+    className: 'border-slate-200 bg-slate-100 text-slate-700',
+  },
+  starter: {
+    label: 'Starter Plan',
+    className: 'border-sky-200 bg-sky-50 text-sky-700',
+  },
+  professional: {
+    label: 'Professional Plan',
+    className: 'border-indigo-200 bg-indigo-50 text-indigo-700',
+  },
+  enterprise: {
+    label: 'Enterprise Plan',
+    className: 'border-amber-200 bg-amber-50 text-amber-700',
+  },
+};
+
+const AGENCY_STATUS_CONFIG: Record<
+  Agency['status'],
+  { label: string; className: string; dotClass: string }
+> = {
+  active: {
+    label: 'Active',
+    className: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    dotClass: 'bg-emerald-500',
+  },
+  inactive: {
+    label: 'Inactive',
+    className: 'border-slate-200 bg-slate-100 text-slate-600',
+    dotClass: 'bg-slate-400',
+  },
+  suspended: {
+    label: 'Suspended',
+    className: 'border-rose-200 bg-rose-50 text-rose-700',
+    dotClass: 'bg-rose-500',
+  },
+};
+
+const profileSchema = z.object({
+  name: z.string().trim().min(2, 'Full name must be at least 2 characters'),
+  email: z.string().trim().email(),
+  phone: z.string().trim().max(30, 'Phone number is too long').optional().or(z.literal('')),
+  avatar: z
+    .string()
+    .trim()
+    .url('Please enter a valid URL (e.g. https://...)')
+    .optional()
+    .or(z.literal('')),
+});
+
+type ProfileFormValues = z.infer<typeof profileSchema>;
+
+const passwordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Current password is required'),
+    newPassword: z.string().min(6, 'New password must be at least 6 characters'),
+    confirmPassword: z.string().min(1, 'Please confirm your new password'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'New passwords do not match',
+    path: ['confirmPassword'],
+  });
+
+type PasswordFormValues = z.infer<typeof passwordSchema>;
+
+const agencySchema = z.object({
+  agencyName: z.string().trim().min(2, 'Agency name must be at least 2 characters'),
+  email: z.string().trim().email('Please enter a valid contact email'),
+  phone: z.string().trim().max(30, 'Phone number is too long').optional().or(z.literal('')),
+  website: z
+    .string()
+    .trim()
+    .url('Please enter a valid website URL (e.g. https://example.com)')
+    .optional()
+    .or(z.literal('')),
+  address: z.string().trim().max(300, 'Address is too long').optional().or(z.literal('')),
+  description: z
+    .string()
+    .trim()
+    .max(1000, 'Description must be 1000 characters or fewer')
+    .optional()
+    .or(z.literal('')),
+});
+
+type AgencyFormValues = z.infer<typeof agencySchema>;
+
+function getInitials(name?: string): string {
+  if (!name) return 'U';
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  const err = error as {
+    response?: { data?: { error?: string; message?: string } };
+    message?: string;
+  };
+  return (
+    err?.response?.data?.error ||
+    err?.response?.data?.message ||
+    err?.message ||
+    fallback
+  );
+}
+
+function ProfileSkeleton() {
+  return (
+    <div className="space-y-6">
+      <Card className="border-slate-200/80 shadow-xs">
+        <CardHeader>
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="h-4 w-72" />
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="flex items-center gap-4">
+            <Skeleton className="h-16 w-16 rounded-full" />
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-3 w-48" />
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className="border-slate-200/80 shadow-xs">
+        <CardHeader>
+          <Skeleton className="h-6 w-44" />
+          <Skeleton className="h-4 w-64" />
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Skeleton className="h-10 w-full max-w-md" />
+          <Skeleton className="h-10 w-full max-w-md" />
+          <Skeleton className="h-10 w-full max-w-md" />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function AgencySkeleton() {
+  return (
+    <Card className="border-slate-200/80 shadow-xs">
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-2">
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-4 w-72" />
+          </div>
+          <div className="flex gap-2">
+            <Skeleton className="h-6 w-28 rounded-full" />
+            <Skeleton className="h-6 w-20 rounded-full" />
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-24 w-full" />
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function SettingsPage() {
+  const user = useAuthStore((state) => state.user) as ExtendedUser | null;
+  const isAuthLoading = useAuthStore((state) => state.isLoading);
+  const setUser = useAuthStore((state) => state.setUser);
+  const queryClient = useQueryClient();
+
+  const isAgencyAdmin = user?.role === 'agency_admin';
+  const roleBadge = user?.role ? ROLE_CONFIG[user.role] : null;
+
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  // Profile Form
+  const profileForm = useForm<ProfileFormValues>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: {
+      name: '',
+      email: '',
+      phone: '',
+      avatar: '',
+    },
+  });
+
+  useEffect(() => {
+    if (user) {
+      profileForm.reset({
+        name: user.name ?? '',
+        email: user.email ?? '',
+        phone: user.phone ?? '',
+        avatar: user.avatar ?? '',
+      });
+    }
+  }, [user, profileForm]);
+
+  const avatarPreview = profileForm.watch('avatar');
+  const namePreview = profileForm.watch('name');
+
+  const updateProfileMutation = useMutation({
+    mutationFn: async (values: ProfileFormValues) => {
+      const payload = {
+        name: values.name,
+        phone: values.phone || '',
+        avatar: values.avatar || '',
+      };
+      const res = await api.put('/auth/profile', payload);
+      return res.data;
+    },
+    onSuccess: (res, variables) => {
+      const updatedUser: ExtendedUser | null =
+        res?.data?.user || res?.data || res?.user || (user ? { ...user, ...variables } : null);
+      if (updatedUser) {
+        setUser(updatedUser);
+      }
+      toast.success('Profile updated successfully');
+    },
+    onError: (error) => {
+      toast.error(getErrorMessage(error, 'Failed to update profile'));
+    },
+  });
+
+  // Password Form
+  const passwordForm = useForm<PasswordFormValues>({
+    resolver: zodResolver(passwordSchema),
+    defaultValues: {
+      currentPassword: '',
+      newPassword: '',
+      confirmPassword: '',
+    },
+  });
+
+  const updatePasswordMutation = useMutation({
+    mutationFn: async (values: PasswordFormValues) => {
+      const res = await api.put('/auth/password', {
+        currentPassword: values.currentPassword,
+        newPassword: values.newPassword,
+      });
+      return res.data;
+    },
+    onSuccess: () => {
+      passwordForm.reset();
+      setShowCurrentPassword(false);
+      setShowNewPassword(false);
+      setShowConfirmPassword(false);
+      toast.success('Password updated successfully');
+    },
+    onError: (error) => {
+      toast.error(getErrorMessage(error, 'Failed to update password'));
+    },
+  });
+
+  // Agency Query & Form
+  const agencyQuery = useQuery<AgencyDetails>({
+    queryKey: ['agency'],
+    queryFn: async () => {
+      const res = await api.get('/agency');
+      return res.data?.data ?? res.data;
+    },
+    enabled: !!user,
+  });
+
+  const agencyForm = useForm<AgencyFormValues>({
+    resolver: zodResolver(agencySchema),
+    defaultValues: {
+      agencyName: '',
+      email: '',
+      phone: '',
+      website: '',
+      address: '',
+      description: '',
+    },
+  });
+
+  useEffect(() => {
+    if (agencyQuery.data) {
+      agencyForm.reset({
+        agencyName: agencyQuery.data.agencyName ?? '',
+        email: agencyQuery.data.email ?? '',
+        phone: agencyQuery.data.phone ?? '',
+        website: agencyQuery.data.website ?? '',
+        address: agencyQuery.data.address ?? '',
+        description: agencyQuery.data.description ?? '',
+      });
+    }
+  }, [agencyQuery.data, agencyForm]);
+
+  const updateAgencyMutation = useMutation({
+    mutationFn: async (values: AgencyFormValues) => {
+      const res = await api.put('/agency', {
+        agencyName: values.agencyName,
+        email: values.email,
+        phone: values.phone || '',
+        website: values.website || '',
+        address: values.address || '',
+        description: values.description || '',
+      });
+      return res.data;
+    },
+    onSuccess: (res) => {
+      const updated = res?.data ?? res;
+      if (updated) {
+        queryClient.setQueryData(['agency'], updated);
+      } else {
+        queryClient.invalidateQueries({ queryKey: ['agency'] });
+      }
+      toast.success('Agency settings updated successfully');
+    },
+    onError: (error) => {
+      toast.error(getErrorMessage(error, 'Failed to update agency settings'));
+    },
+  });
+
+  const agency = agencyQuery.data;
+  const planConfig = agency?.subscriptionPlan
+    ? PLAN_CONFIG[agency.subscriptionPlan]
+    : PLAN_CONFIG.free;
+  const statusConfig = agency?.status
+    ? AGENCY_STATUS_CONFIG[agency.status]
+    : AGENCY_STATUS_CONFIG.active;
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6 pb-10">
+      {/* Header */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              Settings
+            </h1>
+            {roleBadge ? (
+              <Badge
+                variant="outline"
+                className={cn('gap-1.5 font-medium', roleBadge.className)}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {roleBadge.label}
+              </Badge>
+            ) : isAuthLoading ? (
+              <Skeleton className="h-6 w-28 rounded-full" />
+            ) : null}
+          </div>
+          <p className="mt-1 text-sm text-slate-500">
+            Manage your personal profile, security credentials, and agency workspace.
+          </p>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <Tabs defaultValue="profile" className="space-y-6">
+        <TabsList className="grid w-full max-w-sm grid-cols-2">
+          <TabsTrigger value="profile" className="gap-2">
+            <UserIcon className="h-4 w-4" />
+            My Profile
+          </TabsTrigger>
+          <TabsTrigger value="agency" className="gap-2">
+            <Building2 className="h-4 w-4" />
+            Agency Workspace
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Tab 1: My Profile */}
+        <TabsContent value="profile" className="space-y-6">
+          {isAuthLoading && !user ? (
+            <ProfileSkeleton />
+          ) : !user ? (
+            <Card className="border-rose-200 bg-rose-50/40">
+              <CardContent className="flex items-center gap-3 py-6 text-sm text-rose-700">
+                <AlertCircle className="h-5 w-5 shrink-0" />
+                <span>Unable to load your profile information. Please refresh the page.</span>
+              </CardContent>
+            </Card>
+          ) : (
+            <>
+              {/* Update Profile Card */}
+              <Card className="border-slate-200/80 shadow-xs">
+                <CardHeader>
+                  <CardTitle className="text-lg">Profile Information</CardTitle>
+                  <CardDescription>
+                    Update your personal details and public avatar.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form
+                    onSubmit={profileForm.handleSubmit((values) =>
+                      updateProfileMutation.mutate(values)
+                    )}
+                    className="space-y-6"
+                  >
+                    <div className="flex items-center gap-4">
+                      <Avatar className="h-16 w-16 border border-slate-200">
+                        <AvatarImage
+                          src={avatarPreview || undefined}
+                          alt={namePreview || user.name}
+                        />
+                        <AvatarFallback className="bg-indigo-50 text-base font-semibold text-indigo-700">
+                          {getInitials(namePreview || user.name)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="space-y-1">
+                        <p className="text-sm font-medium text-slate-900">
+                          {namePreview || user.name}
+                        </p>
+                        <p className="text-xs text-slate-500">{user.email}</p>
+                      </div>
+                    </div>
+
+                    <Separator />
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="profile-name">Full Name</Label>
+                        <Input
+                          id="profile-name"
+                          placeholder="Jane Doe"
+                          {...profileForm.register('name')}
+                        />
+                        {profileForm.formState.errors.name && (
+                          <p className="text-xs text-rose-600">
+                            {profileForm.formState.errors.name.message}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="profile-email">Email Address</Label>
+                        <div className="relative">
+                          <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <Input
+                            id="profile-email"
+                            readOnly
+                            disabled
+                            className="bg-slate-50 pl-9 text-slate-500"
+                            {...profileForm.register('email')}
+                          />
+                        </div>
+                        <p className="text-xs text-slate-400">
+                          Email address cannot be changed.
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="profile-phone">Phone</Label>
+                        <div className="relative">
+                          <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <Input
+                            id="profile-phone"
+                            placeholder="+1 (555) 123-4567"
+                            className="pl-9"
+                            {...profileForm.register('phone')}
+                          />
+                        </div>
+                        {profileForm.formState.errors.phone && (
+                          <p className="text-xs text-rose-600">
+                            {profileForm.formState.errors.phone.message}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="profile-avatar">Avatar URL</Label>
+                        <Input
+                          id="profile-avatar"
+                          placeholder="https://example.com/avatar.jpg"
+                          {...profileForm.register('avatar')}
+                        />
+                        {profileForm.formState.errors.avatar && (
+                          <p className="text-xs text-rose-600">
+                            {profileForm.formState.errors.avatar.message}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end">
+                      <Button
+                        type="submit"
+                        disabled={updateProfileMutation.isPending}
+                        className="gap-2"
+                      >
+                        {updateProfileMutation.isPending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Save className="h-4 w-4" />
+                        )}
+                        Save Profile
+                      </Button>
+                    </div>
+                  </form>
+                </CardContent>
+              </Card>
+
+              {/* Change Password Card */}
+              <Card className="border-slate-200/80 shadow-xs">
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="h-5 w-5 text-slate-600" />
+                    <CardTitle className="text-lg">Change Password</CardTitle>
+                  </div>
+                  <CardDescription>
+                    Keep your account secure with a strong password.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form
+                    onSubmit={passwordForm.handleSubmit((values) =>
+                      updatePasswordMutation.mutate(values)
+                    )}
+                    className="max-w-md space-y-4"
+                  >
+                    <div className="space-y-2">
+                      <Label htmlFor="current-password">Current Password</Label>
+                      <div className="relative">
+                        <Input
+                          id="current-password"
+                          type={showCurrentPassword ? 'text' : 'password'}
+                          placeholder="Enter current password"
+                          className="pr-10"
+                          {...passwordForm.register('currentPassword')}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowCurrentPassword((prev) => !prev)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                          aria-label={
+                            showCurrentPassword
+                              ? 'Hide current password'
+                              : 'Show current password'
+                          }
+                        >
+                          {showCurrentPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                      {passwordForm.formState.errors.currentPassword && (
+                        <p className="text-xs text-rose-600">
+                          {passwordForm.formState.errors.currentPassword.message}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="new-password">New Password</Label>
+                      <div className="relative">
+                        <Input
+                          id="new-password"
+                          type={showNewPassword ? 'text' : 'password'}
+                          placeholder="At least 6 characters"
+                          className="pr-10"
+                          {...passwordForm.register('newPassword')}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword((prev) => !prev)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                          aria-label={
+                            showNewPassword ? 'Hide new password' : 'Show new password'
+                          }
+                        >
+                          {showNewPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                      {passwordForm.formState.errors.newPassword && (
+                        <p className="text-xs text-rose-600">
+                          {passwordForm.formState.errors.newPassword.message}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="confirm-password">Confirm New Password</Label>
+                      <div className="relative">
+                        <Input
+                          id="confirm-password"
+                          type={showConfirmPassword ? 'text' : 'password'}
+                          placeholder="Re-enter new password"
+                          className="pr-10"
+                          {...passwordForm.register('confirmPassword')}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowConfirmPassword((prev) => !prev)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                          aria-label={
+                            showConfirmPassword
+                              ? 'Hide confirm password'
+                              : 'Show confirm password'
+                          }
+                        >
+                          {showConfirmPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                      {passwordForm.formState.errors.confirmPassword && (
+                        <p className="text-xs text-rose-600">
+                          {passwordForm.formState.errors.confirmPassword.message}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="pt-2">
+                      <Button
+                        type="submit"
+                        variant="outline"
+                        disabled={updatePasswordMutation.isPending}
+                        className="gap-2"
+                      >
+                        {updatePasswordMutation.isPending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <KeyRound className="h-4 w-4" />
+                        )}
+                        Update Password
+                      </Button>
+                    </div>
+                  </form>
+                </CardContent>
+              </Card>
+            </>
+          )}
+        </TabsContent>
+
+        {/* Tab 2: Agency Workspace */}
+        <TabsContent value="agency" className="space-y-6">
+          {agencyQuery.isLoading ? (
+            <AgencySkeleton />
+          ) : agencyQuery.isError ? (
+            <Card className="border-rose-200 bg-rose-50/40">
+              <CardContent className="flex flex-col items-start justify-between gap-4 py-6 sm:flex-row sm:items-center">
+                <div className="flex items-start gap-3 text-sm text-rose-700">
+                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+                  <div>
+                    <p className="font-medium">Failed to load agency workspace</p>
+                    <p className="mt-0.5 text-rose-600/90">
+                      {getErrorMessage(
+                        agencyQuery.error,
+                        'Could not retrieve agency settings.'
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => agencyQuery.refetch()}
+                  className="gap-1.5 border-rose-200 bg-white text-rose-700 hover:bg-rose-50"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  Retry
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="border-slate-200/80 shadow-xs">
+              <CardHeader>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <CardTitle className="text-lg">Agency Workspace</CardTitle>
+                    <CardDescription>
+                      Manage your agency profile, contact details, and subscription status.
+                    </CardDescription>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge
+                      variant="outline"
+                      className={cn('gap-1.5 font-medium', planConfig.className)}
+                    >
+                      <CreditCard className="h-3.5 w-3.5" />
+                      {planConfig.label}
+                    </Badge>
+                    <Badge
+                      variant="outline"
+                      className={cn('gap-1.5 font-medium', statusConfig.className)}
+                    >
+                      <span
+                        className={cn('h-1.5 w-1.5 rounded-full', statusConfig.dotClass)}
+                      />
+                      {statusConfig.label}
+                    </Badge>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {!isAgencyAdmin && (
+                  <div className="flex items-start gap-3 rounded-lg border border-sky-200 bg-sky-50/70 p-4 text-sm text-sky-800">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
+                    <div>
+                      <p className="font-medium">Read-only access</p>
+                      <p className="mt-0.5 text-sky-700">
+                        Only an Agency Admin can edit workspace settings. Contact your
+                        administrator if these details need to be updated.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <form
+                  onSubmit={agencyForm.handleSubmit((values) => {
+                    if (!isAgencyAdmin) return;
+                    updateAgencyMutation.mutate(values);
+                  })}
+                  className="space-y-5"
+                >
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="agency-name">Agency Name</Label>
+                      <Input
+                        id="agency-name"
+                        placeholder="Acme Creative Studio"
+                        disabled={!isAgencyAdmin}
+                        {...agencyForm.register('agencyName')}
+                      />
+                      {agencyForm.formState.errors.agencyName && (
+                        <p className="text-xs text-rose-600">
+                          {agencyForm.formState.errors.agencyName.message}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="agency-email">Contact Email</Label>
+                      <div className="relative">
+                        <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <Input
+                          id="agency-email"
+                          type="email"
+                          placeholder="hello@agency.com"
+                          className="pl-9"
+                          disabled={!isAgencyAdmin}
+                          {...agencyForm.register('email')}
+                        />
+                      </div>
+                      {agencyForm.formState.errors.email && (
+                        <p className="text-xs text-rose-600">
+                          {agencyForm.formState.errors.email.message}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="agency-phone">Phone</Label>
+                      <div className="relative">
+                        <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <Input
+                          id="agency-phone"
+                          placeholder="+1 (555) 987-6543"
+                          className="pl-9"
+                          disabled={!isAgencyAdmin}
+                          {...agencyForm.register('phone')}
+                        />
+                      </div>
+                      {agencyForm.formState.errors.phone && (
+                        <p className="text-xs text-rose-600">
+                          {agencyForm.formState.errors.phone.message}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="agency-website">Website</Label>
+                      <div className="relative">
+                        <Globe className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <Input
+                          id="agency-website"
+                          placeholder="https://agency.com"
+                          className="pl-9"
+                          disabled={!isAgencyAdmin}
+                          {...agencyForm.register('website')}
+                        />
+                      </div>
+                      {agencyForm.formState.errors.website && (
+                        <p className="text-xs text-rose-600">
+                          {agencyForm.formState.errors.website.message}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="agency-address">Address</Label>
+                    <div className="relative">
+                      <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <Input
+                        id="agency-address"
+                        placeholder="123 Market St, Suite 400, San Francisco, CA"
+                        className="pl-9"
+                        disabled={!isAgencyAdmin}
+                        {...agencyForm.register('address')}
+                      />
+                    </div>
+                    {agencyForm.formState.errors.address && (
+                      <p className="text-xs text-rose-600">
+                        {agencyForm.formState.errors.address.message}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="agency-description">Description</Label>
+                    <Textarea
+                      id="agency-description"
+                      rows={4}
+                      placeholder="Tell clients and team members about your agency..."
+                      disabled={!isAgencyAdmin}
+                      {...agencyForm.register('description')}
+                    />
+                    {agencyForm.formState.errors.description && (
+                      <p className="text-xs text-rose-600">
+                        {agencyForm.formState.errors.description.message}
+                      </p>
+                    )}
+                  </div>
+
+                  {isAgencyAdmin && (
+                    <div className="flex justify-end">
+                      <Button
+                        type="submit"
+                        disabled={updateAgencyMutation.isPending}
+                        className="gap-2"
+                      >
+                        {updateAgencyMutation.isPending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Save className="h-4 w-4" />
+                        )}
+                        Save Agency Settings
+                      </Button>
+                    </div>
+                  )}
+                </form>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

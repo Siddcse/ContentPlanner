@@ -1,0 +1,324 @@
+export type UserRole = 'agency_admin' | 'team_member' | 'client';
+export type UserStatus = 'active' | 'inactive' | 'invited';
+export type SubscriptionPlan = 'free' | 'starter' | 'professional' | 'enterprise';
+export type Platform = 'instagram' | 'facebook' | 'linkedin' | 'twitter' | 'pinterest' | 'youtube';
+export type PostType = 'image' | 'video' | 'carousel' | 'story' | 'reel' | 'text';
+export type PostStatus =
+  | 'idea'
+  | 'planned'
+  | 'draft'
+  | 'scheduled'
+  | 'published'
+  | 'cancelled'
+  | 'pending_approval'
+  | 'approved'
+  | 'rejected'
+  | 'revision_requested'
+  | 'publishing'
+  | 'failed';
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'revision_requested';
+export type ApprovalAction = 'approved' | 'rejected' | 'revision_requested';
+export type WorkStatus =
+  | 'pending'
+  | 'in_progress'
+  | 'submitted'
+  | 'approved'
+  | 'changes_requested'
+  | 'rejected';
+export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
+
+export interface User {
+  _id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  agencyId: string;
+  clientId?: string;
+  avatar?: string;
+  profession?: string;
+  currentWork?: string;
+  currentWorkUpdatedAt?: string;
+  assignedWork?: string;
+  assignedWorkAt?: string;
+  status: UserStatus;
+  createdAt: string;
+}
+
+export interface Agency {
+  _id: string;
+  agencyName: string;
+  ownerId: string;
+  email: string;
+  logo?: string;
+  subscriptionPlan: SubscriptionPlan;
+  status: 'active' | 'inactive' | 'suspended';
+  createdAt: string;
+}
+
+export interface Client {
+  _id: string;
+  agencyId: string;
+  name: string;
+  companyName?: string;
+  email: string;
+  phone?: string;
+  industry?: string;
+  tg?: string;
+  designer?: string;
+  videoEditor?: string;
+  smmLead?: string;
+  website?: string;
+  description?: string;
+  logo?: string;
+  brandColors?: string[];
+  assignedMembers?: string[];
+  socialPlatforms?: Platform[];
+  status: 'active' | 'inactive' | 'archived';
+  createdAt: string;
+}
+
+export interface SocialAccount {
+  _id: string;
+  agencyId: string;
+  clientId: string;
+  platform: Platform;
+  accountName: string;
+  username?: string;
+  profileImage?: string;
+  connectionStatus: 'manual' | 'connected' | 'disconnected' | 'expired';
+  externalAccountId?: string;
+  createdAt: string;
+}
+
+export interface PostMediaItem {
+  url: string;
+  publicId?: string;
+  type: string;
+  thumbnail?: string;
+}
+
+export interface Post {
+  _id: string;
+  agencyId: string;
+  clientId: string;
+  createdBy: string;
+  assignedTo?: string;
+  title: string;
+  description?: string;
+  category?: string;
+  contentPillar?: string;
+  contentPillarSubtype?: string;
+  contentFormat?: string;
+  contentCopy?: string;
+  deptLead?: string;
+  stage?: string;
+  liveUrl?: string;
+  notes?: string;
+  postType: PostType;
+  platforms: Platform[];
+  captions: Record<string, string>;
+  media: PostMediaItem[];
+  hashtags: string[];
+  scheduledDate?: string;
+  scheduledEndDate?: string;
+  goLiveDate?: string;
+  scheduledTime?: string;
+  publishedAt?: string;
+  status: PostStatus;
+  approvalStatus: ApprovalStatus;
+  importBatchId?: string | ContentImportBatch;
+  priority?: TaskPriority;
+  deadline?: string;
+  shotList?: string;
+  onScreenText?: string;
+  cta?: string;
+  weekLabel?: string;
+  workStatus?: WorkStatus;
+  workNotes?: string;
+  submittedAt?: string;
+  reviewedAt?: string;
+  reviewedBy?: string | User;
+  reviewFeedback?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ContentImportBatch {
+  _id: string;
+  agencyId: string;
+  clientId: string | Client;
+  importedBy: string | User;
+  fileName: string;
+  fileHash: string;
+  brandName?: string;
+  campaignName?: string;
+  dateRange?: string;
+  strategyGoals?: string;
+  contentMix?: string[];
+  weeklyThemes?: Array<{ week: string; theme: string; focus?: string }>;
+  contentPillars?: string[];
+  keyDates?: Array<{ date: string; label: string }>;
+  postingFrequency?: string;
+  totalPosts: number;
+  warnings?: string[];
+  createdAt: string;
+}
+
+export interface ParsedImportPost {
+  tempId: string;
+  title: string;
+  scheduledDate: string | null;
+  rawDate?: string;
+  postType: PostType;
+  contentFormat?: string;
+  contentPillar?: string;
+  description?: string;
+  shotList?: string;
+  onScreenText?: string;
+  caption?: string;
+  hashtags: string[];
+  cta?: string;
+  platforms: Platform[];
+  weekLabel?: string;
+  priority: TaskPriority;
+  assignedTo?: string | null;
+  missingFields: string[];
+  needsReview: boolean;
+}
+
+export interface ParsedImportPreview {
+  fileName: string;
+  fileHash: string;
+  plan: {
+    brandName: string;
+    campaignName: string;
+    dateRange: string;
+    strategyGoals: string;
+    contentMix: string[];
+    weeklyThemes: Array<{ week: string; theme: string; focus?: string }>;
+    contentPillars: string[];
+    keyDates: Array<{ date: string; label: string }>;
+    postingFrequency: string;
+  };
+  totalPosts: number;
+  contentTypeBreakdown: Record<string, number>;
+  posts: ParsedImportPost[];
+  warnings: string[];
+  duplicateCheck: {
+    isDuplicate: boolean;
+    existingBatch?: {
+      campaignName?: string;
+      fileName: string;
+      createdAt: string;
+      totalPosts: number;
+    };
+  };
+  assignedEmployees: Array<Pick<User, '_id' | 'name' | 'email' | 'profession' | 'status' | 'role'>>;
+  agencyEmployees: Array<Pick<User, '_id' | 'name' | 'email' | 'profession' | 'role'>>;
+  requiresAssigneeSelection: boolean;
+}
+
+export interface WorkActivity {
+  _id: string;
+  agencyId: string;
+  clientId?: string | Client;
+  postId: string | Post;
+  actorId: string | User;
+  assigneeId?: string | User;
+  action: string;
+  previousWorkStatus?: string;
+  newWorkStatus?: string;
+  comment?: string;
+  createdAt: string;
+}
+
+export type PostWithDetails = Post & {
+  client?: Client;
+  creator?: User;
+  assignee?: User;
+};
+
+export interface Media {
+  _id: string;
+  agencyId: string;
+  clientId?: string;
+  uploadedBy: string;
+  fileName: string;
+  fileType: string;
+  fileSize?: number;
+  cloudinaryUrl: string;
+  thumbnailUrl?: string;
+  createdAt: string;
+}
+
+export interface Approval {
+  _id: string;
+  agencyId: string;
+  clientId: string;
+  postId: string;
+  reviewedBy: string;
+  action: ApprovalAction;
+  feedback?: string;
+  previousStatus?: string;
+  newStatus?: string;
+  reviewedAt: string;
+  createdAt: string;
+}
+
+export interface Comment {
+  _id: string;
+  agencyId: string;
+  postId: string;
+  userId: string | User;
+  message: string;
+  parentCommentId: string | null;
+  replies?: Comment[];
+  createdAt: string;
+}
+
+export interface Notification {
+  _id: string;
+  agencyId: string;
+  recipientId: string;
+  senderId?: string;
+  title: string;
+  message: string;
+  type: string;
+  isRead: boolean;
+  relatedPostId?: string;
+  relatedClientId?: string;
+  createdAt: string;
+}
+
+export interface PublishingLog {
+  _id: string;
+  agencyId: string;
+  postId: string;
+  platform: Platform;
+  status: 'pending' | 'publishing' | 'published' | 'failed';
+  errorMessage?: string;
+  publishedUrl?: string;
+  publishedAt?: string;
+  createdAt: string;
+}
+
+export interface ApiResponse<T> {
+  success: boolean;
+  data?: T;
+  error?: string;
+  pagination?: {
+    page: number;
+    limit: number;
+    total: number;
+  };
+}
+
+export interface DashboardStats {
+  totalClients: number;
+  totalPosts: number;
+  scheduledPosts: number;
+  pendingApprovals: number;
+  approvedPosts: number;
+  publishedPosts: number;
+  rejectedPosts: number;
+}

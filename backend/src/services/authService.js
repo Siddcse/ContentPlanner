@@ -1,0 +1,273 @@
+const crypto = require('crypto');
+const mongoose = require('mongoose');
+const { User, Agency } = require('../models');
+const ApiError = require('../utils/ApiError');
+const {
+  sendEmail,
+  buildInviteEmailHtml,
+  buildResetPasswordHtml,
+} = require('../utils/sendEmail');
+
+/**
+ * Register a new agency and its admin user.
+ */
+const registerAgency = async (data) => {
+  const existingUser = await User.findOne({ email: data.email.toLowerCase() });
+  if (existingUser) {
+    throw new ApiError('An account with this email already exists', 400);
+  }
+
+  const agencyId = new mongoose.Types.ObjectId();
+
+  // 1. Create the agency admin user with pre-generated agencyId
+  const user = await User.create({
+    name: data.name,
+    email: data.email,
+    password: data.password,
+    role: 'agency_admin',
+    agencyId,
+  });
+
+  try {
+    // 2. Create the agency using the same _id
+    const agency = await Agency.create({
+      _id: agencyId,
+      agencyName: data.agencyName,
+      ownerId: user._id,
+      email: data.email,
+      phone: data.phone,
+      website: data.website,
+    });
+
+    return { user, agency };
+  } catch (err) {
+    // Rollback user if agency creation fails
+    await User.findByIdAndDelete(user._id);
+    throw err;
+  }
+};
+
+/**
+ * Authenticate a user by email and password.
+ */
+const loginUser = async (email, password) => {
+  const user = await User.findOne({ email }).select('+password');
+
+  if (!user) {
+    throw new ApiError('Invalid credentials', 401);
+  }
+
+  const isMatch = await user.matchPassword(password);
+
+  if (!isMatch) {
+    throw new ApiError('Invalid credentials', 401);
+  }
+
+  // Update last login timestamp
+  user.lastLogin = Date.now();
+  await user.save({ validateModifiedOnly: true });
+
+  return user;
+};
+
+/**
+ * Invite a team member to an agency.
+ */
+const inviteTeamMember = async (data, agencyId) => {
+  const existingUser = await User.findOne({ email: data.email.toLowerCase() });
+  if (existingUser) {
+    throw new ApiError('A user with this email already exists', 400);
+  }
+
+  const rawPassword = data.password || crypto.randomBytes(6).toString('hex');
+
+  const user = await User.create({
+    name: data.name,
+    email: data.email,
+    password: rawPassword,
+    role: 'team_member',
+    profession: data.profession ? data.profession.trim() : '',
+    status: 'invited',
+    agencyId,
+  });
+
+  const agency = await Agency.findById(agencyId).select('agencyName').lean();
+  const loginUrl = `${process.env.CLIENT_URL || 'http://localhost:3000'}/login`;
+
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: `You're invited to ${agency?.agencyName || 'SocialFlow'}`,
+      text: `Hi ${user.name}, you've been invited to ${agency?.agencyName || 'SocialFlow'}. Sign in at ${loginUrl} with email ${user.email} and temporary password: ${rawPassword}`,
+      html: buildInviteEmailHtml({
+        name: user.name,
+        email: user.email,
+        password: rawPassword,
+        roleLabel: 'Team Member',
+        agencyName: agency?.agencyName,
+        loginUrl,
+      }),
+    });
+  } catch (err) {
+    console.error('Failed to send team invite email:', err.message);
+  }
+
+  return user;
+};
+
+/**
+ * Invite a client user to an agency.
+ */
+const inviteClient = async (data, agencyId, clientId) => {
+  const existingUser = await User.findOne({ email: data.email.toLowerCase() });
+  if (existingUser) {
+    throw new ApiError('A user with this email already exists', 400);
+  }
+
+  const rawPassword = data.password || crypto.randomBytes(6).toString('hex');
+
+  const user = await User.create({
+    name: data.name,
+    email: data.email,
+    password: rawPassword,
+    role: 'client',
+    agencyId,
+    clientId,
+  });
+
+  const agency = await Agency.findById(agencyId).select('agencyName').lean();
+  const loginUrl = `${process.env.CLIENT_URL || 'http://localhost:3000'}/login`;
+
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: `Your Client Portal access for ${agency?.agencyName || 'SocialFlow'}`,
+      text: `Hi ${user.name}, access your Client Portal at ${loginUrl} with email ${user.email} and temporary password: ${rawPassword}`,
+      html: buildInviteEmailHtml({
+        name: user.name,
+        email: user.email,
+        password: rawPassword,
+        roleLabel: 'Client Portal User',
+        agencyName: agency?.agencyName,
+        loginUrl,
+      }),
+    });
+  } catch (err) {
+    console.error('Failed to send client invite email:', err.message);
+  }
+
+  return user;
+};
+
+/**
+ * Generate a password-reset token for the given email.
+ */
+const forgotPassword = async (email) => {
+  const user = await User.findOne({ email });
+
+  if (!user) {
+    throw new ApiError('No user found with that email', 404);
+  }
+
+  // Generate token
+  const resetToken = crypto.randomBytes(20).toString('hex');
+
+  user.resetPasswordToken = resetToken;
+  user.resetPasswordExpire = Date.now() + 10 * 60 * 1000; // 10 minutes
+  await user.save({ validateModifiedOnly: true });
+
+  const resetUrl = `${process.env.CLIENT_URL || 'http://localhost:3000'}/reset-password?token=${resetToken}`;
+
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: 'Reset your SocialFlow password',
+      text: `Reset your SocialFlow password here (valid for 10 minutes): ${resetUrl}`,
+      html: buildResetPasswordHtml({ name: user.name, resetUrl }),
+    });
+  } catch (err) {
+    console.error('Failed to send reset password email:', err.message);
+  }
+
+  return resetToken;
+};
+
+/**
+ * Reset password using a valid reset token.
+ */
+const resetPassword = async (token, newPassword) => {
+  const user = await User.findOne({
+    resetPasswordToken: token,
+    resetPasswordExpire: { $gt: Date.now() },
+  });
+
+  if (!user) {
+    throw new ApiError('Invalid or expired reset token', 400);
+  }
+
+  user.password = newPassword;
+  user.resetPasswordToken = undefined;
+  user.resetPasswordExpire = undefined;
+  await user.save();
+
+  return user;
+};
+
+/**
+ * Update logged-in user's profile fields.
+ */
+const updateProfile = async (userId, data = {}) => {
+  const updates = {};
+  ['name', 'phone', 'avatar'].forEach((field) => {
+    if (data[field] !== undefined) {
+      updates[field] = data[field];
+    }
+  });
+
+  const user = await User.findByIdAndUpdate(userId, updates, {
+    new: true,
+    runValidators: true,
+  });
+
+  if (!user) {
+    throw new ApiError('User not found', 404);
+  }
+
+  return user;
+};
+
+/**
+ * Change logged-in user's password after verifying current password.
+ */
+const changePassword = async (userId, currentPassword, newPassword) => {
+  if (!currentPassword || !newPassword) {
+    throw new ApiError('Please provide currentPassword and newPassword', 400);
+  }
+
+  const user = await User.findById(userId).select('+password');
+
+  if (!user) {
+    throw new ApiError('User not found', 404);
+  }
+
+  const isMatch = await user.matchPassword(currentPassword);
+  if (!isMatch) {
+    throw new ApiError('Current password is incorrect', 400);
+  }
+
+  user.password = newPassword;
+  await user.save();
+
+  return user;
+};
+
+module.exports = {
+  registerAgency,
+  loginUser,
+  inviteTeamMember,
+  inviteClient,
+  forgotPassword,
+  resetPassword,
+  updateProfile,
+  changePassword,
+};

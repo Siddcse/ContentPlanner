@@ -1,0 +1,289 @@
+'use client';
+
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
+import toast from 'react-hot-toast';
+import { Briefcase, Eye, EyeOff, Loader2, Lock, Mail, User, UserPlus } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { authApi } from '@/services/api';
+
+const PROFESSION_PRESETS = [
+  'Video Editor',
+  'Graphic Designer',
+  'Content Writer',
+  'Social Media Manager',
+  'Copywriter',
+  'Motion Designer',
+  'Strategist',
+];
+
+const inviteTeamSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Name must be at least 2 characters'),
+  email: z
+    .string()
+    .trim()
+    .email('Please enter a valid email address'),
+  profession: z
+    .string()
+    .trim()
+    .min(2, 'Please enter or select a profession (e.g. Video Editor)'),
+  password: z
+    .string()
+    .min(6, 'Temporary password must be at least 6 characters'),
+});
+
+type InviteTeamFormValues = z.infer<typeof inviteTeamSchema>;
+
+interface InviteTeamDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function InviteTeamDialog({ open, onOpenChange }: InviteTeamDialogProps) {
+  const queryClient = useQueryClient();
+  const [showPassword, setShowPassword] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    setValue,
+    formState: { errors },
+  } = useForm<InviteTeamFormValues>({
+    resolver: zodResolver(inviteTeamSchema),
+    defaultValues: {
+      name: '',
+      email: '',
+      profession: '',
+      password: '',
+    },
+  });
+
+  const currentProfession = watch('profession');
+
+  const inviteMutation = useMutation({
+    mutationFn: (data: InviteTeamFormValues) => authApi.inviteTeamMember(data),
+    onSuccess: (_res, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['team'] });
+      toast.success(`Invited ${variables.name} to the team`);
+      reset();
+      setShowPassword(false);
+      onOpenChange(false);
+    },
+    onError: (error: unknown) => {
+      const err = error as {
+        response?: { data?: { error?: string; message?: string } };
+        message?: string;
+      };
+      const message =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Failed to invite team member';
+      toast.error(message);
+    },
+  });
+
+  const handleClose = (nextOpen: boolean) => {
+    if (!nextOpen && !inviteMutation.isPending) {
+      reset();
+      setShowPassword(false);
+    }
+    onOpenChange(nextOpen);
+  };
+
+  const onSubmit = (values: InviteTeamFormValues) => {
+    inviteMutation.mutate(values);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="sm:max-w-md border-slate-200 bg-white">
+        <DialogHeader>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+              <UserPlus className="h-4.5 w-4.5" />
+            </div>
+            <div>
+              <DialogTitle className="text-base font-semibold text-slate-900">
+                Invite Team Member
+              </DialogTitle>
+              <DialogDescription className="text-xs text-slate-500">
+                Add a collaborator to your agency workspace with a temporary password.
+              </DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-1">
+          <div className="space-y-1.5">
+            <Label htmlFor="invite-name" className="text-xs font-medium text-slate-700">
+              Full Name
+            </Label>
+            <div className="relative">
+              <User className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                id="invite-name"
+                placeholder="e.g. Alex Rivera"
+                className="pl-8.5 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+                aria-invalid={!!errors.name}
+                disabled={inviteMutation.isPending}
+                {...register('name')}
+              />
+            </div>
+            {errors.name && (
+              <p className="text-xs text-rose-600">{errors.name.message}</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="invite-email" className="text-xs font-medium text-slate-700">
+              Work Email
+            </Label>
+            <div className="relative">
+              <Mail className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                id="invite-email"
+                type="email"
+                placeholder="alex@agency.com"
+                className="pl-8.5 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+                aria-invalid={!!errors.email}
+                disabled={inviteMutation.isPending}
+                {...register('email')}
+              />
+            </div>
+            {errors.email && (
+              <p className="text-xs text-rose-600">{errors.email.message}</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="invite-profession" className="text-xs font-medium text-slate-700">
+              Profession / Specialty
+            </Label>
+            <div className="relative">
+              <Briefcase className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                id="invite-profession"
+                placeholder="e.g. Video Editor, Graphic Designer..."
+                className="pl-8.5 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+                aria-invalid={!!errors.profession}
+                disabled={inviteMutation.isPending}
+                {...register('profession')}
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {PROFESSION_PRESETS.map((preset) => {
+                const selected = currentProfession === preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    disabled={inviteMutation.isPending}
+                    onClick={() =>
+                      setValue('profession', preset, { shouldValidate: true })
+                    }
+                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                      selected
+                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                );
+              })}
+            </div>
+            {errors.profession && (
+              <p className="text-xs text-rose-600">{errors.profession.message}</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="invite-password" className="text-xs font-medium text-slate-700">
+              Temporary Password
+            </Label>
+            <div className="relative">
+              <Lock className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                id="invite-password"
+                type={showPassword ? 'text' : 'password'}
+                placeholder="Minimum 6 characters"
+                className="pl-8.5 pr-9 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+                aria-invalid={!!errors.password}
+                disabled={inviteMutation.isPending}
+                {...register('password')}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                tabIndex={-1}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+            {errors.password ? (
+              <p className="text-xs text-rose-600">{errors.password.message}</p>
+            ) : (
+              <p className="text-[11px] text-slate-400">
+                Share this temporary password with the member so they can sign in.
+              </p>
+            )}
+          </div>
+
+          <DialogFooter className="pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleClose(false)}
+              disabled={inviteMutation.isPending}
+              className="border-slate-200 text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={inviteMutation.isPending}
+              className="bg-blue-600 text-white hover:bg-blue-700"
+            >
+              {inviteMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                  Sending Invite...
+                </>
+              ) : (
+                <>
+                  <UserPlus className="mr-1.5 h-4 w-4" />
+                  Send Invite
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

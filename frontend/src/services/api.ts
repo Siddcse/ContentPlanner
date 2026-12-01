@@ -1,0 +1,403 @@
+import api from '@/lib/axios';
+
+// Auth
+export const authApi = {
+  login: async (data: { email: string; password: string }) => {
+    const res = await api.post('/auth/login', data);
+    return res.data;
+  },
+  register: async (data: {
+    name: string;
+    email: string;
+    password: string;
+    agencyName: string;
+  }) => {
+    const res = await api.post('/auth/register', data);
+    return res.data;
+  },
+  logout: async () => {
+    const res = await api.post('/auth/logout');
+    return res.data;
+  },
+  getMe: async () => {
+    const res = await api.get('/auth/me');
+    return res.data;
+  },
+  forgotPassword: async (data: { email: string }) => {
+    const res = await api.post('/auth/forgot-password', data);
+    return res.data;
+  },
+  resetPassword: async (token: string, data: { password: string }) => {
+    const res = await api.post(`/auth/reset-password/${token}`, data);
+    return res.data;
+  },
+  inviteTeamMember: async (data: {
+    name: string;
+    email: string;
+    password?: string;
+    role?: string;
+    profession?: string;
+  }) => {
+    const res = await api.post('/auth/invite-team', data);
+    return res.data;
+  },
+  inviteClient: async (data: {
+    name: string;
+    email: string;
+    password?: string;
+    clientId: string;
+  }) => {
+    const res = await api.post('/auth/invite-client', data);
+    return res.data;
+  },
+  updateProfile: async (data: {
+    name?: string;
+    phone?: string;
+    avatar?: string;
+  }) => {
+    const res = await api.put('/auth/profile', data);
+    return res.data;
+  },
+  changePassword: async (data: {
+    currentPassword: string;
+    newPassword: string;
+  }) => {
+    const res = await api.put('/auth/password', data);
+    return res.data;
+  },
+};
+
+// Clients
+export const clientsApi = {
+  getClients: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/clients', { params });
+    return res.data;
+  },
+  getClient: async (id: string) => {
+    const res = await api.get(`/clients/${id}`);
+    return res.data;
+  },
+  createClient: async (data: Record<string, unknown>) => {
+    const res = await api.post('/clients', data);
+    return res.data;
+  },
+  updateClient: async (id: string, data: Record<string, unknown>) => {
+    const res = await api.put(`/clients/${id}`, data);
+    return res.data;
+  },
+  deleteClient: async (id: string) => {
+    const res = await api.delete(`/clients/${id}`);
+    return res.data;
+  },
+};
+
+// Posts
+export const postsApi = {
+  getPosts: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/posts', { params });
+    return res.data;
+  },
+  getPost: async (id: string) => {
+    const res = await api.get(`/posts/${id}`);
+    return res.data;
+  },
+  createPost: async (data: Record<string, unknown>) => {
+    const res = await api.post('/posts', data);
+    return res.data;
+  },
+  updatePost: async (id: string, data: Record<string, unknown>) => {
+    const res = await api.put(`/posts/${id}`, data);
+    return res.data;
+  },
+  deletePost: async (id: string) => {
+    const res = await api.delete(`/posts/${id}`);
+    return res.data;
+  },
+  updatePostStatus: async (id: string, status: string) => {
+    const res = await api.patch(`/posts/${id}/status`, { status });
+    return res.data;
+  },
+  submitForApproval: async (id: string) => {
+    const res = await api.post(`/posts/${id}/submit-approval`);
+    return res.data;
+  },
+};
+
+// Calendar
+export const calendarApi = {
+  getCalendarEvents: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/calendar/events', { params });
+    return res.data;
+  },
+  reschedulePost: async (
+    id: string,
+    data: { scheduledDate: string; scheduledTime?: string }
+  ) => {
+    const res = await api.patch(`/calendar/${id}/reschedule`, data);
+    return res.data;
+  },
+};
+
+// Media
+export const mediaApi = {
+  uploadMedia: async (formData: FormData) => {
+    const res = await api.post('/media/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+  getMedia: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/media', { params });
+    return res.data;
+  },
+  deleteMedia: async (id: string) => {
+    const res = await api.delete(`/media/${id}`);
+    return res.data;
+  },
+};
+
+// Approvals
+export const approvalsApi = {
+  getApprovals: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/approvals', { params });
+    return res.data;
+  },
+  approvePost: async (postId: string, feedback?: string) => {
+    const res = await api.post(`/approvals/${postId}/approve`, { feedback });
+    return res.data;
+  },
+  rejectPost: async (postId: string, feedback: string) => {
+    const res = await api.post(`/approvals/${postId}/reject`, { feedback });
+    return res.data;
+  },
+  requestRevision: async (postId: string, feedback: string) => {
+    const res = await api.post(`/approvals/${postId}/revision`, { feedback });
+    return res.data;
+  },
+};
+
+// Comments
+export const commentsApi = {
+  getComments: async (postId: string) => {
+    const res = await api.get(`/posts/${postId}/comments`);
+    return res.data;
+  },
+  createComment: async (
+    postId: string,
+    data: { message: string; parentCommentId?: string | null }
+  ) => {
+    const res = await api.post(`/posts/${postId}/comments`, data);
+    return res.data;
+  },
+};
+
+// Notifications
+export const notificationsApi = {
+  getNotifications: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/notifications', { params });
+    return res.data;
+  },
+  markAsRead: async (id: string) => {
+    const res = await api.patch(`/notifications/${id}/read`);
+    return res.data;
+  },
+  markAllAsRead: async () => {
+    const res = await api.patch('/notifications/read-all');
+    return res.data;
+  },
+};
+
+// Reports
+export const reportsApi = {
+  getOverview: async (params?: { startDate?: string; endDate?: string; [key: string]: unknown }) => {
+    const res = await api.get('/reports/overview', { params });
+    return res.data;
+  },
+  getClients: async (params?: { startDate?: string; endDate?: string; [key: string]: unknown }) => {
+    const res = await api.get('/reports/clients', { params });
+    return res.data;
+  },
+  getPlatforms: async (params?: { startDate?: string; endDate?: string; [key: string]: unknown }) => {
+    const res = await api.get('/reports/platforms', { params });
+    return res.data;
+  },
+  getClientReport: async (clientId: string, params?: Record<string, unknown>) => {
+    const res = await api.get(`/reports/clients/${clientId}`, { params });
+    return res.data;
+  },
+  getPlatformReport: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/reports/platforms', { params });
+    return res.data;
+  },
+};
+
+// Publishing
+export const publishingApi = {
+  getPublishingLogs: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/publishing/logs', { params });
+    return res.data;
+  },
+  simulatePublish: async (postId: string) => {
+    const res = await api.post(`/publishing/${postId}/simulate`);
+    return res.data;
+  },
+  schedulePost: async (
+    postId: string,
+    data: { scheduledDate: string; scheduledTime?: string }
+  ) => {
+    const res = await api.post(`/publishing/${postId}/schedule`, data);
+    return res.data;
+  },
+  retryPublish: async (postId: string) => {
+    const res = await api.post(`/publishing/${postId}/retry`);
+    return res.data;
+  },
+};
+
+// Team
+export const teamApi = {
+  getTeam: async () => {
+    const res = await api.get('/team');
+    return res.data;
+  },
+  updateMember: async (id: string, data: Record<string, unknown>) => {
+    const res = await api.patch(`/team/${id}`, data);
+    return res.data;
+  },
+  deactivateMember: async (id: string) => {
+    const res = await api.delete(`/team/${id}`);
+    return res.data;
+  },
+};
+
+// Social Accounts
+export const socialAccountsApi = {
+  getAccounts: async (clientId?: string) => {
+    const res = await api.get('/social-accounts', {
+      params: clientId ? { clientId } : undefined,
+    });
+    return res.data;
+  },
+  createAccount: async (data: Record<string, unknown>) => {
+    const res = await api.post('/social-accounts', data);
+    return res.data;
+  },
+  updateAccount: async (id: string, data: Record<string, unknown>) => {
+    const res = await api.put(`/social-accounts/${id}`, data);
+    return res.data;
+  },
+  deleteAccount: async (id: string) => {
+    const res = await api.delete(`/social-accounts/${id}`);
+    return res.data;
+  },
+};
+
+// Agency
+export const agencyApi = {
+  getAgency: async () => {
+    const res = await api.get('/agency');
+    return res.data;
+  },
+  updateAgency: async (data: {
+    agencyName?: string;
+    email?: string;
+    phone?: string;
+    website?: string;
+    description?: string;
+    address?: string;
+    logo?: string;
+  }) => {
+    const res = await api.put('/agency', data);
+    return res.data;
+  },
+};
+
+// HTML Content Calendar Imports
+export const importsApi = {
+  parseHtml: async (formData: FormData) => {
+    const res = await api.post('/imports/parse', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+  confirmImport: async (data: Record<string, unknown>) => {
+    const res = await api.post('/imports/confirm', data);
+    return res.data;
+  },
+  getBatches: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/imports/batches', { params });
+    return res.data;
+  },
+};
+
+// Employee Workspace & Admin Work Monitoring
+export const workApi = {
+  getMyTasks: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/work/my-tasks', { params });
+    return res.data;
+  },
+  updateTaskStatus: async (postId: string, data: Record<string, unknown>) => {
+    const res = await api.patch(`/work/tasks/${postId}/status`, data);
+    return res.data;
+  },
+  submitTask: async (postId: string, data: Record<string, unknown>) => {
+    const res = await api.post(`/work/tasks/${postId}/submit`, data);
+    return res.data;
+  },
+  getMonitoring: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/work/monitoring', { params });
+    return res.data;
+  },
+  reviewTask: async (
+    postId: string,
+    data: { action: 'approve' | 'reject' | 'request_changes'; feedback?: string }
+  ) => {
+    const res = await api.post(`/work/tasks/${postId}/review`, data);
+    return res.data;
+  },
+  reassignTask: async (postId: string, assignedTo: string) => {
+    const res = await api.patch(`/work/tasks/${postId}/assign`, { assignedTo });
+    return res.data;
+  },
+  getTaskHistory: async (postId: string) => {
+    const res = await api.get(`/work/tasks/${postId}/history`);
+    return res.data;
+  },
+  getEmployeeHistory: async (employeeId: string) => {
+    const res = await api.get(`/work/employees/${employeeId}/history`);
+    return res.data;
+  },
+};
+
+export const {
+  login,
+  register,
+  logout,
+  getMe,
+  forgotPassword,
+  resetPassword,
+  inviteTeamMember,
+  inviteClient,
+  updateProfile,
+  changePassword,
+} = authApi;
+export const { getClients, getClient, createClient, updateClient, deleteClient } = clientsApi;
+export const {
+  getPosts,
+  getPost,
+  createPost,
+  updatePost,
+  deletePost,
+  updatePostStatus,
+  submitForApproval,
+} = postsApi;
+export const { getCalendarEvents, reschedulePost } = calendarApi;
+export const { uploadMedia, getMedia, deleteMedia } = mediaApi;
+export const { getApprovals, approvePost, rejectPost, requestRevision } = approvalsApi;
+export const { getComments, createComment } = commentsApi;
+export const { getNotifications, markAsRead, markAllAsRead } = notificationsApi;
+export const { getOverview, getClientReport, getPlatformReport } = reportsApi;
+export const { getPublishingLogs, simulatePublish, schedulePost, retryPublish } = publishingApi;
+export const { getTeam, updateMember, deactivateMember } = teamApi;
+export const { getAccounts, createAccount, updateAccount, deleteAccount } = socialAccountsApi;
+export const { getAgency, updateAgency } = agencyApi;

@@ -1,0 +1,935 @@
+'use client';
+
+import { use, useState } from 'react';
+import Link from 'next/link';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { format, parseISO } from 'date-fns';
+import toast from 'react-hot-toast';
+import {
+  AlertCircle,
+  ArrowLeft,
+  CalendarClock,
+  ExternalLink,
+  FileText,
+  Globe,
+  Loader2,
+  Mail,
+  Palette,
+  Pencil,
+  Phone,
+  Plus,
+  Share2,
+  Trash2,
+  UserPlus,
+  Users,
+} from 'lucide-react';
+import { clientsApi, postsApi, socialAccountsApi, teamApi } from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
+import type { Post, SocialAccount, User } from '@/types';
+import { POST_STATUSES, STATUS_COLORS } from '@/utils/constants';
+import { cn } from '@/utils/cn';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ClientFormDialog } from '@/components/clients/ClientFormDialog';
+import { InviteClientDialog } from '@/components/clients/InviteClientDialog';
+import { SocialAccountDialog } from '@/components/clients/SocialAccountDialog';
+import {
+  CLIENT_STATUS_STYLES,
+  type ClientWithPopulatedMembers,
+  PLATFORM_LABEL_MAP,
+  PLATFORM_PILL_STYLES,
+  extractErrorMessage,
+  getInitials,
+  resolveAssignedMembers,
+} from '@/components/clients/clientHelpers';
+
+const POST_STATUS_LABELS: Record<string, string> = Object.fromEntries(
+  POST_STATUSES.map((s) => [s.value, s.label])
+);
+
+function formatDateSafe(dateStr?: string): string {
+  if (!dateStr) return '—';
+  try {
+    return format(parseISO(dateStr), 'MMM d, yyyy');
+  } catch {
+    return dateStr;
+  }
+}
+
+export default function ClientWorkspacePage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = use(params);
+  const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
+  const isAdmin = user?.role === 'agency_admin';
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [socialDialogOpen, setSocialDialogOpen] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<SocialAccount | null>(
+    null
+  );
+  const [deleteAccountTarget, setDeleteAccountTarget] =
+    useState<SocialAccount | null>(null);
+
+  const {
+    data: clientResponse,
+    isLoading: isClientLoading,
+    isError: isClientError,
+  } = useQuery({
+    queryKey: ['client', id],
+    queryFn: () => clientsApi.getClient(id),
+    enabled: Boolean(id),
+  });
+
+  const { data: teamResponse } = useQuery({
+    queryKey: ['team'],
+    queryFn: () => teamApi.getTeam(),
+  });
+
+  const { data: socialResponse, isLoading: isSocialLoading } = useQuery({
+    queryKey: ['social-accounts', id],
+    queryFn: () => socialAccountsApi.getAccounts(id),
+    enabled: Boolean(id),
+  });
+
+  const { data: postsResponse, isLoading: isPostsLoading } = useQuery({
+    queryKey: ['client-posts', id],
+    queryFn: () => postsApi.getPosts({ clientId: id, limit: 10 }),
+    enabled: Boolean(id),
+  });
+
+  const deleteAccountMutation = useMutation({
+    mutationFn: (accountId: string) =>
+      socialAccountsApi.deleteAccount(accountId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ['social-accounts', id],
+      });
+      toast.success('Social account removed');
+      setDeleteAccountTarget(null);
+    },
+    onError: (err) => {
+      toast.error(extractErrorMessage(err, 'Failed to remove social account'));
+    },
+  });
+
+  const client: ClientWithPopulatedMembers | undefined = clientResponse?.data;
+  const teamMembers: User[] = Array.isArray(teamResponse?.data)
+    ? teamResponse.data
+    : Array.isArray(teamResponse)
+      ? teamResponse
+      : [];
+  const socialAccounts: SocialAccount[] = Array.isArray(socialResponse?.data)
+    ? socialResponse.data
+    : [];
+  const recentPosts: Post[] = Array.isArray(postsResponse?.data)
+    ? postsResponse.data
+    : [];
+
+  if (isClientLoading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-5 w-36" />
+        <Card className="gap-0 border border-slate-200/80 bg-white py-0 ring-0">
+          <CardContent className="p-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-4">
+                <Skeleton className="h-16 w-16 rounded-2xl" />
+                <div className="space-y-2">
+                  <Skeleton className="h-6 w-48" />
+                  <Skeleton className="h-4 w-36" />
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Skeleton className="h-9 w-28 rounded-lg" />
+                <Skeleton className="h-9 w-36 rounded-lg" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Skeleton className="h-72 w-full rounded-xl" />
+      </div>
+    );
+  }
+
+  if (isClientError || !client) {
+    return (
+      <div className="space-y-4">
+        <Link
+          href="/clients"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to Clients
+        </Link>
+        <Card className="gap-0 border border-slate-200/80 bg-white py-0 ring-0">
+          <CardContent className="flex flex-col items-center justify-center px-6 py-16 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+              <AlertCircle className="h-6 w-6" />
+            </div>
+            <h2 className="mt-4 text-lg font-semibold text-slate-900">
+              Client workspace not found
+            </h2>
+            <p className="mt-1 max-w-sm text-sm text-slate-500">
+              This client may have been archived or you may not have permission
+              to access it.
+            </p>
+            <Link
+              href="/clients"
+              className="mt-5 inline-flex h-9 items-center rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700"
+            >
+              Return to Clients
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const primaryColor = client.brandColors?.[0] || '#2563EB';
+  const statusInfo =
+    CLIENT_STATUS_STYLES[client.status] ?? CLIENT_STATUS_STYLES.active;
+  const assignedMembers = resolveAssignedMembers(
+    client.assignedMembers,
+    teamMembers
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* Breadcrumb */}
+      <div className="flex items-center gap-2 text-sm text-slate-500">
+        <Link
+          href="/clients"
+          className="inline-flex items-center gap-1.5 font-medium text-slate-600 transition-colors hover:text-blue-600"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to Clients
+        </Link>
+        <span>/</span>
+        <span className="truncate font-medium text-slate-900">
+          {client.companyName || client.name}
+        </span>
+      </div>
+
+      {/* Workspace Header Card */}
+      <Card className="gap-0 overflow-hidden border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+        <div
+          className="h-2 w-full"
+          style={{
+            background:
+              client.brandColors && client.brandColors.length > 1
+                ? `linear-gradient(90deg, ${client.brandColors.join(', ')})`
+                : primaryColor,
+          }}
+        />
+        <CardContent className="p-6">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-start gap-4">
+              {client.logo ? (
+                <img
+                  src={client.logo}
+                  alt={client.companyName || client.name}
+                  className="h-16 w-16 shrink-0 rounded-2xl border border-slate-200 object-cover"
+                />
+              ) : (
+                <div
+                  className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-lg font-bold text-white shadow-sm"
+                  style={{ backgroundColor: primaryColor }}
+                >
+                  {getInitials(client.companyName || client.name)}
+                </div>
+              )}
+
+              <div className="min-w-0 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                    {client.companyName || client.name}
+                  </h1>
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
+                      statusInfo.badge
+                    )}
+                  >
+                    <span
+                      className={cn('h-1.5 w-1.5 rounded-full', statusInfo.dot)}
+                    />
+                    {statusInfo.label}
+                  </Badge>
+                  {client.industry && (
+                    <Badge
+                      variant="outline"
+                      className="rounded-md border-slate-200 bg-slate-50 text-xs font-medium text-slate-700"
+                    >
+                      {client.industry}
+                    </Badge>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">
+                  <span className="font-medium text-slate-700">
+                    Contact: {client.name}
+                  </span>
+                  {client.website && (
+                    <a
+                      href={client.website}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline"
+                    >
+                      <Globe className="h-3.5 w-3.5" />
+                      {client.website.replace(/^https?:\/\//, '')}
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                  {client.brandColors && client.brandColors.length > 0 && (
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="text-slate-400">Palette:</span>
+                      <div className="flex items-center gap-1">
+                        {client.brandColors.map((hex) => (
+                          <span
+                            key={hex}
+                            title={hex}
+                            className="h-4 w-4 rounded-full border border-slate-200 shadow-2xs"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {isAdmin && (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={() => setEditOpen(true)}
+                    className="h-9 gap-1.5 border-slate-200 bg-white text-sm"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit Client
+                  </Button>
+                  <Button
+                    onClick={() => setInviteOpen(true)}
+                    className="h-9 gap-1.5 bg-blue-600 text-sm text-white hover:bg-blue-700"
+                  >
+                    <UserPlus className="h-4 w-4" />
+                    Invite Client User
+                  </Button>
+                </>
+              )}
+              <Link
+                href={`/posts/new?clientId=${client._id}`}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3.5 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-100"
+              >
+                <Plus className="h-4 w-4" />
+                Create Post
+              </Link>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Workspace Tabs */}
+      <Tabs defaultValue="overview" className="space-y-4">
+        <TabsList className="h-10 rounded-xl border border-slate-200/80 bg-white p-1 shadow-2xs">
+          <TabsTrigger value="overview" className="rounded-lg px-4 text-xs sm:text-sm">
+            Overview &amp; Brand Profile
+          </TabsTrigger>
+          <TabsTrigger value="social" className="rounded-lg px-4 text-xs sm:text-sm">
+            Social Media Accounts
+            <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 tabular-nums">
+              {socialAccounts.length}
+            </span>
+          </TabsTrigger>
+          <TabsTrigger value="posts" className="rounded-lg px-4 text-xs sm:text-sm">
+            Recent Posts
+            <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 tabular-nums">
+              {recentPosts.length}
+            </span>
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Tab 1: Overview & Brand Profile */}
+        <TabsContent value="overview" className="mt-0">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div className="space-y-6 lg:col-span-2">
+              <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+                <CardHeader className="border-b border-slate-100 px-6 py-4">
+                  <CardTitle className="text-base font-semibold text-slate-900">
+                    Brand Profile
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-500">
+                    Positioning, brand colors, and target channels for this
+                    client workspace
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-5 p-6">
+                  <div>
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Description &amp; Notes
+                    </h4>
+                    <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
+                      {client.description ||
+                        'No brand description added yet. Use Edit Client to document brand voice, target audience, and campaign guidelines.'}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-5 border-t border-slate-100 pt-5 sm:grid-cols-2">
+                    <div>
+                      <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        <Palette className="h-3.5 w-3.5" />
+                        Brand Colors
+                      </h4>
+                      {client.brandColors && client.brandColors.length > 0 ? (
+                        <div className="mt-2.5 flex flex-wrap gap-2">
+                          {client.brandColors.map((hex) => (
+                            <div
+                              key={hex}
+                              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5"
+                            >
+                              <span
+                                className="h-4 w-4 rounded-full border border-slate-300/70"
+                                style={{ backgroundColor: hex }}
+                              />
+                              <span className="font-mono text-xs font-medium text-slate-700">
+                                {hex}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="mt-2 text-xs text-slate-500">
+                          No brand colors configured.
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        <Share2 className="h-3.5 w-3.5" />
+                        Target Platforms
+                      </h4>
+                      {client.socialPlatforms &&
+                      client.socialPlatforms.length > 0 ? (
+                        <div className="mt-2.5 flex flex-wrap gap-1.5">
+                          {client.socialPlatforms.map((platform) => (
+                            <span
+                              key={platform}
+                              className={cn(
+                                'inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-medium',
+                                PLATFORM_PILL_STYLES[platform] ??
+                                  'border-slate-200 bg-slate-50 text-slate-700'
+                              )}
+                            >
+                              {PLATFORM_LABEL_MAP[platform] ?? platform}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="mt-2 text-xs text-slate-500">
+                          No platforms selected yet.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+                <CardHeader className="border-b border-slate-100 px-6 py-4">
+                  <CardTitle className="text-base font-semibold text-slate-900">
+                    Contact Information
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2">
+                  <div className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+                    <Mail className="mt-0.5 h-4 w-4 text-blue-600" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Email
+                      </p>
+                      <p className="mt-0.5 truncate text-sm font-medium text-slate-800">
+                        {client.email}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+                    <Phone className="mt-0.5 h-4 w-4 text-blue-600" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Phone
+                      </p>
+                      <p className="mt-0.5 text-sm font-medium text-slate-800 tabular-nums">
+                        {client.phone || 'Not provided'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+                    <Globe className="mt-0.5 h-4 w-4 text-blue-600" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Website
+                      </p>
+                      {client.website ? (
+                        <a
+                          href={client.website}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-0.5 block truncate text-sm font-medium text-blue-600 hover:underline"
+                        >
+                          {client.website}
+                        </a>
+                      ) : (
+                        <p className="mt-0.5 text-sm text-slate-500">
+                          Not provided
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+                    <CalendarClock className="mt-0.5 h-4 w-4 text-blue-600" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Onboarded
+                      </p>
+                      <p className="mt-0.5 text-sm font-medium text-slate-800 tabular-nums">
+                        {formatDateSafe(client.createdAt)}
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Assigned Team Members */}
+            <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+              <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 px-6 py-4">
+                <div>
+                  <CardTitle className="text-base font-semibold text-slate-900">
+                    Assigned Team
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-500">
+                    Agency members with workspace access
+                  </CardDescription>
+                </div>
+                <Badge
+                  variant="outline"
+                  className="rounded-full border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 tabular-nums"
+                >
+                  {assignedMembers.length}
+                </Badge>
+              </CardHeader>
+              <CardContent className="p-0">
+                {assignedMembers.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+                      <Users className="h-5 w-5" />
+                    </div>
+                    <p className="mt-3 text-sm font-medium text-slate-800">
+                      No team members assigned
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Assign agency team members to collaborate on this client.
+                    </p>
+                    {isAdmin && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setEditOpen(true)}
+                        className="mt-4 border-slate-200 text-xs"
+                      >
+                        Assign Members
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {assignedMembers.map((member) => (
+                      <div
+                        key={member._id}
+                        className="flex items-center gap-3 px-6 py-3.5"
+                      >
+                        <Avatar>
+                          <AvatarImage
+                            src={member.avatar}
+                            alt={member.name}
+                          />
+                          <AvatarFallback className="bg-blue-100 text-xs font-semibold text-blue-700">
+                            {getInitials(member.name)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-slate-900">
+                            {member.name}
+                          </p>
+                          <p className="truncate text-xs text-slate-500">
+                            {member.email || 'Agency Team'}
+                          </p>
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className="shrink-0 rounded-full border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-600"
+                        >
+                          {member.role === 'agency_admin'
+                            ? 'Admin'
+                            : 'Team Member'}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* Tab 2: Social Media Accounts (Module 4) */}
+        <TabsContent value="social" className="mt-0">
+          <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+            <CardHeader className="flex flex-col gap-3 border-b border-slate-100 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="text-base font-semibold text-slate-900">
+                  Social Media Accounts
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-500">
+                  Channel metadata registered for this client. OAuth token
+                  integrations are clearly marked as pending.
+                </CardDescription>
+              </div>
+              <Button
+                onClick={() => {
+                  setEditingAccount(null);
+                  setSocialDialogOpen(true);
+                }}
+                className="h-9 gap-1.5 bg-blue-600 text-xs font-medium text-white hover:bg-blue-700"
+              >
+                <Plus className="h-4 w-4" />
+                Add Social Account
+              </Button>
+            </CardHeader>
+
+            <CardContent className="p-6">
+              {isSocialLoading ? (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <Skeleton key={i} className="h-32 rounded-xl" />
+                  ))}
+                </div>
+              ) : socialAccounts.length === 0 ? (
+                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-6 py-12 text-center">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
+                    <Share2 className="h-5 w-5" />
+                  </div>
+                  <h3 className="mt-3 text-sm font-semibold text-slate-900">
+                    No social accounts registered
+                  </h3>
+                  <p className="mt-1 max-w-sm text-xs text-slate-500">
+                    Add Instagram, Facebook, LinkedIn, X/Twitter, Pinterest, or
+                    YouTube metadata for this client workspace.
+                  </p>
+                  <Button
+                    onClick={() => {
+                      setEditingAccount(null);
+                      setSocialDialogOpen(true);
+                    }}
+                    className="mt-4 h-8 gap-1.5 bg-blue-600 text-xs text-white hover:bg-blue-700"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Social Account
+                  </Button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {socialAccounts.map((account) => (
+                    <div
+                      key={account._id}
+                      className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-colors hover:border-slate-300"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <span
+                            className={cn(
+                              'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold',
+                              PLATFORM_PILL_STYLES[account.platform] ??
+                                'border-slate-200 bg-slate-50 text-slate-700'
+                            )}
+                          >
+                            {PLATFORM_LABEL_MAP[account.platform] ??
+                              account.platform}
+                          </span>
+
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon-xs"
+                              onClick={() => {
+                                setEditingAccount(account);
+                                setSocialDialogOpen(true);
+                              }}
+                              aria-label={`Edit ${account.accountName}`}
+                              className="text-slate-500 hover:text-slate-900"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-xs"
+                              onClick={() => setDeleteAccountTarget(account)}
+                              aria-label={`Delete ${account.accountName}`}
+                              className="text-slate-500 hover:text-rose-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex items-center gap-3">
+                          <Avatar>
+                            <AvatarImage
+                              src={account.profileImage}
+                              alt={account.accountName}
+                            />
+                            <AvatarFallback className="bg-slate-100 text-xs font-semibold text-slate-700">
+                              {getInitials(account.accountName)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-900">
+                              {account.accountName}
+                            </p>
+                            <p className="truncate text-xs text-slate-500">
+                              {account.username
+                                ? account.username.startsWith('@')
+                                  ? account.username
+                                  : `@${account.username}`
+                                : 'No username set'}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                        <Badge
+                          variant="outline"
+                          className="rounded-full border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800"
+                        >
+                          Manual Metadata (OAuth Pending)
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Tab 3: Recent Posts */}
+        <TabsContent value="posts" className="mt-0">
+          <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+            <CardHeader className="flex flex-col gap-3 border-b border-slate-100 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="text-base font-semibold text-slate-900">
+                  Recent Posts
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-500">
+                  Latest content created for {client.companyName || client.name}
+                </CardDescription>
+              </div>
+              <Link
+                href={`/posts/new?clientId=${client._id}`}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-blue-700"
+              >
+                <Plus className="h-4 w-4" />
+                Create Post for Client
+              </Link>
+            </CardHeader>
+
+            <CardContent className="p-0">
+              {isPostsLoading ? (
+                <div className="divide-y divide-slate-100 px-6 py-2">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center justify-between py-4"
+                    >
+                      <div className="space-y-2">
+                        <Skeleton className="h-4 w-52" />
+                        <Skeleton className="h-3 w-36" />
+                      </div>
+                      <Skeleton className="h-5 w-24 rounded-full" />
+                    </div>
+                  ))}
+                </div>
+              ) : recentPosts.length === 0 ? (
+                <div className="p-6">
+                  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-6 py-12 text-center">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
+                      <FileText className="h-5 w-5" />
+                    </div>
+                    <h3 className="mt-3 text-sm font-semibold text-slate-900">
+                      No posts created for this client yet
+                    </h3>
+                    <p className="mt-1 max-w-sm text-xs text-slate-500">
+                      Draft a multi-platform post, attach creatives, and submit
+                      it for client approval.
+                    </p>
+                    <Link
+                      href={`/posts/new?clientId=${client._id}`}
+                      className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Create Post for Client
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {recentPosts.map((post) => (
+                    <Link
+                      key={post._id}
+                      href={`/posts/${post._id}`}
+                      className="flex flex-col justify-between gap-3 px-6 py-4 transition-colors hover:bg-slate-50/80 sm:flex-row sm:items-center"
+                    >
+                      <div className="min-w-0 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+                            {post.postType}
+                          </span>
+                          {post.platforms?.map((platform) => (
+                            <span
+                              key={platform}
+                              className={cn(
+                                'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium',
+                                PLATFORM_PILL_STYLES[platform] ??
+                                  'border-slate-200 bg-slate-50 text-slate-700'
+                              )}
+                            >
+                              {PLATFORM_LABEL_MAP[platform] ?? platform}
+                            </span>
+                          ))}
+                        </div>
+                        <p className="truncate text-sm font-semibold text-slate-900">
+                          {post.title}
+                        </p>
+                        <p className="text-xs text-slate-500 tabular-nums">
+                          {post.scheduledDate
+                            ? `Scheduled: ${formatDateSafe(post.scheduledDate)}${post.scheduledTime ? ` · ${post.scheduledTime}` : ''}`
+                            : `Created ${formatDateSafe(post.createdAt)}`}
+                        </p>
+                      </div>
+
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'w-fit shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium',
+                          STATUS_COLORS[post.status] ??
+                            'border-slate-200 bg-slate-100 text-slate-700'
+                        )}
+                      >
+                        {POST_STATUS_LABELS[post.status] ?? post.status}
+                      </Badge>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {/* Dialogs */}
+      <ClientFormDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        client={client}
+      />
+
+      <InviteClientDialog
+        open={inviteOpen}
+        onOpenChange={setInviteOpen}
+        clientId={client._id}
+        clientName={client.companyName || client.name}
+        defaultEmail={client.email}
+      />
+
+      <SocialAccountDialog
+        open={socialDialogOpen}
+        onOpenChange={setSocialDialogOpen}
+        clientId={client._id}
+        account={editingAccount}
+      />
+
+      <AlertDialog
+        open={Boolean(deleteAccountTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteAccountTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove Social Account?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Remove{' '}
+              <strong className="font-semibold text-slate-900">
+                {deleteAccountTarget?.accountName}
+              </strong>{' '}
+              from this client workspace? Existing posts will remain intact.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteAccountMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deleteAccountMutation.isPending}
+              onClick={() => {
+                if (deleteAccountTarget) {
+                  deleteAccountMutation.mutate(deleteAccountTarget._id);
+                }
+              }}
+            >
+              {deleteAccountMutation.isPending && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
+              Remove Account
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

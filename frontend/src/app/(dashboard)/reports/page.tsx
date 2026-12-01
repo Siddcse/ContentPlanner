@@ -1,0 +1,991 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
+import { format, parse, subDays } from 'date-fns';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
+  AlertCircle,
+  AlertTriangle,
+  BarChart3,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  FileText,
+  Info,
+  RefreshCw,
+  Send,
+  TrendingUp,
+  Users,
+  XCircle,
+} from 'lucide-react';
+import { StatCard } from '@/components/dashboard/StatCard';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { reportsApi } from '@/services/api';
+import { cn } from '@/utils/cn';
+import { PLATFORMS, POST_STATUSES } from '@/utils/constants';
+
+type DateRangeKey = '7d' | '30d' | '90d' | 'all';
+type PerformanceView = 'monthly' | 'status';
+type MonthlyChartStyle = 'bar' | 'area';
+
+interface MonthlyTrendItem {
+  month: string;
+  created: number;
+  published: number;
+}
+
+interface ReportsOverviewData {
+  posts?: Record<string, number>;
+  totalPosts?: number;
+  totalPlannedPosts?: number;
+  publishedPosts?: number;
+  pendingPosts?: number;
+  scheduledPosts?: number;
+  draftPosts?: number;
+  completionRate?: number;
+  clientsCount?: number;
+  approvalsCount?: number;
+  failedPublishingCount?: number;
+  monthlyTrend?: MonthlyTrendItem[];
+}
+
+interface ClientReportRow {
+  clientId: string;
+  clientName: string;
+  companyName?: string;
+  totalPosts: number;
+  approvedPosts?: number;
+  scheduledPosts?: number;
+  publishedPosts?: number;
+}
+
+interface PlatformReportRow {
+  platform: string;
+  totalPosts: number;
+}
+
+const DATE_RANGE_OPTIONS: { value: DateRangeKey; label: string; shortLabel: string }[] = [
+  { value: '7d', label: 'Last 7 days', shortLabel: '7d' },
+  { value: '30d', label: 'Last 30 days', shortLabel: '30d' },
+  { value: '90d', label: 'Last 90 days', shortLabel: '90d' },
+  { value: 'all', label: 'All time', shortLabel: 'All' },
+];
+
+const PLATFORM_LABELS: Record<string, string> = Object.fromEntries(
+  PLATFORMS.map((p) => [p.value, p.label])
+);
+
+const STATUS_LABELS: Record<string, string> = Object.fromEntries(
+  POST_STATUSES.map((s) => [s.value, s.label])
+);
+
+const PLATFORM_BAR_COLORS: Record<string, string> = {
+  instagram: '#E1306C',
+  facebook: '#1877F2',
+  linkedin: '#0A66C2',
+  twitter: '#0F172A',
+  pinterest: '#E60023',
+  youtube: '#FF0000',
+};
+
+const FALLBACK_BAR_PALETTE = [
+  '#2563EB',
+  '#0EA5E9',
+  '#10B981',
+  '#F59E0B',
+  '#F43F5E',
+  '#6366F1',
+];
+
+const STATUS_CHART_ORDER: { key: string; label: string; color: string }[] = [
+  { key: 'idea', label: 'Idea', color: '#8B5CF6' },
+  { key: 'planned', label: 'Planned', color: '#6366F1' },
+  { key: 'draft', label: 'Draft', color: '#94A3B8' },
+  { key: 'scheduled', label: 'Scheduled', color: '#0EA5E9' },
+  { key: 'published', label: 'Published', color: '#10B981' },
+  { key: 'cancelled', label: 'Cancelled', color: '#F43F5E' },
+];
+
+function getDateParams(range: DateRangeKey): { startDate?: string; endDate?: string } {
+  if (range === 'all') return {};
+
+  const now = new Date();
+  const days = range === '7d' ? 6 : range === '30d' ? 29 : 89;
+  const start = subDays(now, days);
+
+  return {
+    startDate: format(start, 'yyyy-MM-dd'),
+    endDate: format(now, 'yyyy-MM-dd'),
+  };
+}
+
+function formatMonthLabel(monthKey: string): string {
+  try {
+    const parsed = parse(monthKey, 'yyyy-MM', new Date());
+    return format(parsed, 'MMM yyyy');
+  } catch {
+    return monthKey;
+  }
+}
+
+function getClientInitials(name: string): string {
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
+}
+
+interface TooltipEntry {
+  name?: string;
+  value?: number;
+  color?: string;
+  payload?: {
+    color?: string;
+  };
+}
+
+interface DarkTooltipProps {
+  active?: boolean;
+  payload?: TooltipEntry[];
+  label?: string;
+}
+
+function DarkReportTooltip({ active, payload, label }: DarkTooltipProps) {
+  if (!active || !payload || payload.length === 0) return null;
+
+  return (
+    <div className="rounded-lg border-0 bg-slate-900 px-3 py-2 text-xs text-white shadow-lg">
+      {label && <p className="mb-1.5 font-semibold text-slate-200">{label}</p>}
+      <div className="space-y-1">
+        {payload.map((entry, idx) => {
+          const swatch = entry.color ?? entry.payload?.color ?? '#2563EB';
+          return (
+            <div key={`${entry.name ?? 'metric'}-${idx}`} className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: swatch }}
+                />
+                <span className="text-slate-300">{entry.name ?? 'Posts'}</span>
+              </div>
+              <span className="font-bold tabular-nums text-white">
+                {entry.value ?? 0}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export default function ReportsPage() {
+  const [dateRange, setDateRange] = useState<DateRangeKey>('30d');
+  const [performanceView, setPerformanceView] = useState<PerformanceView>('monthly');
+  const [monthlyChartStyle, setMonthlyChartStyle] = useState<MonthlyChartStyle>('bar');
+
+  const dateParams = useMemo(() => getDateParams(dateRange), [dateRange]);
+
+  const overviewQuery = useQuery({
+    queryKey: ['reports', 'overview', dateRange, dateParams.startDate, dateParams.endDate],
+    queryFn: () => reportsApi.getOverview(dateParams),
+  });
+
+  const clientsQuery = useQuery({
+    queryKey: ['reports', 'clients', dateRange, dateParams.startDate, dateParams.endDate],
+    queryFn: () => reportsApi.getClients(dateParams),
+  });
+
+  const platformsQuery = useQuery({
+    queryKey: ['reports', 'platforms', dateRange, dateParams.startDate, dateParams.endDate],
+    queryFn: () => reportsApi.getPlatforms(dateParams),
+  });
+
+  const overview: ReportsOverviewData = overviewQuery.data?.data ?? {};
+  const postStats = overview.posts ?? {};
+  const monthlyTrend: MonthlyTrendItem[] = overview.monthlyTrend ?? [];
+  const clientRows: ClientReportRow[] = clientsQuery.data?.data ?? [];
+  const platformRows: PlatformReportRow[] = platformsQuery.data?.data ?? [];
+
+  const isAllError =
+    overviewQuery.isError && clientsQuery.isError && platformsQuery.isError;
+  const isFetchingAny =
+    overviewQuery.isFetching || clientsQuery.isFetching || platformsQuery.isFetching;
+
+  const handleRefresh = () => {
+    overviewQuery.refetch();
+    clientsQuery.refetch();
+    platformsQuery.refetch();
+  };
+
+  const monthlyChartData = useMemo(
+    () =>
+      monthlyTrend.map((item) => ({
+        month: formatMonthLabel(item.month),
+        created: item.created ?? 0,
+        published: item.published ?? 0,
+      })),
+    [monthlyTrend]
+  );
+
+  const statusChartData = useMemo(
+    () =>
+      STATUS_CHART_ORDER.map((item) => ({
+        name: item.label,
+        fullLabel: STATUS_LABELS[item.key] ?? item.label,
+        posts: postStats[item.key] ?? 0,
+        color: item.color,
+      })),
+    [postStats]
+  );
+
+  const statusTotalCount = useMemo(
+    () => statusChartData.reduce((sum, item) => sum + item.posts, 0),
+    [statusChartData]
+  );
+
+  const platformChartData = useMemo(
+    () =>
+      platformRows.map((item, idx) => ({
+        platform: item.platform,
+        name: PLATFORM_LABELS[item.platform] ?? item.platform,
+        posts: item.totalPosts ?? 0,
+        color:
+          PLATFORM_BAR_COLORS[item.platform] ??
+          FALLBACK_BAR_PALETTE[idx % FALLBACK_BAR_PALETTE.length],
+      })),
+    [platformRows]
+  );
+
+  const totalPlatformPosts = useMemo(
+    () => platformChartData.reduce((sum, item) => sum + item.posts, 0),
+    [platformChartData]
+  );
+
+  const activeRangeLabel =
+    DATE_RANGE_OPTIONS.find((opt) => opt.value === dateRange)?.label ?? 'Last 30 days';
+
+  if (isAllError) {
+    return (
+      <div className="flex min-h-[420px] flex-col items-center justify-center rounded-xl border border-rose-200 bg-rose-50/50 p-8 text-center">
+        <AlertCircle className="h-10 w-10 text-rose-500" />
+        <h2 className="mt-3 text-lg font-semibold text-slate-900">
+          Unable to load reports
+        </h2>
+        <p className="mt-1 max-w-md text-sm text-slate-600">
+          There was a problem retrieving operational analytics from the server. Please check
+          your connection and try again.
+        </p>
+        <Button onClick={handleRefresh} className="mt-4 gap-2" variant="outline">
+          <RefreshCw className="h-4 w-4" />
+          Retry
+        </Button>
+      </div>
+    );
+  }
+
+  const effectivePerformanceView: PerformanceView =
+    performanceView === 'monthly' && monthlyChartData.length === 0 && statusTotalCount > 0
+      ? 'status'
+      : performanceView;
+
+  return (
+    <div className="space-y-6">
+      {/* Header + Date Range Selector */}
+      <div className="flex flex-col gap-4 rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              Reports &amp; Analytics
+            </h1>
+            <Badge
+              variant="secondary"
+              className="rounded-full border border-slate-200/80 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600"
+            >
+              <CalendarDays className="mr-1 h-3 w-3 text-blue-600" />
+              {dateParams.startDate && dateParams.endDate
+                ? `${dateParams.startDate} – ${dateParams.endDate}`
+                : 'All time'}
+            </Badge>
+          </div>
+          <p className="mt-1 text-sm text-slate-500">
+            Track total content planned, published vs. pending content, platform distribution, and completion rates.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div
+            role="group"
+            aria-label="Date range filter"
+            className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-1"
+          >
+            {DATE_RANGE_OPTIONS.map((option) => {
+              const active = dateRange === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setDateRange(option.value)}
+                  className={cn(
+                    'rounded-md px-3 py-1.5 text-xs font-medium transition-all',
+                    active
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                  )}
+                  title={option.label}
+                >
+                  {option.shortLabel}
+                </button>
+              );
+            })}
+          </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRefresh}
+            disabled={isFetchingAny}
+            className="h-9 gap-1.5 border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+          >
+            <RefreshCw
+              className={cn('h-3.5 w-3.5', isFetchingAny && 'animate-spin')}
+            />
+            <span>Refresh</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Clear MVP Scope Banner */}
+      <div
+        role="status"
+        className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50/80 px-4 py-3.5 text-sm text-blue-950"
+      >
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+        <p className="leading-relaxed">
+          <span className="font-semibold text-blue-900">
+            Operational Analytics (MVP Scope):
+          </span>{' '}
+          These analytics track <span className="font-medium">content-management operations</span>{' '}
+          (posts created, approvals, rejections, and publishing logs) for{' '}
+          <span className="font-medium lowercase">{activeRangeLabel}</span>. External social
+          engagement metrics such as reach, impressions, and likes require official platform
+          API integrations.
+        </p>
+      </div>
+
+      {/* 6 KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <StatCard
+          title="Total Content Planned"
+          value={overview.totalPlannedPosts ?? overview.totalPosts ?? 0}
+          icon={FileText}
+          colorClass="indigo"
+          description={`Content plans (${activeRangeLabel.toLowerCase()})`}
+          loading={overviewQuery.isLoading}
+        />
+        <StatCard
+          title="Published Content"
+          value={overview.publishedPosts ?? postStats.published ?? 0}
+          icon={Send}
+          colorClass="green"
+          description="Completed and published"
+          loading={overviewQuery.isLoading}
+        />
+        <StatCard
+          title="Pending Content"
+          value={overview.pendingPosts ?? 0}
+          icon={Clock}
+          colorClass="amber"
+          description="Idea, planned & draft items"
+          loading={overviewQuery.isLoading}
+        />
+        <StatCard
+          title="Scheduled Content"
+          value={overview.scheduledPosts ?? postStats.scheduled ?? 0}
+          icon={CalendarDays}
+          colorClass="sky"
+          description="Queued on content calendar"
+          loading={overviewQuery.isLoading}
+        />
+        <StatCard
+          title="Content Completion"
+          value={`${overview.completionRate ?? 0}%`}
+          icon={CheckCircle2}
+          colorClass="emerald"
+          description="Published out of active plans"
+          loading={overviewQuery.isLoading}
+        />
+        <StatCard
+          title="Draft Content"
+          value={overview.draftPosts ?? postStats.draft ?? 0}
+          icon={BarChart3}
+          colorClass="slate"
+          description="Currently in draft stage"
+          loading={overviewQuery.isLoading}
+        />
+      </div>
+
+      {/* Recharts Visualizations */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* 1. Monthly Content Performance */}
+        <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+          <CardHeader className="flex flex-col gap-3 border-b border-slate-100 px-6 py-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <CardTitle className="flex items-center gap-2 text-base font-semibold tracking-tight text-slate-900">
+                <TrendingUp className="h-4 w-4 text-blue-600" />
+                <span>Monthly Content Performance</span>
+              </CardTitle>
+              <CardDescription className="mt-0.5 text-xs text-slate-500">
+                {effectivePerformanceView === 'monthly'
+                  ? 'Posts created vs. published across the last 6 months'
+                  : `Post status breakdown for ${activeRangeLabel.toLowerCase()}`}
+              </CardDescription>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setPerformanceView('monthly')}
+                  className={cn(
+                    'rounded px-2 py-1 text-[11px] font-medium transition-colors',
+                    effectivePerformanceView === 'monthly'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  )}
+                >
+                  6M Trend
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPerformanceView('status')}
+                  className={cn(
+                    'rounded px-2 py-1 text-[11px] font-medium transition-colors',
+                    effectivePerformanceView === 'status'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  )}
+                >
+                  By Status
+                </button>
+              </div>
+
+              {effectivePerformanceView === 'monthly' && (
+                <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setMonthlyChartStyle('bar')}
+                    className={cn(
+                      'rounded px-2 py-1 text-[11px] font-medium transition-colors',
+                      monthlyChartStyle === 'bar'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    )}
+                  >
+                    Bar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMonthlyChartStyle('area')}
+                    className={cn(
+                      'rounded px-2 py-1 text-[11px] font-medium transition-colors',
+                      monthlyChartStyle === 'area'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    )}
+                  >
+                    Area
+                  </button>
+                </div>
+              )}
+            </div>
+          </CardHeader>
+
+          <CardContent className="p-6">
+            {overviewQuery.isLoading ? (
+              <Skeleton className="h-72 w-full rounded-lg" />
+            ) : effectivePerformanceView === 'monthly' ? (
+              monthlyChartData.length === 0 ? (
+                <div className="flex h-72 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 text-center">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-50 text-blue-600 ring-1 ring-blue-100">
+                    <TrendingUp className="h-5 w-5" />
+                  </div>
+                  <p className="mt-3 text-sm font-semibold text-slate-800">
+                    No monthly performance data yet
+                  </p>
+                  <p className="mt-1 max-w-xs text-xs text-slate-500">
+                    Create and publish posts to see 6-month production and publishing trends.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-end gap-4 text-xs text-slate-600">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-full bg-blue-600" />
+                      Created
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                      Published
+                    </span>
+                  </div>
+                  <div className="h-64 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      {monthlyChartStyle === 'bar' ? (
+                        <BarChart
+                          data={monthlyChartData}
+                          margin={{ top: 8, right: 8, left: -18, bottom: 2 }}
+                        >
+                          <CartesianGrid
+                            stroke="#E2E8F0"
+                            strokeDasharray="3 3"
+                            vertical={false}
+                          />
+                          <XAxis
+                            dataKey="month"
+                            tick={{ fill: '#64748B', fontSize: 12 }}
+                            axisLine={false}
+                            tickLine={false}
+                            dy={6}
+                          />
+                          <YAxis
+                            allowDecimals={false}
+                            tick={{ fill: '#64748B', fontSize: 12 }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip
+                            cursor={{ fill: '#F8FAFC' }}
+                            content={<DarkReportTooltip />}
+                          />
+                          <Bar
+                            dataKey="created"
+                            name="Created"
+                            fill="#2563EB"
+                            radius={[5, 5, 0, 0]}
+                            maxBarSize={32}
+                          />
+                          <Bar
+                            dataKey="published"
+                            name="Published"
+                            fill="#10B981"
+                            radius={[5, 5, 0, 0]}
+                            maxBarSize={32}
+                          />
+                        </BarChart>
+                      ) : (
+                        <AreaChart
+                          data={monthlyChartData}
+                          margin={{ top: 8, right: 8, left: -18, bottom: 2 }}
+                        >
+                          <defs>
+                            <linearGradient id="createdFill" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#2563EB" stopOpacity={0.28} />
+                              <stop offset="95%" stopColor="#2563EB" stopOpacity={0.02} />
+                            </linearGradient>
+                            <linearGradient id="publishedFill" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#10B981" stopOpacity={0.28} />
+                              <stop offset="95%" stopColor="#10B981" stopOpacity={0.02} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid
+                            stroke="#E2E8F0"
+                            strokeDasharray="3 3"
+                            vertical={false}
+                          />
+                          <XAxis
+                            dataKey="month"
+                            tick={{ fill: '#64748B', fontSize: 12 }}
+                            axisLine={false}
+                            tickLine={false}
+                            dy={6}
+                          />
+                          <YAxis
+                            allowDecimals={false}
+                            tick={{ fill: '#64748B', fontSize: 12 }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip content={<DarkReportTooltip />} />
+                          <Area
+                            type="monotone"
+                            dataKey="created"
+                            name="Created"
+                            stroke="#2563EB"
+                            strokeWidth={2}
+                            fillOpacity={1}
+                            fill="url(#createdFill)"
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="published"
+                            name="Published"
+                            stroke="#10B981"
+                            strokeWidth={2}
+                            fillOpacity={1}
+                            fill="url(#publishedFill)"
+                          />
+                        </AreaChart>
+                      )}
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              )
+            ) : statusTotalCount === 0 ? (
+              <div className="flex h-72 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 text-center">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-50 text-blue-600 ring-1 ring-blue-100">
+                  <BarChart3 className="h-5 w-5" />
+                </div>
+                <p className="mt-3 text-sm font-semibold text-slate-800">
+                  No posts found for this period
+                </p>
+                <p className="mt-1 max-w-xs text-xs text-slate-500">
+                  Try widening your date range to inspect status distribution.
+                </p>
+              </div>
+            ) : (
+              <div className="h-72 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={statusChartData}
+                    margin={{ top: 10, right: 8, left: -18, bottom: 2 }}
+                  >
+                    <CartesianGrid
+                      stroke="#E2E8F0"
+                      strokeDasharray="3 3"
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fill: '#64748B', fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                      dy={6}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tick={{ fill: '#64748B', fontSize: 12 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      cursor={{ fill: '#F8FAFC' }}
+                      content={<DarkReportTooltip />}
+                    />
+                    <Bar
+                      dataKey="posts"
+                      name="Posts"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={40}
+                    >
+                      {statusChartData.map((entry) => (
+                        <Cell key={entry.name} fill={entry.color} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* 2. Platform Content Distribution */}
+        <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+          <CardHeader className="flex flex-row items-start justify-between gap-3 border-b border-slate-100 px-6 py-4">
+            <div className="min-w-0">
+              <CardTitle className="flex items-center gap-2 text-base font-semibold tracking-tight text-slate-900">
+                <BarChart3 className="h-4 w-4 text-blue-600" />
+                <span>Platform Content Distribution</span>
+              </CardTitle>
+              <CardDescription className="mt-0.5 text-xs text-slate-500">
+                Post volume across social channels for {activeRangeLabel.toLowerCase()}
+              </CardDescription>
+            </div>
+            <Badge
+              variant="secondary"
+              className="shrink-0 rounded-full border border-slate-200/80 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 tabular-nums"
+            >
+              {totalPlatformPosts} {totalPlatformPosts === 1 ? 'assignment' : 'assignments'}
+            </Badge>
+          </CardHeader>
+
+          <CardContent className="p-6">
+            {platformsQuery.isLoading ? (
+              <Skeleton className="h-72 w-full rounded-lg" />
+            ) : platformChartData.length === 0 || totalPlatformPosts === 0 ? (
+              <div className="flex h-72 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 text-center">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-50 text-blue-600 ring-1 ring-blue-100">
+                  <BarChart3 className="h-5 w-5" />
+                </div>
+                <p className="mt-3 text-sm font-semibold text-slate-800">
+                  No platform activity in this date range
+                </p>
+                <p className="mt-1 max-w-xs text-xs text-slate-500">
+                  {dateRange !== 'all'
+                    ? 'No posts matched the selected date range. Switch to All time or create new channel posts.'
+                    : 'Assign posts to social channels to visualize platform distribution.'}
+                </p>
+                {dateRange !== 'all' && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setDateRange('all')}
+                    className="mt-4 h-8 text-xs"
+                  >
+                    Show all time
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="h-72 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={platformChartData}
+                    margin={{ top: 10, right: 8, left: -18, bottom: 2 }}
+                  >
+                    <CartesianGrid
+                      stroke="#E2E8F0"
+                      strokeDasharray="3 3"
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fill: '#64748B', fontSize: 12 }}
+                      axisLine={false}
+                      tickLine={false}
+                      dy={6}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tick={{ fill: '#64748B', fontSize: 12 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      cursor={{ fill: '#F8FAFC' }}
+                      content={<DarkReportTooltip />}
+                    />
+                    <Bar
+                      dataKey="posts"
+                      name="Posts"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={44}
+                    >
+                      {platformChartData.map((entry) => (
+                        <Cell key={entry.platform} fill={entry.color} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Client-wise Content Activity Table */}
+      <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+        <CardHeader className="flex flex-col gap-2 border-b border-slate-100 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-base font-semibold tracking-tight text-slate-900">
+              <Users className="h-4 w-4 text-blue-600" />
+              <span>Client-wise Content Activity</span>
+            </CardTitle>
+            <CardDescription className="mt-0.5 text-xs text-slate-500">
+              Per-client content volume, pipeline stage counts, and approval rate ({activeRangeLabel.toLowerCase()})
+            </CardDescription>
+          </div>
+          <Badge
+            variant="secondary"
+            className="w-fit shrink-0 rounded-full border border-slate-200/80 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 tabular-nums"
+          >
+            {clientRows.length} {clientRows.length === 1 ? 'client' : 'clients'}
+          </Badge>
+        </CardHeader>
+
+        <CardContent className="p-0">
+          {clientsQuery.isLoading ? (
+            <div className="divide-y divide-slate-100 px-6 py-3">
+              {[1, 2, 3, 4].map((row) => (
+                <div key={row} className="flex items-center justify-between gap-4 py-3.5">
+                  <div className="flex items-center gap-3">
+                    <Skeleton className="h-8 w-8 rounded-full" />
+                    <div className="space-y-1.5">
+                      <Skeleton className="h-4 w-36" />
+                      <Skeleton className="h-3 w-24" />
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-6">
+                    <Skeleton className="h-4 w-10" />
+                    <Skeleton className="h-4 w-10" />
+                    <Skeleton className="h-4 w-10" />
+                    <Skeleton className="h-4 w-10" />
+                    <Skeleton className="h-2.5 w-28 rounded-full" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : clientRows.length === 0 ? (
+            <div className="p-6">
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 py-10 text-center">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-50 text-blue-600 ring-1 ring-blue-100">
+                  <Users className="h-5 w-5" />
+                </div>
+                <p className="mt-3 text-sm font-semibold text-slate-800">
+                  No client content activity in this date range
+                </p>
+                <p className="mt-1 max-w-sm text-xs text-slate-500">
+                  {dateRange !== 'all'
+                    ? 'No client posts matched the selected window. Try expanding to 90d or All time.'
+                    : 'Create posts for your active client workspaces to view per-client activity.'}
+                </p>
+                {dateRange !== 'all' && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setDateRange('all')}
+                    className="mt-4 h-8 text-xs"
+                  >
+                    View all time
+                  </Button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-slate-50/70 hover:bg-slate-50/70">
+                  <TableHead className="px-6 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Client Name
+                  </TableHead>
+                  <TableHead className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Total Posts
+                  </TableHead>
+                  <TableHead className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Approved
+                  </TableHead>
+                  <TableHead className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Scheduled
+                  </TableHead>
+                  <TableHead className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Published
+                  </TableHead>
+                  <TableHead className="min-w-[190px] px-6 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Approval Rate
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {clientRows.map((client) => {
+                  const total = client.totalPosts ?? 0;
+                  const approved = client.approvedPosts ?? 0;
+                  const scheduled = client.scheduledPosts ?? 0;
+                  const published = client.publishedPosts ?? 0;
+                  const clearedCount = approved + scheduled + published;
+                  const approvalRate =
+                    total > 0 ? Math.min(100, Math.round((clearedCount / total) * 100)) : 0;
+
+                  const indicatorTone =
+                    approvalRate >= 75
+                      ? '[&_[data-slot=progress-indicator]]:bg-emerald-500'
+                      : approvalRate >= 40
+                        ? '[&_[data-slot=progress-indicator]]:bg-blue-600'
+                        : '[&_[data-slot=progress-indicator]]:bg-amber-500';
+
+                  return (
+                    <TableRow key={client.clientId} className="border-slate-100">
+                      <TableCell className="px-6 py-3.5">
+                        <Link
+                          href={`/clients/${client.clientId}`}
+                          className="group flex items-center gap-3"
+                        >
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-semibold text-blue-700 ring-1 ring-blue-100">
+                            {getClientInitials(client.clientName)}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-slate-900 group-hover:text-blue-600">
+                              {client.clientName}
+                            </p>
+                            {client.companyName &&
+                              client.companyName !== client.clientName && (
+                                <p className="truncate text-xs text-slate-500">
+                                  {client.companyName}
+                                </p>
+                              )}
+                          </div>
+                        </Link>
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 text-right font-semibold text-slate-900 tabular-nums">
+                        {total}
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 text-right font-medium text-emerald-700 tabular-nums">
+                        {approved}
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 text-right font-medium text-sky-700 tabular-nums">
+                        {scheduled}
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 text-right font-medium text-blue-700 tabular-nums">
+                        {published}
+                      </TableCell>
+                      <TableCell className="px-6 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <Progress
+                            value={approvalRate}
+                            aria-label={`${client.clientName} approval rate ${approvalRate}%`}
+                            className={cn(
+                              'flex-1 [&_[data-slot=progress-track]]:h-2 [&_[data-slot=progress-track]]:bg-slate-100',
+                              indicatorTone
+                            )}
+                          />
+                          <span className="w-10 text-right text-xs font-semibold text-slate-700 tabular-nums">
+                            {approvalRate}%
+                          </span>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
