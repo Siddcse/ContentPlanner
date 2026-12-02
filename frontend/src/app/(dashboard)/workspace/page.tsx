@@ -18,6 +18,7 @@ import {
   Search,
   Send,
   Upload,
+  X,
 } from 'lucide-react';
 import { mediaApi, workApi } from '@/services/api';
 import type {
@@ -309,7 +310,7 @@ export default function EmployeeWorkspacePage() {
 
       {/* Filter Bar */}
       <Card className="border-slate-200">
-        <CardContent className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <CardContent className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
@@ -353,20 +354,6 @@ export default function EmployeeWorkspacePage() {
               <SelectItem value="changes_requested">Changes Requested</SelectItem>
               <SelectItem value="approved">Approved</SelectItem>
               <SelectItem value="rejected">Rejected</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={priorityFilter} onValueChange={(v) => setPriorityFilter(v ?? 'all')}>
-            <SelectTrigger>
-              <SelectValue className="capitalize">
-                {priorityFilter === 'all' ? 'All Priorities' : priorityFilter}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Priorities</SelectItem>
-              <SelectItem value="urgent">Urgent</SelectItem>
-              <SelectItem value="high">High</SelectItem>
-              <SelectItem value="medium">Medium</SelectItem>
-              <SelectItem value="low">Low</SelectItem>
             </SelectContent>
           </Select>
         </CardContent>
@@ -418,12 +405,6 @@ export default function EmployeeWorkspacePage() {
                     <div className="flex flex-col items-end gap-1">
                       <Badge className={WORK_STATUS_BADGE[ws] || ''} variant="outline">
                         {ws.replace('_', ' ')}
-                      </Badge>
-                      <Badge
-                        className={PRIORITY_BADGE[task.priority || 'medium'] || ''}
-                        variant="outline"
-                      >
-                        {task.priority || 'medium'}
                       </Badge>
                     </div>
                   </div>
@@ -589,6 +570,7 @@ export default function EmployeeWorkspacePage() {
                         onChange={(e) => {
                           const f = e.target.files?.[0];
                           if (f) handleUploadFile(f);
+                          e.target.value = '';
                         }}
                       />
                     </label>
@@ -599,9 +581,32 @@ export default function EmployeeWorkspacePage() {
                   {mediaDraft.length > 0 && (
                     <div className="flex flex-wrap gap-2">
                       {mediaDraft.map((m, i) => (
-                        <Badge key={i} variant="secondary" className="text-xs">
-                          {m.type}: {m.url.split('/').pop()}
-                        </Badge>
+                        <div
+                          key={`${m.url}-${i}`}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 py-1 pl-2.5 pr-1.5 text-xs font-medium text-slate-700"
+                        >
+                          <a
+                            href={m.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="max-w-[220px] truncate hover:text-blue-600 hover:underline"
+                          >
+                            {m.type}: {m.url.split('/').pop()}
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setMediaDraft((prev) =>
+                                prev.filter((_, idx) => idx !== i)
+                              )
+                            }
+                            aria-label="Remove attached media"
+                            title="Remove media"
+                            className="inline-flex h-4 w-4 items-center justify-center rounded-full text-slate-500 transition hover:bg-rose-100 hover:text-rose-600"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
                       ))}
                     </div>
                   )}

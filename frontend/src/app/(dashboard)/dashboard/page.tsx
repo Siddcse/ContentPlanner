@@ -1,8 +1,17 @@
 'use client';
 
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { formatDistanceToNow, parseISO } from 'date-fns';
+import {
+  endOfMonth,
+  endOfWeek,
+  format,
+  formatDistanceToNow,
+  parseISO,
+  startOfMonth,
+  startOfWeek,
+} from 'date-fns';
 import {
   Activity,
   AlertCircle,
@@ -102,15 +111,39 @@ function formatRelativeTime(dateStr?: string): string {
 
 export default function AgencyDashboardPage() {
   const user = useAuthStore((state) => state.user);
+  const [period, setPeriod] = useState<'all' | 'today' | 'week' | 'month'>('all');
+
+  const dateParams = useMemo(() => {
+    const now = new Date();
+    if (period === 'today') {
+      const d = format(now, 'yyyy-MM-dd');
+      return { startDate: d, endDate: d, dateField: 'scheduled' };
+    }
+    if (period === 'week') {
+      return {
+        startDate: format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd'),
+        endDate: format(endOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd'),
+        dateField: 'scheduled',
+      };
+    }
+    if (period === 'month') {
+      return {
+        startDate: format(startOfMonth(now), 'yyyy-MM-dd'),
+        endDate: format(endOfMonth(now), 'yyyy-MM-dd'),
+        dateField: 'scheduled',
+      };
+    }
+    return undefined;
+  }, [period]);
 
   const overviewQuery = useQuery({
-    queryKey: ['reports', 'overview'],
-    queryFn: () => reportsApi.getOverview(),
+    queryKey: ['reports', 'overview', period],
+    queryFn: () => reportsApi.getOverview(dateParams),
   });
 
   const platformsQuery = useQuery({
-    queryKey: ['reports', 'platforms'],
-    queryFn: () => reportsApi.getPlatforms(),
+    queryKey: ['reports', 'platforms', period],
+    queryFn: () => reportsApi.getPlatforms(dateParams),
   });
 
   const postsQuery = useQuery({
@@ -205,18 +238,23 @@ export default function AgencyDashboardPage() {
 
       {/* Content Overview: 5 KPI Summary Cards */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
             Content Overview
           </h2>
-          {typeof overview.completionRate === 'number' && (
-            <span className="text-xs font-medium text-slate-500">
-              Completion Rate:{' '}
-              <span className="font-semibold text-emerald-600">
-                {overview.completionRate}%
-              </span>
-            </span>
-          )}
+          <select
+            aria-label="Filter tasks by period"
+            value={period}
+            onChange={(e) =>
+              setPeriod(e.target.value as 'all' | 'today' | 'week' | 'month')
+            }
+            className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+          >
+            <option value="all">All Time</option>
+            <option value="today">Today</option>
+            <option value="week">This Week</option>
+            <option value="month">This Month</option>
+          </select>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <StatCard
@@ -265,6 +303,109 @@ export default function AgencyDashboardPage() {
             href="/posts?status=draft"
           />
         </div>
+
+        {/* Employee Work Breakdown for Selected Period */}
+        {(() => {
+          const employeeWork =
+            (
+              overview as OverviewReportData & {
+                employeeWork?: Array<{
+                  employeeId: string;
+                  name: string;
+                  profession?: string;
+                  total: number;
+                  pending: number;
+                  inProgress: number;
+                  submitted: number;
+                  approved: number;
+                  changesRequested: number;
+                }>;
+              }
+            ).employeeWork ?? [];
+
+          if (overviewQuery.isLoading) {
+            return <Skeleton className="h-24 w-full rounded-xl" />;
+          }
+
+          return (
+            <Card className="border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+              <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 py-3">
+                <div>
+                  <CardTitle className="text-sm font-semibold text-slate-900">
+                    Employee Work Overview
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-500">
+                    {period === 'today'
+                      ? "Today's assigned tasks & progress"
+                      : period === 'week'
+                      ? "This week's assigned tasks & progress"
+                      : period === 'month'
+                      ? "This month's assigned tasks & progress"
+                      : 'All assigned tasks across team'}
+                  </CardDescription>
+                </div>
+                <Link
+                  href={user?.role === 'agency_admin' ? '/monitoring' : '/workspace'}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
+                >
+                  <span>{user?.role === 'agency_admin' ? 'Open Monitoring' : 'Open Workspace'}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </CardHeader>
+              <CardContent className="p-4">
+                {employeeWork.length === 0 ? (
+                  <p className="text-xs text-slate-500">
+                    No assigned employee tasks found for this period.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {employeeWork.map((emp) => (
+                      <Link
+                        key={emp.employeeId}
+                        href={
+                          user?.role === 'agency_admin'
+                            ? `/monitoring?employeeId=${emp.employeeId}`
+                            : '/workspace'
+                        }
+                        className="flex flex-col justify-between gap-2 rounded-lg border border-slate-200/80 bg-slate-50/60 p-3 transition hover:border-blue-300 hover:bg-blue-50/40"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-900">
+                              {emp.name}
+                            </p>
+                            {emp.profession && (
+                              <p className="truncate text-[11px] text-slate-500">
+                                {emp.profession}
+                              </p>
+                            )}
+                          </div>
+                          <Badge variant="secondary" className="shrink-0 text-xs">
+                            {emp.total} tasks
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 text-[11px]">
+                          <span className="rounded bg-white px-2 py-0.5 text-slate-600 ring-1 ring-slate-200/70">
+                            Pending: {emp.pending}
+                          </span>
+                          <span className="rounded bg-blue-50 px-2 py-0.5 text-blue-700">
+                            Active: {emp.inProgress}
+                          </span>
+                          <span className="rounded bg-amber-50 px-2 py-0.5 text-amber-700">
+                            Review: {emp.submitted}
+                          </span>
+                          <span className="rounded bg-emerald-50 px-2 py-0.5 text-emerald-700">
+                            Done: {emp.approved}
+                          </span>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          );
+        })()}
       </div>
 
       {/* Platform-wise Distribution & Content Status Overview */}

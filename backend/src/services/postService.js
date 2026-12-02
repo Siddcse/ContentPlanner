@@ -72,7 +72,7 @@ const getPosts = async (agencyId, queryStr = {}) => {
  * Get a single post by ID, scoped to agency.
  */
 const getPost = async (id, agencyId) => {
-  const post = await Post.findOne({ _id: id, agencyId })
+  const post = await Post.findOne({ _id: id, agencyId, isDeleted: { $ne: true } })
     .populate('clientId', 'name companyName')
     .populate('createdBy', 'name email')
     .populate('assignedTo', 'name email profession');

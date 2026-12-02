@@ -24,6 +24,38 @@ const buildDateFilter = (query = {}) => {
 };
 
 /**
+ * Build a post date range filter supporting scheduledDate/deadline (with createdAt fallback).
+ */
+const buildPostDateFilter = (query = {}) => {
+  const { startDate, endDate, dateField } = query;
+  if (!startDate && !endDate) {
+    return {};
+  }
+
+  const range = {};
+  if (startDate) {
+    range.$gte = new Date(startDate);
+  }
+  if (endDate) {
+    const end = new Date(endDate);
+    end.setUTCHours(23, 59, 59, 999);
+    range.$lte = end;
+  }
+
+  if (dateField === 'scheduled') {
+    return {
+      $or: [
+        { scheduledDate: range },
+        { scheduledDate: null, deadline: range },
+        { scheduledDate: null, deadline: null, createdAt: range },
+      ],
+    };
+  }
+
+  return { createdAt: range };
+};
+
+/**
  * Build an optional team_member scope for posts and clients.
  */
 const buildEmployeeScope = async (agencyId, user) => {
@@ -39,7 +71,6 @@ const buildEmployeeScope = async (agencyId, user) => {
     .select('_id')
     .lean();
 
-  const clientIds = assignedClients.map((c) => c._id);
   const userObjectId = new mongoose.Types.ObjectId(user._id);
 
   return {
@@ -47,7 +78,6 @@ const buildEmployeeScope = async (agencyId, user) => {
       $or: [
         { assignedTo: userObjectId },
         { createdBy: userObjectId },
-        ...(clientIds.length > 0 ? [{ clientId: { $in: clientIds } }] : []),
       ],
     },
     clientCountFilter: {
@@ -63,6 +93,7 @@ const buildEmployeeScope = async (agencyId, user) => {
  */
 const getOverview = async (agencyId, query = {}, user = null) => {
   const dateFilter = buildDateFilter(query);
+  const postDateFilter = buildPostDateFilter(query);
   const agencyObjectId = new mongoose.Types.ObjectId(agencyId);
   const { postScope, clientCountFilter } = await buildEmployeeScope(agencyId, user);
 
@@ -71,15 +102,26 @@ const getOverview = async (agencyId, query = {}, user = null) => {
   sixMonthsAgo.setUTCDate(1);
   sixMonthsAgo.setUTCHours(0, 0, 0, 0);
 
+  const andFilters = [];
+  if (Object.keys(postScope).length > 0) andFilters.push(postScope);
+  if (Object.keys(postDateFilter).length > 0) andFilters.push(postDateFilter);
+
+  const postMatch = {
+    agencyId: agencyObjectId,
+    isDeleted: { $ne: true },
+    ...(andFilters.length > 0 ? { $and: andFilters } : {}),
+  };
+
   const [
     postsByStatus,
     clientsCount,
     approvalsCount,
     failedPublishingCount,
     monthlyTrend,
+    employeeWork,
   ] = await Promise.all([
     Post.aggregate([
-      { $match: { agencyId: agencyObjectId, isDeleted: { $ne: true }, ...postScope, ...dateFilter } },
+      { $match: postMatch },
       { $group: { _id: '$status', count: { $sum: 1 } } },
     ]),
     Client.countDocuments(clientCountFilter),
@@ -112,6 +154,62 @@ const getOverview = async (agencyId, query = {}, user = null) => {
         },
       },
       { $sort: { month: 1 } },
+    ]),
+    Post.aggregate([
+      {
+        $match: {
+          ...postMatch,
+          assignedTo:
+            user?.role === 'team_member'
+              ? new mongoose.Types.ObjectId(user._id)
+              : { $ne: null },
+        },
+      },
+      {
+        $group: {
+          _id: '$assignedTo',
+          total: { $sum: 1 },
+          pending: {
+            $sum: { $cond: [{ $eq: [{ $ifNull: ['$workStatus', 'pending'] }, 'pending'] }, 1, 0] },
+          },
+          inProgress: {
+            $sum: { $cond: [{ $eq: ['$workStatus', 'in_progress'] }, 1, 0] },
+          },
+          submitted: {
+            $sum: { $cond: [{ $eq: ['$workStatus', 'submitted'] }, 1, 0] },
+          },
+          approved: {
+            $sum: { $cond: [{ $eq: ['$workStatus', 'approved'] }, 1, 0] },
+          },
+          changesRequested: {
+            $sum: { $cond: [{ $eq: ['$workStatus', 'changes_requested'] }, 1, 0] },
+          },
+        },
+      },
+      {
+        $lookup: {
+          from: 'users',
+          localField: '_id',
+          foreignField: '_id',
+          as: 'employee',
+        },
+      },
+      { $unwind: '$employee' },
+      {
+        $project: {
+          _id: 0,
+          employeeId: '$_id',
+          name: '$employee.name',
+          profession: '$employee.profession',
+          total: 1,
+          pending: 1,
+          inProgress: 1,
+          submitted: 1,
+          approved: 1,
+          changesRequested: 1,
+        },
+      },
+      { $sort: { total: -1 } },
     ]),
   ]);
 
@@ -154,6 +252,7 @@ const getOverview = async (agencyId, query = {}, user = null) => {
     approvalsCount,
     failedPublishingCount,
     monthlyTrend,
+    employeeWork,
   };
 };
 
@@ -212,11 +311,20 @@ const getClientReport = async (agencyId, query = {}, user = null) => {
  * Get per-platform report with post counts.
  */
 const getPlatformReport = async (agencyId, query = {}, user = null) => {
-  const dateFilter = buildDateFilter(query);
+  const dateFilter = buildPostDateFilter(query);
   const { postScope } = await buildEmployeeScope(agencyId, user);
+  const andFilters = [];
+  if (Object.keys(postScope).length > 0) andFilters.push(postScope);
+  if (Object.keys(dateFilter).length > 0) andFilters.push(dateFilter);
 
   const report = await Post.aggregate([
-    { $match: { agencyId: new mongoose.Types.ObjectId(agencyId), isDeleted: { $ne: true }, ...postScope, ...dateFilter } },
+    {
+      $match: {
+        agencyId: new mongoose.Types.ObjectId(agencyId),
+        isDeleted: { $ne: true },
+        ...(andFilters.length > 0 ? { $and: andFilters } : {}),
+      },
+    },
     { $unwind: '$platforms' },
     {
       $group: {

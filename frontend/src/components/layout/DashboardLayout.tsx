@@ -114,8 +114,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
       <div
         className={cn(
-          'flex min-w-0 flex-1 flex-col transition-all duration-300 ease-in-out',
-          collapsed ? 'lg:pl-0' : 'lg:pl-[256px]'
+          'flex min-w-0 flex-1 flex-col transition-all duration-200 ease-linear',
+          collapsed ? 'lg:pl-[72px]' : 'lg:pl-[256px]'
         )}
       >
         <TopNav

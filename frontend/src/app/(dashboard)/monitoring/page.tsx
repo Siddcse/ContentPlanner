@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, parseISO } from 'date-fns';
 import toast from 'react-hot-toast';
@@ -94,6 +94,14 @@ export default function AdminMonitoringPage() {
   const queryClient = useQueryClient();
 
   const [employeeFilter, setEmployeeFilter] = useState('all');
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const empParam = params.get('employeeId');
+    if (empParam) {
+      setEmployeeFilter(empParam);
+    }
+  }, []);
   const [clientFilter, setClientFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');

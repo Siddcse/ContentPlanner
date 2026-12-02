@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -14,12 +14,20 @@ import {
   BarChart3,
   Settings,
   PanelLeftClose,
+  PanelLeftOpen,
   X,
   Briefcase,
   ClipboardCheck,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { UserRole } from '@/types';
+import { useAuthStore } from '@/store/authStore';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 export interface SidebarNavItem {
   label: string;
@@ -83,6 +91,7 @@ export function Sidebar({
   brandSubtitle,
 }: SidebarProps) {
   const pathname = usePathname();
+  const currentUser = useAuthStore((state) => state.user);
   const [internalCollapsed, setInternalCollapsed] = useState(false);
 
   const isCollapsed =
@@ -95,6 +104,21 @@ export function Sidebar({
       setInternalCollapsed((prev) => !prev);
     }
   };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key?.toLowerCase() === 'b' && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        if (onToggleCollapse) {
+          onToggleCollapse();
+        } else {
+          setInternalCollapsed((prev) => !prev);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onToggleCollapse]);
 
   const visibleItems = useMemo(
     () =>
@@ -190,12 +214,12 @@ export function Sidebar({
             )}
           </Link>
 
-          {!isMobileDrawer && (
+          {!isMobileDrawer && !compact && (
             <button
               type="button"
               onClick={handleToggle}
               aria-label="Collapse sidebar"
-              title="Collapse sidebar"
+              title="Collapse sidebar (Ctrl+B)"
               className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
             >
               <PanelLeftClose className="h-4 w-4" />
@@ -235,15 +259,14 @@ export function Sidebar({
                   const Icon = item.icon;
                   const active = isActiveRoute(item.href);
 
-                  return (
+                  const linkNode = (
                     <Link
                       key={item.href}
                       href={item.href}
                       onClick={onCloseMobile}
-                      title={compact ? item.label : undefined}
                       className={cn(
                         'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] transition-all duration-150',
-                        compact && 'justify-center px-2 py-2.5',
+                        compact && 'mx-auto h-10 w-10 justify-center px-0 py-0',
                         active
                           ? isTeal
                             ? 'bg-teal-50/90 font-medium text-teal-700 shadow-[inset_0_0_0_1px_rgba(13,148,136,0.16)]'
@@ -252,7 +275,7 @@ export function Sidebar({
                       )}
                     >
                       {/* Crisp 3px left pill indicator */}
-                      {active && (
+                      {active && !compact && (
                         <span
                           aria-hidden="true"
                           className={cn(
@@ -263,7 +286,7 @@ export function Sidebar({
                       )}
                       <Icon
                         className={cn(
-                          'h-[17px] w-[17px] shrink-0 transition-colors duration-150',
+                          'h-[18px] w-[18px] shrink-0 transition-colors duration-150',
                           active
                             ? isTeal
                               ? 'text-teal-600'
@@ -274,28 +297,110 @@ export function Sidebar({
                       {!compact && <span className="truncate">{item.label}</span>}
                     </Link>
                   );
+
+                  if (compact) {
+                    return (
+                      <Tooltip key={item.href}>
+                        <TooltipTrigger render={linkNode} />
+                        <TooltipContent side="right" sideOffset={10}>
+                          {item.label}
+                        </TooltipContent>
+                      </Tooltip>
+                    );
+                  }
+
+                  return linkNode;
                 })}
               </div>
             </div>
           ))}
         </nav>
+
+        {/* Sticky Sidebar Footer */}
+        <div
+          className={cn(
+            'shrink-0 border-t border-slate-200/80 p-2.5',
+            compact ? 'flex flex-col items-center gap-2' : 'flex items-center justify-between gap-2'
+          )}
+        >
+          {currentUser && (
+            <div
+              className={cn(
+                'flex min-w-0 items-center gap-2.5',
+                compact && 'justify-center'
+              )}
+              title={compact ? `${currentUser.name} (${currentUser.role})` : undefined}
+            >
+              <div
+                className={cn(
+                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white',
+                  isTeal ? 'bg-teal-600' : 'bg-slate-900'
+                )}
+              >
+                {currentUser.name
+                  ?.split(' ')
+                  .filter(Boolean)
+                  .map((p) => p[0])
+                  .join('')
+                  .toUpperCase()
+                  .slice(0, 2) || 'U'}
+              </div>
+              {!compact && (
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-slate-800">
+                    {currentUser.name}
+                  </p>
+                  <p className="truncate text-[10px] capitalize text-slate-500">
+                    {currentUser.role.replace('_', ' ')}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {!isMobileDrawer && compact && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    onClick={handleToggle}
+                    aria-label="Expand sidebar"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    <PanelLeftOpen className="h-4 w-4" />
+                  </button>
+                }
+              />
+              <TooltipContent side="right" sideOffset={10}>
+                Expand sidebar (Ctrl+B)
+              </TooltipContent>
+            </Tooltip>
+          )}
+        </div>
       </div>
     );
   };
 
   return (
-    <>
-      {/* Desktop Fixed Sidebar */}
+    <TooltipProvider delay={150}>
+      {/* Desktop Fixed Icon-Collapsible Sidebar */}
       <aside
-        aria-hidden={isCollapsed}
+        data-state={isCollapsed ? 'collapsed' : 'expanded'}
         className={cn(
-          'fixed inset-y-0 left-0 z-30 hidden overflow-hidden transition-all duration-300 ease-in-out lg:block',
-          isCollapsed
-            ? 'pointer-events-none w-0 -translate-x-full opacity-0'
-            : 'w-[256px] translate-x-0 opacity-100'
+          'fixed inset-y-0 left-0 z-30 hidden transition-[width] duration-200 ease-linear lg:block',
+          isCollapsed ? 'w-[72px]' : 'w-[256px]'
         )}
       >
         {sidebarContent(false)}
+        {/* Subtle clickable SidebarRail on right edge */}
+        <button
+          type="button"
+          onClick={handleToggle}
+          aria-label="Toggle Sidebar"
+          title="Toggle Sidebar (Ctrl+B)"
+          className="absolute inset-y-0 -right-1.5 z-20 hidden w-3 cursor-ew-resize bg-transparent transition-colors hover:bg-blue-500/15 lg:block"
+        />
       </aside>
 
       {/* Mobile Drawer Overlay */}
@@ -311,7 +416,7 @@ export function Sidebar({
           </aside>
         </div>
       )}
-    </>
+    </TooltipProvider>
   );
 }
 

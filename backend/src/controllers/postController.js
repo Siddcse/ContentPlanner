@@ -86,6 +86,18 @@ const createPost = catchAsync(async (req, res) => {
     if (!client) {
       throw new ApiError('Not authorized to create posts for this client', 403);
     }
+
+    if (
+      req.body.assignedTo &&
+      String(req.body.assignedTo) !== req.user._id.toString()
+    ) {
+      throw new ApiError(
+        'Employees can only assign tasks to themselves. Only Admin can assign to others.',
+        403
+      );
+    }
+
+    data.assignedTo = req.user._id;
   }
 
   const post = await postService.createPost(data, req.user.agencyId);
@@ -99,6 +111,28 @@ const createPost = catchAsync(async (req, res) => {
 const updatePost = catchAsync(async (req, res) => {
   const existing = await postService.getPost(req.params.id, req.user.agencyId);
   await ensurePostAccess(existing, req.user);
+
+  if (req.user.role === 'team_member' && req.body.assignedTo !== undefined) {
+    const requestedAssignee = req.body.assignedTo
+      ? String(req.body.assignedTo)
+      : '';
+    const existingAssignee = existing.assignedTo?._id
+      ? existing.assignedTo._id.toString()
+      : existing.assignedTo
+      ? String(existing.assignedTo)
+      : '';
+
+    if (
+      requestedAssignee &&
+      requestedAssignee !== req.user._id.toString() &&
+      requestedAssignee !== existingAssignee
+    ) {
+      throw new ApiError(
+        'Only agency admin can assign tasks to other employees.',
+        403
+      );
+    }
+  }
 
   const post = await postService.updatePost(
     req.params.id,

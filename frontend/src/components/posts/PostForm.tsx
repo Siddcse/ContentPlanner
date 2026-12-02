@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { clientsApi, postsApi, teamApi } from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
 import type { ApiResponse, Client, Platform, Post, PostStatus, User } from '@/types';
 import { CONTENT_CATEGORIES, PLATFORMS, POST_STATUSES, STAGE_OPTIONS } from '@/utils/constants';
 import { cn } from '@/utils/cn';
@@ -120,6 +121,8 @@ function normalizeStatus(status?: string): (typeof STATUS_VALUES)[number] {
 export function PostForm({ initialData, defaultClientId, defaultDate }: PostFormProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const currentUser = useAuthStore((state) => state.user);
+  const isTeamMember = currentUser?.role === 'team_member';
   const isEditing = Boolean(initialData?._id);
 
   const clientsQuery = useQuery<ApiResponse<Client[]>>({
@@ -212,7 +215,14 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
 
   // Auto-assign team member based on selected Client + Content Format (for new plans)
   useEffect(() => {
-    if (isEditing || !watchedClientId || clients.length === 0 || teamMembers.length === 0) {
+    if (isEditing) return;
+
+    if (isTeamMember && currentUser?._id) {
+      setValue('assignedTo', currentUser._id, { shouldDirty: false });
+      return;
+    }
+
+    if (!watchedClientId || clients.length === 0 || teamMembers.length === 0) {
       return;
     }
 
@@ -661,12 +671,18 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="unassigned">Unassigned</SelectItem>
-                        {teamMembers.map((member) => (
-                          <SelectItem key={member._id} value={member._id}>
-                            {member.name}
-                            {member.profession ? ` (${member.profession})` : ''}
+                        {isTeamMember && currentUser ? (
+                          <SelectItem value={currentUser._id}>
+                            {currentUser.name} (Self)
                           </SelectItem>
-                        ))}
+                        ) : (
+                          teamMembers.map((member) => (
+                            <SelectItem key={member._id} value={member._id}>
+                              {member.name}
+                              {member.profession ? ` (${member.profession})` : ''}
+                            </SelectItem>
+                          ))
+                        )}
                       </SelectContent>
                     </Select>
                   )}

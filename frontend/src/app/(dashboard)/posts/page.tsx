@@ -102,33 +102,49 @@ function groupPostsByWeek(posts: PostListItem[]): WeekGroup[] {
     return ta - tb;
   });
 
-  const weekMap = new Map<string, { start: Date; end: Date; items: PostListItem[] }>();
+  const weekMap = new Map<
+    string,
+    { monthLabel: string; weekNumber: number; startDay: number; endDay: number; monthShort: string; items: PostListItem[] }
+  >();
 
   for (const post of scheduled) {
     try {
       const d = parseISO(post.scheduledDate as string);
-      const wStart = startOfWeek(d, { weekStartsOn: 1 });
-      const wEnd = endOfWeek(d, { weekStartsOn: 1 });
-      const key = format(wStart, 'yyyy-MM-dd');
+      const year = d.getFullYear();
+      const monthIdx = d.getMonth();
+      const day = d.getDate();
+      const weekNum = Math.ceil(day / 7); // 1..5 per month, resets to 1 every new month
+      const lastDayOfMonth = new Date(year, monthIdx + 1, 0).getDate();
+      const startDay = (weekNum - 1) * 7 + 1;
+      const endDay = Math.min(weekNum * 7, lastDayOfMonth);
+
+      const monthKey = format(d, 'yyyy-MM');
+      const key = `${monthKey}-w${weekNum}`;
       const existing = weekMap.get(key);
       if (existing) {
         existing.items.push(post);
       } else {
-        weekMap.set(key, { start: wStart, end: wEnd, items: [post] });
+        weekMap.set(key, {
+          monthLabel: format(d, 'MMMM yyyy'),
+          monthShort: format(d, 'MMMM'),
+          weekNumber: weekNum,
+          startDay,
+          endDay,
+          items: [post],
+        });
       }
     } catch {
       unscheduled.push(post);
     }
   }
 
-  const groups: WeekGroup[] = Array.from(weekMap.entries()).map(
-    ([key, val], index) => ({
-      key,
-      weekNumber: index + 1,
-      title: `Week ${index + 1}: ${format(val.start, 'MMMM dd')} – ${format(val.end, 'MMMM dd')}`,
-      items: val.items,
-    })
-  );
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  const groups: WeekGroup[] = Array.from(weekMap.entries()).map(([key, val]) => ({
+    key,
+    weekNumber: val.weekNumber,
+    title: `${val.monthLabel} (${val.monthShort} ${pad2(val.startDay)} – ${pad2(val.endDay)})`,
+    items: val.items,
+  }));
 
   if (unscheduled.length > 0) {
     groups.push({
