@@ -240,6 +240,8 @@ export interface ParsedImportPost {
 export interface ParsedImportPreview {
   fileName: string;
   fileHash: string;
+  sourceUrl?: string;
+  sourceFragment?: string;
   strategy?: 'static_table' | 'static_cards' | 'embedded_json' | 'script_ast' | 'ai_fallback';
   structureSignature?: string;
   rawKeys?: string[];

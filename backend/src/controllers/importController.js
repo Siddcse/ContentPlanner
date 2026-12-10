@@ -15,6 +15,21 @@ exports.parseHtml = catchAsync(async (req, res) => {
   });
 });
 
+exports.fetchUrl = catchAsync(async (req, res) => {
+  const { url, fragment, clientId } = req.body || {};
+  const preview = await importService.parseUrlPreview({
+    url,
+    fragment,
+    clientId,
+    agencyId: req.user.agencyId,
+  });
+
+  res.status(200).json({
+    success: true,
+    data: preview,
+  });
+});
+
 exports.confirmImport = catchAsync(async (req, res) => {
   const result = await importService.confirmImportPlan(req.body, req.user);
 

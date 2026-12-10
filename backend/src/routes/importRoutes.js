@@ -37,6 +37,12 @@ router.post(
 );
 
 router.post(
+  '/fetch-url',
+  authorize(...MANAGEMENT_ROLES),
+  importController.fetchUrl
+);
+
+router.post(
   '/confirm',
   authorize(...MANAGEMENT_ROLES),
   importController.confirmImport

@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   FileCode2,
+  Globe,
   Layers,
   Loader2,
   SlidersHorizontal,
@@ -130,6 +131,9 @@ export function ImportHtmlDialog({
   const [assignToClient, setAssignToClient] = useState(true);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
   const [groupByDate, setGroupByDate] = useState(false);
+  const [importMode, setImportMode] = useState<'file' | 'url'>('file');
+  const [sourceUrlInput, setSourceUrlInput] = useState('');
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   const clientsQuery = useQuery({
     queryKey: ['clients', 'import-dropdown'],
@@ -142,6 +146,28 @@ export function ImportHtmlDialog({
     [clientsQuery.data]
   );
 
+  const applyPreviewSuccess = (data: ParsedImportPreview) => {
+    setFetchError(null);
+    setPreview(data);
+    setEditablePlan(data.plan);
+    setEditablePosts(data.posts);
+    setFieldMappings(data.fieldMappings || {});
+    setShowMappingPanel((data.unrecognizedKeys?.length ?? 0) > 0);
+    setProfileName(
+      data.matchedProfile?.name ||
+        `${data.plan.brandName || 'Custom'} (${data.strategy || 'auto'})`
+    );
+    setSaveMappingProfile(true);
+    setAllowDuplicate(false);
+
+    if (data.assignedEmployees.length > 0) {
+      setDefaultAssigneeId(data.assignedEmployees[0]._id);
+    } else {
+      setDefaultAssigneeId('');
+    }
+    toast.success(`Extracted ${data.totalPosts} post(s)`);
+  };
+
   const parseMutation = useMutation({
     mutationFn: async () => {
       if (!selectedFile) throw new Error('Please choose an HTML file');
@@ -152,29 +178,31 @@ export function ImportHtmlDialog({
       }
       return importsApi.parseHtml(formData);
     },
-    onSuccess: (res) => {
-      const data: ParsedImportPreview = res.data;
-      setPreview(data);
-      setEditablePlan(data.plan);
-      setEditablePosts(data.posts);
-      setFieldMappings(data.fieldMappings || {});
-      setShowMappingPanel((data.unrecognizedKeys?.length ?? 0) > 0);
-      setProfileName(
-        data.matchedProfile?.name ||
-          `${data.plan.brandName || 'Custom'} (${data.strategy || 'auto'})`
-      );
-      setSaveMappingProfile(true);
-      setAllowDuplicate(false);
-
-      if (data.assignedEmployees.length > 0) {
-        setDefaultAssigneeId(data.assignedEmployees[0]._id);
-      } else {
-        setDefaultAssigneeId('');
-      }
-      toast.success(`Extracted ${data.totalPosts} post(s)`);
-    },
+    onSuccess: (res) => applyPreviewSuccess(res.data),
     onError: (err) => {
-      toast.error(extractErrorMessage(err, 'Failed to parse HTML file'));
+      const msg = extractErrorMessage(err, 'Failed to parse HTML file');
+      setFetchError(msg);
+      toast.error(msg);
+    },
+  });
+
+  const fetchUrlMutation = useMutation({
+    mutationFn: async () => {
+      const trimmed = sourceUrlInput.trim();
+      if (!trimmed) throw new Error('Please enter a public website URL');
+      const hashIdx = trimmed.indexOf('#');
+      const fragment = hashIdx !== -1 ? trimmed.slice(hashIdx + 1).trim() : '';
+      return importsApi.fetchUrl({
+        url: trimmed,
+        fragment: fragment || undefined,
+        clientId: selectedClientId || undefined,
+      });
+    },
+    onSuccess: (res) => applyPreviewSuccess(res.data),
+    onError: (err) => {
+      const msg = extractErrorMessage(err, 'Failed to fetch content calendar from URL');
+      setFetchError(msg);
+      toast.error(msg);
     },
   });
 
@@ -223,6 +251,8 @@ export function ImportHtmlDialog({
 
   const handleReset = () => {
     setSelectedFile(null);
+    setSourceUrlInput('');
+    setFetchError(null);
     setPreview(null);
     setEditablePlan(null);
     setEditablePosts([]);
@@ -405,6 +435,40 @@ export function ImportHtmlDialog({
 
         {!preview ? (
           <div className="space-y-5 py-2">
+            {/* Import Method Switcher */}
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100/70 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setImportMode('file');
+                  setFetchError(null);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
+                  importMode === 'file'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Upload HTML File
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setImportMode('url');
+                  setFetchError(null);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
+                  importMode === 'url'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Globe className="h-3.5 w-3.5" />
+                Fetch by URL
+              </button>
+            </div>
+
             <div className="space-y-2">
               <Label>Target Company / Client</Label>
               <Select value={selectedClientId} onValueChange={(v) => setSelectedClientId(v ?? '')}>
@@ -421,27 +485,57 @@ export function ImportHtmlDialog({
               </Select>
             </div>
 
-            <div className="space-y-2">
-              <Label>HTML Content Calendar File (.html / .htm)</Label>
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-8 text-center transition hover:border-blue-400 hover:bg-blue-50/40">
-                <Upload className="h-8 w-8 text-blue-600" />
-                <span className="mt-2 text-sm font-medium text-slate-800">
-                  {selectedFile ? selectedFile.name : 'Click to choose an HTML file'}
-                </span>
-                <span className="mt-1 text-xs text-slate-500">
-                  Works with any table, card, or JS data HTML file (max 5MB). Uploaded scripts are never executed.
-                </span>
-                <input
-                  type="file"
-                  accept=".html,.htm,text/html"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] || null;
-                    setSelectedFile(file);
-                  }}
-                />
-              </label>
-            </div>
+            {importMode === 'file' ? (
+              <div className="space-y-2">
+                <Label>HTML Content Calendar File (.html / .htm)</Label>
+                <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-8 text-center transition hover:border-blue-400 hover:bg-blue-50/40">
+                  <Upload className="h-8 w-8 text-blue-600" />
+                  <span className="mt-2 text-sm font-medium text-slate-800">
+                    {selectedFile ? selectedFile.name : 'Click to choose an HTML file'}
+                  </span>
+                  <span className="mt-1 text-xs text-slate-500">
+                    Works with any table, card, or JS data HTML file (max 5MB). Uploaded scripts are never executed.
+                  </span>
+                  <input
+                    type="file"
+                    accept=".html,.htm,text/html"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] || null;
+                      setSelectedFile(file);
+                    }}
+                  />
+                </label>
+              </div>
+            ) : (
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="import-url-input">Public Website URL</Label>
+                  <Input
+                    id="import-url-input"
+                    type="url"
+                    value={sourceUrlInput}
+                    onChange={(e) => {
+                      setSourceUrlInput(e.target.value);
+                      if (fetchError) setFetchError(null);
+                    }}
+                    placeholder="https://example.com/calendar#november"
+                    className="bg-white"
+                  />
+                  <p className="text-xs text-slate-500">
+                    Supports public HTML pages, embedded JSON, and JS calendar variables. URL fragments (e.g.{' '}
+                    <code className="rounded bg-slate-200/70 px-1 py-0.5 text-[11px]">#november</code>) are
+                    preserved as section-selection hints.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {fetchError && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+                {fetchError}
+              </div>
+            )}
 
             <DialogFooter>
               <Button
@@ -451,24 +545,45 @@ export function ImportHtmlDialog({
               >
                 Cancel
               </Button>
-              <Button
-                type="button"
-                disabled={!selectedFile || !selectedClientId || parseMutation.isPending}
-                onClick={() => parseMutation.mutate()}
-                className="gap-2 bg-blue-600 text-white hover:bg-blue-700"
-              >
-                {parseMutation.isPending ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Extracting...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-4 w-4" />
-                    Parse &amp; Preview
-                  </>
-                )}
-              </Button>
+              {importMode === 'file' ? (
+                <Button
+                  type="button"
+                  disabled={!selectedFile || !selectedClientId || parseMutation.isPending}
+                  onClick={() => parseMutation.mutate()}
+                  className="gap-2 bg-blue-600 text-white hover:bg-blue-700"
+                >
+                  {parseMutation.isPending ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Extracting...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4" />
+                      Parse &amp; Preview
+                    </>
+                  )}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  disabled={!sourceUrlInput.trim() || !selectedClientId || fetchUrlMutation.isPending}
+                  onClick={() => fetchUrlMutation.mutate()}
+                  className="gap-2 bg-blue-600 text-white hover:bg-blue-700"
+                >
+                  {fetchUrlMutation.isPending ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Fetching URL...
+                    </>
+                  ) : (
+                    <>
+                      <Globe className="h-4 w-4" />
+                      Fetch &amp; Preview
+                    </>
+                  )}
+                </Button>
+              )}
             </DialogFooter>
           </div>
         ) : (
@@ -476,6 +591,12 @@ export function ImportHtmlDialog({
             {/* Strategy & Profile Status Strip */}
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-2">
+                {preview.sourceUrl && (
+                  <Badge variant="outline" className="max-w-md truncate gap-1 bg-white text-slate-700">
+                    <Globe className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                    <span className="truncate">{preview.sourceUrl}</span>
+                  </Badge>
+                )}
                 <Badge variant="outline" className="gap-1 bg-white">
                   <Layers className="h-3.5 w-3.5 text-blue-600" />
                   {STRATEGY_LABELS[preview.strategy || 'static_table'] || preview.strategy}

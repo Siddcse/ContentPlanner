@@ -8,6 +8,7 @@ const {
 } = require('../models');
 const ApiError = require('../utils/ApiError');
 const { parseHtmlContentCalendar } = require('./htmlCalendarParser');
+const { fetchPublicWebpage } = require('../utils/safeUrlFetcher');
 const notificationService = require('./notificationService');
 const { AGENCY_ROLES, ROLES } = require('../constants/roles');
 
@@ -45,18 +46,19 @@ const suggestAssigneeForPost = (post, client, activeAssignedEmployees) => {
 };
 
 /**
- * Parse uploaded HTML file and return preview + assignment suggestions.
- * Does NOT save posts permanently.
+ * Shared enrichment helper for both HTML file uploads and URL fetches.
+ * Matches reusable ImportMappingProfile, checks duplicates, and suggests assignees.
  */
-const parseImportPreview = async (file, clientId, agencyId) => {
-  if (!file || !file.buffer) {
-    throw new ApiError('HTML file is required', 400);
-  }
+const buildImportPreviewContext = async ({
+  sourceBuffer,
+  sourceLabel,
+  sectionHint = '',
+  clientId,
+  agencyId,
+  extraMeta = {},
+}) => {
+  let parsed = await parseHtmlContentCalendar(sourceBuffer, sourceLabel, { sectionHint });
 
-  // First pass: detect strategy, structureSignature, and rawKeys
-  let parsed = await parseHtmlContentCalendar(file.buffer, file.originalname);
-
-  // Check if a saved reusable ImportMappingProfile matches this HTML structure
   let matchedProfile = null;
   if (parsed.structureSignature && parsed.rawKeys.length > 0) {
     const profile = await ImportMappingProfile.findOne({
@@ -71,8 +73,9 @@ const parseImportPreview = async (file, clientId, agencyId) => {
         strategy: profile.strategy,
         usageCount: profile.usageCount,
       };
-      parsed = await parseHtmlContentCalendar(file.buffer, file.originalname, {
+      parsed = await parseHtmlContentCalendar(sourceBuffer, sourceLabel, {
         savedFieldMappings: profile.fieldMappings,
+        sectionHint,
       });
     }
   }
@@ -98,10 +101,14 @@ const parseImportPreview = async (file, clientId, agencyId) => {
       (m) => m && m.status !== 'inactive'
     );
 
+    const dupOr = [{ fileHash: parsed.fileHash }];
+    if (extraMeta.sourceUrl) {
+      dupOr.push({ fileName: extraMeta.sourceUrl });
+    }
     duplicateBatch = await ContentImportBatch.findOne({
       agencyId,
       clientId,
-      fileHash: parsed.fileHash,
+      $or: dupOr,
     })
       .select('campaignName fileName createdAt totalPosts')
       .lean();
@@ -129,12 +136,13 @@ const parseImportPreview = async (file, clientId, agencyId) => {
   }
   if (duplicateBatch) {
     warnings.push(
-      `This exact HTML file ("${duplicateBatch.fileName}") was already imported on ${new Date(duplicateBatch.createdAt).toLocaleDateString()}. Confirming again will create duplicate posts unless cancelled.`
+      `This exact content calendar ("${duplicateBatch.fileName}") was already imported on ${new Date(duplicateBatch.createdAt).toLocaleDateString()}. Confirming again will create duplicate posts unless cancelled.`
     );
   }
 
   return {
     ...parsed,
+    ...extraMeta,
     matchedProfile,
     posts: postsWithAssignees,
     warnings,
@@ -145,6 +153,58 @@ const parseImportPreview = async (file, clientId, agencyId) => {
     agencyEmployees,
     requiresAssigneeSelection: Boolean(selectedClient && assignedEmployees.length === 0),
   };
+};
+
+/**
+ * Parse uploaded HTML file and return preview + assignment suggestions.
+ * Does NOT save posts permanently.
+ */
+const parseImportPreview = async (file, clientId, agencyId) => {
+  if (!file || !file.buffer) {
+    throw new ApiError('HTML file is required', 400);
+  }
+
+  return buildImportPreviewContext({
+    sourceBuffer: file.buffer,
+    sourceLabel: file.originalname,
+    clientId,
+    agencyId,
+  });
+};
+
+/**
+ * Fetch a public webpage URL safely, parse its HTML/JS/JSON content calendar,
+ * and return the preview without saving permanently.
+ */
+const parseUrlPreview = async ({
+  url,
+  fragment = '',
+  clientId,
+  agencyId,
+  fetchImpl,
+  lookupFn,
+}) => {
+  const fetched = await fetchPublicWebpage(url, {
+    fragment,
+    fetchImpl,
+    lookupFn,
+  });
+
+  const sourceBuffer = fetched.contentType.includes('json')
+    ? Buffer.from(`<script type="application/json">${fetched.html}</script>`, 'utf8')
+    : fetched.buffer;
+
+  return buildImportPreviewContext({
+    sourceBuffer,
+    sourceLabel: fetched.canonicalUrl,
+    sectionHint: fetched.fragment,
+    clientId,
+    agencyId,
+    extraMeta: {
+      sourceUrl: fetched.canonicalUrl,
+      sourceFragment: fetched.fragment,
+    },
+  });
 };
 
 /**
@@ -487,6 +547,7 @@ const getImportBatches = async (agencyId, query = {}) => {
 
 module.exports = {
   parseImportPreview,
+  parseUrlPreview,
   confirmImportPlan,
   getImportBatches,
   getMappingProfiles,

@@ -340,6 +340,10 @@ export const importsApi = {
     });
     return res.data;
   },
+  fetchUrl: async (data: { url: string; fragment?: string; clientId?: string }) => {
+    const res = await api.post('/imports/fetch-url', data);
+    return res.data;
+  },
   confirmImport: async (data: Record<string, unknown>) => {
     const res = await api.post('/imports/confirm', data);
     return res.data;

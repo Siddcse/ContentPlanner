@@ -1656,6 +1656,68 @@ const prepareAiChunks = (rawHtml = '', maxChunkSize = Number(process.env.AI_CHUN
 // MAIN ADAPTIVE ENTRYPOINT
 // ============================================================================
 
+const parseSectionHint = (sectionHint = '') => {
+  const raw = String(sectionHint || '').replace(/^#/, '').trim();
+  if (!raw) return null;
+  const normalized = raw.toLowerCase();
+  const words = normalized.replace(/[-_]+/g, ' ').trim();
+  const monthTokenMatch = words.match(/\b(jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)\b/i);
+  const targetMonthIndex = monthTokenMatch ? MONTH_MAP[monthTokenMatch[1].toLowerCase()] : null;
+  const yearTokenMatch = words.match(/\b(20\d{2})\b/);
+  const targetYear = yearTokenMatch ? Number(yearTokenMatch[1]) : null;
+  return { raw, normalized, words, targetMonthIndex, targetYear };
+};
+
+const resolveDomScopeForFragment = ($, hintInfo) => {
+  if (!hintInfo) return { $scope: $, matchedLabel: null, scopedYear: null, scopedMonth: null };
+  const { normalized, words } = hintInfo;
+
+  let matchedEl = null;
+  $('[id], [data-section], [data-month], [data-tab]').each((_, el) => {
+    if (matchedEl) return;
+    const $el = $(el);
+    const attrs = [
+      $el.attr('id'),
+      $el.attr('data-section'),
+      $el.attr('data-month'),
+      $el.attr('data-tab'),
+    ]
+      .filter(Boolean)
+      .map((s) => s.toLowerCase().trim());
+    if (attrs.some((a) => a === normalized || a.includes(normalized))) {
+      matchedEl = el;
+    }
+  });
+
+  if (!matchedEl) {
+    $('section, article, div').each((_, el) => {
+      if (matchedEl) return;
+      const $el = $(el);
+      const heading = cleanText($el.children('h1, h2, h3, h4').first().text()).toLowerCase();
+      if (heading && heading.includes(words)) {
+        matchedEl = el;
+      }
+    });
+  }
+
+  if (!matchedEl) {
+    return { $scope: $, matchedLabel: null, scopedYear: null, scopedMonth: null };
+  }
+
+  const scopedHtml = $.html(matchedEl);
+  const $scope = cheerio.load(scopedHtml);
+  const headingText = cleanText($scope('h1, h2, h3, h4').first().text());
+  const yMatch = headingText.match(/\b(20\d{2})\b/);
+  const mMatch = headingText.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/i);
+
+  return {
+    $scope,
+    matchedLabel: headingText || hintInfo.raw,
+    scopedYear: yMatch ? Number(yMatch[1]) : null,
+    scopedMonth: mMatch ? MONTH_MAP[mMatch[1].toLowerCase()] : null,
+  };
+};
+
 const parseHtmlContentCalendar = async (
   htmlBufferOrString,
   fileName = 'calendar.html',
@@ -1665,31 +1727,44 @@ const parseHtmlContentCalendar = async (
     ? htmlBufferOrString.toString('utf8')
     : String(htmlBufferOrString || '');
 
-  const fileHash = crypto.createHash('sha256').update(rawHtml).digest('hex');
+  const hintInfo = parseSectionHint(options.sectionHint || '');
+  const hashInput = hintInfo ? `${hintInfo.normalized}::${rawHtml}` : rawHtml;
+  const fileHash = crypto.createHash('sha256').update(hashInput).digest('hex');
   const sanitizedHtml = sanitizeHtmlForDom(rawHtml);
   const $ = cheerio.load(sanitizedHtml);
 
   const plan = extractMetadataWithCheerio($);
+  const domScope = resolveDomScopeForFragment($, hintInfo);
+  const $targetDom = domScope.$scope;
 
   const dateSourceText = [
+    domScope.matchedLabel,
     plan.dateRange,
     plan.campaignName,
     $('title').first().text(),
     $('h1, h2').first().text(),
   ].filter(Boolean).join(' ');
   const yearMatch = dateSourceText.match(/\b(20\d{2})\b/);
-  let defaultYear = yearMatch ? Number(yearMatch[1]) : null;
+  let defaultYear = domScope.scopedYear ?? hintInfo?.targetYear ?? (yearMatch ? Number(yearMatch[1]) : null);
   const monthMatch = dateSourceText.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/i);
-  let defaultMonth = monthMatch ? MONTH_MAP[monthMatch[1].toLowerCase()] : null;
+  let defaultMonth =
+    domScope.scopedMonth ??
+    hintInfo?.targetMonthIndex ??
+    (monthMatch ? MONTH_MAP[monthMatch[1].toLowerCase()] : null);
   const defaultPlatforms = normalizePlatforms(`${$('title').first().text()} ${$('header').first().text()}`);
   let validationContext = { defaultYear, defaultMonth, defaultPlatforms };
 
   let extracted = null;
   const strategyDiagnosticsWarnings = [];
 
-  const tableResult = extractTableRecordsWithCheerio($);
+  const tableResult = extractTableRecordsWithCheerio($targetDom);
   if (validateExtractedCalendar(tableResult, options.savedFieldMappings, validationContext)) {
     extracted = tableResult;
+  } else if ($targetDom !== $) {
+    const fullTableResult = extractTableRecordsWithCheerio($);
+    if (validateExtractedCalendar(fullTableResult, options.savedFieldMappings, validationContext)) {
+      extracted = fullTableResult;
+    }
   }
 
   if (!extracted) {
@@ -1717,9 +1792,14 @@ const parseHtmlContentCalendar = async (
   }
 
   if (!extracted) {
-    const cardResult = extractCardRecordsWithCheerio($);
+    const cardResult = extractCardRecordsWithCheerio($targetDom);
     if (validateExtractedCalendar(cardResult, options.savedFieldMappings, validationContext)) {
       extracted = cardResult;
+    } else if ($targetDom !== $) {
+      const fullCardResult = extractCardRecordsWithCheerio($);
+      if (validateExtractedCalendar(fullCardResult, options.savedFieldMappings, validationContext)) {
+        extracted = fullCardResult;
+      }
     }
   }
 
@@ -1771,10 +1851,41 @@ const parseHtmlContentCalendar = async (
     (k) => !effectiveMappings[k] || effectiveMappings[k] === 'unmapped'
   );
 
-  const mappedAll = applyMappingToRecords(rawRecords, effectiveMappings, {
+  let mappedAll = applyMappingToRecords(rawRecords, effectiveMappings, {
     ...validationContext,
     strategy,
   });
+
+  let sectionFilterApplied = null;
+  if (hintInfo && mappedAll.length > 0) {
+    const bySourceOrField = mappedAll.filter((post) => {
+      const hay = [
+        post.sourceLocation,
+        post.weekLabel,
+        post.rawDate,
+        ...Object.values(post.originalSourceFields || {}),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(hintInfo.normalized) || hay.includes(hintInfo.words);
+    });
+
+    const byTargetMonth =
+      hintInfo.targetMonthIndex !== null
+        ? mappedAll.filter((post) => {
+            if (!post.scheduledDate) return false;
+            const m = Number(post.scheduledDate.slice(5, 7)) - 1;
+            return m === hintInfo.targetMonthIndex;
+          })
+        : [];
+
+    const matchedSubset = byTargetMonth.length > 0 ? byTargetMonth : bySourceOrField;
+    if (matchedSubset.length > 0 && matchedSubset.length < mappedAll.length) {
+      sectionFilterApplied = `Filtered to section #${hintInfo.raw}: selected ${matchedSubset.length} of ${mappedAll.length} posts.`;
+      mappedAll = matchedSubset;
+    }
+  }
 
   const skippedRecords = [];
   const posts = [];
@@ -1810,13 +1921,27 @@ const parseHtmlContentCalendar = async (
     posts.push(post);
   }
 
+  const isLikelyDynamicSpa =
+    rawRecords.length === 0 &&
+    (/<div\s+id=["'](?:root|__next|app)["'][^>]*>\s*<\/div>/i.test(rawHtml) ||
+      (cleanText($('body').text()).length < 150 && /<script\b[^>]*src=/i.test(rawHtml)));
+
   const warnings = [...strategyDiagnosticsWarnings];
+  if (sectionFilterApplied) {
+    warnings.push(sectionFilterApplied);
+  }
   if (rawRecords.length === 0) {
-    warnings.push(
-      aiInfo.error
-        ? `No structured posts detected. ${aiInfo.error}`
-        : 'No structured posts could be automatically detected in this HTML file.'
-    );
+    if (isLikelyDynamicSpa) {
+      warnings.push(
+        'This webpage appears to render content dynamically in the browser (SPA shell) and no static or embedded calendar data was found in the initial HTML.'
+      );
+    } else {
+      warnings.push(
+        aiInfo.error
+          ? `No structured posts detected. ${aiInfo.error}`
+          : 'No structured posts could be automatically detected in this HTML file.'
+      );
+    }
   }
   if (Array.isArray(aiInfo.warnings) && aiInfo.warnings.length > 0) {
     warnings.push(...aiInfo.warnings);
