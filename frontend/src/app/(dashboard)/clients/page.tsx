@@ -86,7 +86,7 @@ import {
   resolveAssignedMembers,
 } from '@/components/clients/clientHelpers';
 
-const PAGE_LIMIT = 9;
+const CLIENT_LIMIT = 500;
 
 function formatDateSafe(dateStr?: string): string {
   if (!dateStr) return '—';
@@ -101,7 +101,7 @@ export default function ClientsPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
-  const isAdmin = user?.role === 'agency_admin';
+  const isAdmin = user?.role === 'super_admin' || user?.role === 'agency_admin';
 
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [searchInput, setSearchInput] = useState('');
@@ -110,7 +110,6 @@ export default function ClientsPage() {
     'all'
   );
   const [industryFilter, setIndustryFilter] = useState<string>('all');
-  const [page, setPage] = useState(1);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingClient, setEditingClient] =
@@ -126,14 +125,13 @@ export default function ClientsPage() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchInput.trim());
-      setPage(1);
     }, 250);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
   const queryParams: Record<string, unknown> = {
-    page,
-    limit: PAGE_LIMIT,
+    page: 1,
+    limit: CLIENT_LIMIT,
   };
   if (debouncedSearch) queryParams.search = debouncedSearch;
   if (statusFilter !== 'all') queryParams.status = statusFilter;
@@ -158,7 +156,6 @@ export default function ClientsPage() {
   const clients: ClientWithPopulatedMembers[] = clientsResponse?.data ?? [];
   const totalCount: number =
     clientsResponse?.pagination?.total ?? clients.length;
-  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_LIMIT));
 
   const archiveMutation = useMutation({
     mutationFn: (id: string) => clientsApi.deleteClient(id),
@@ -197,7 +194,6 @@ export default function ClientsPage() {
     setDebouncedSearch('');
     setStatusFilter('all');
     setIndustryFilter('all');
-    setPage(1);
   };
 
   const renderClientActions = (client: ClientWithPopulatedMembers) => (
@@ -329,7 +325,6 @@ export default function ClientsPage() {
                 setStatusFilter(
                   (val as 'all' | 'active' | 'inactive') ?? 'all'
                 );
-                setPage(1);
               }}
             >
               <SelectTrigger className="h-9 w-36 border-slate-200 bg-white text-xs font-medium text-slate-700">
@@ -346,7 +341,6 @@ export default function ClientsPage() {
               value={industryFilter}
               onValueChange={(val) => {
                 setIndustryFilter(val ?? 'all');
-                setPage(1);
               }}
             >
               <SelectTrigger className="h-9 w-44 border-slate-200 bg-white text-xs font-medium text-slate-700">
@@ -467,30 +461,30 @@ export default function ClientsPage() {
           </CardContent>
         </Card>
       ) : viewMode === 'table' ? (
-        <Card className="gap-0 overflow-hidden border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+        <Card className="gap-0 overflow-hidden border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0 [&_[data-slot=table-container]]:max-h-[calc(100vh-280px)] [&_[data-slot=table-container]]:overflow-y-auto">
           <Table>
-            <TableHeader className="bg-slate-50/80">
+            <TableHeader className="sticky top-0 z-20 bg-slate-50 shadow-[0_1px_0_0_rgba(226,232,240,0.9)]">
               <TableRow className="border-slate-200/80 hover:bg-transparent">
                 <TableHead className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Client
                 </TableHead>
                 <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Contact
+                  Category
                 </TableHead>
                 <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Industry
+                  TG
                 </TableHead>
                 <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Team
+                  Designer
                 </TableHead>
                 <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Platforms
+                  Video Editor
+                </TableHead>
+                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  SMM/SME
                 </TableHead>
                 <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Status
-                </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Created
                 </TableHead>
                 <TableHead className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Actions
@@ -502,10 +496,6 @@ export default function ClientsPage() {
                 const statusInfo =
                   CLIENT_STATUS_STYLES[client.status] ??
                   CLIENT_STATUS_STYLES.active;
-                const assigned = resolveAssignedMembers(
-                  client.assignedMembers,
-                  teamMembers
-                );
                 const primaryColor = client.brandColors?.[0] || '#2563EB';
 
                 return (
@@ -536,23 +526,6 @@ export default function ClientsPage() {
                     </TableCell>
 
                     <TableCell className="px-4 py-3.5">
-                      <div className="space-y-0.5 text-xs">
-                        <p className="flex items-center gap-1.5 text-slate-700">
-                          <Mail className="h-3 w-3 text-slate-400" />
-                          <span className="max-w-[180px] truncate">
-                            {client.email}
-                          </span>
-                        </p>
-                        {client.phone && (
-                          <p className="flex items-center gap-1.5 text-slate-500 tabular-nums">
-                            <Phone className="h-3 w-3 text-slate-400" />
-                            <span>{client.phone}</span>
-                          </p>
-                        )}
-                      </div>
-                    </TableCell>
-
-                    <TableCell className="px-4 py-3.5">
                       {client.industry ? (
                         <Badge
                           variant="outline"
@@ -565,59 +538,35 @@ export default function ClientsPage() {
                       )}
                     </TableCell>
 
-                    <TableCell className="px-4 py-3.5">
-                      {assigned.length === 0 ? (
-                        <span className="text-xs text-slate-400">Unassigned</span>
+                    <TableCell className="px-4 py-3.5 text-xs font-medium text-slate-700 tabular-nums">
+                      {client.tg ? (
+                        <span>{client.tg}</span>
                       ) : (
-                        <AvatarGroup>
-                          {assigned.slice(0, 3).map((member) => (
-                            <Avatar
-                              key={member._id}
-                              size="sm"
-                              title={member.name}
-                            >
-                              <AvatarImage
-                                src={member.avatar}
-                                alt={member.name}
-                              />
-                              <AvatarFallback className="bg-blue-100 text-[10px] font-semibold text-blue-700">
-                                {getInitials(member.name)}
-                              </AvatarFallback>
-                            </Avatar>
-                          ))}
-                          {assigned.length > 3 && (
-                            <AvatarGroupCount className="size-6 bg-slate-100 text-[10px] font-semibold text-slate-600">
-                              +{assigned.length - 3}
-                            </AvatarGroupCount>
-                          )}
-                        </AvatarGroup>
+                        <span className="text-slate-400">—</span>
                       )}
                     </TableCell>
 
-                    <TableCell className="px-4 py-3.5">
-                      {client.socialPlatforms &&
-                      client.socialPlatforms.length > 0 ? (
-                        <div className="flex flex-wrap gap-1">
-                          {client.socialPlatforms.slice(0, 2).map((platform) => (
-                            <span
-                              key={platform}
-                              className={cn(
-                                'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium',
-                                PLATFORM_PILL_STYLES[platform] ??
-                                  'border-slate-200 bg-slate-50 text-slate-700'
-                              )}
-                            >
-                              {PLATFORM_LABEL_MAP[platform] ?? platform}
-                            </span>
-                          ))}
-                          {client.socialPlatforms.length > 2 && (
-                            <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
-                              +{client.socialPlatforms.length - 2}
-                            </span>
-                          )}
-                        </div>
+                    <TableCell className="px-4 py-3.5 text-xs text-slate-700">
+                      {client.designer ? (
+                        <span className="font-medium">{client.designer}</span>
                       ) : (
-                        <span className="text-xs text-slate-400">None</span>
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </TableCell>
+
+                    <TableCell className="px-4 py-3.5 text-xs text-slate-700">
+                      {client.videoEditor ? (
+                        <span className="font-medium">{client.videoEditor}</span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </TableCell>
+
+                    <TableCell className="px-4 py-3.5 text-xs text-slate-700">
+                      {client.smmLead ? (
+                        <span className="font-medium">{client.smmLead}</span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
                       )}
                     </TableCell>
 
@@ -637,10 +586,6 @@ export default function ClientsPage() {
                         />
                         {statusInfo.label}
                       </Badge>
-                    </TableCell>
-
-                    <TableCell className="px-4 py-3.5 text-xs text-slate-500 tabular-nums">
-                      {formatDateSafe(client.createdAt)}
                     </TableCell>
 
                     <TableCell className="px-5 py-3.5 text-right">
@@ -694,33 +639,42 @@ export default function ClientsPage() {
                       {renderClientActions(client)}
                     </div>
 
-                    <div className="mt-4 space-y-1.5 text-xs text-slate-600">
-                      <p className="flex items-center gap-2 truncate">
-                        <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                        <span className="truncate">{client.email}</span>
-                      </p>
-                      {client.phone && (
-                        <p className="flex items-center gap-2 tabular-nums">
-                          <Phone className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                          <span>{client.phone}</span>
+                    <div className="mt-4 grid grid-cols-2 gap-2 rounded-lg border border-slate-100 bg-slate-50/70 p-3 text-xs">
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          TG
                         </p>
-                      )}
-                      {client.website && (
-                        <a
-                          href={client.website}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-blue-600 hover:underline"
-                        >
-                          <ExternalLink className="h-3 w-3" />
-                          <span className="truncate">
-                            {client.website.replace(/^https?:\/\//, '')}
-                          </span>
-                        </a>
-                      )}
+                        <p className="mt-0.5 font-medium text-slate-700">
+                          {client.tg || '—'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          SMM / SME
+                        </p>
+                        <p className="mt-0.5 truncate font-medium text-slate-700">
+                          {client.smmLead || '—'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          Designer
+                        </p>
+                        <p className="mt-0.5 truncate font-medium text-slate-700">
+                          {client.designer || '—'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          Video Editor
+                        </p>
+                        <p className="mt-0.5 truncate font-medium text-slate-700">
+                          {client.videoEditor || '—'}
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="mt-4 flex flex-wrap items-center gap-1.5">
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
                       {client.industry && (
                         <Badge
                           variant="outline"
@@ -729,80 +683,25 @@ export default function ClientsPage() {
                           {client.industry}
                         </Badge>
                       )}
-                      {client.socialPlatforms?.slice(0, 3).map((platform) => (
-                        <span
-                          key={platform}
-                          className={cn(
-                            'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium',
-                            PLATFORM_PILL_STYLES[platform] ??
-                              'border-slate-200 bg-slate-50 text-slate-700'
-                          )}
-                        >
-                          {PLATFORM_LABEL_MAP[platform] ?? platform}
-                        </span>
-                      ))}
-                      {client.socialPlatforms &&
-                        client.socialPlatforms.length > 3 && (
-                          <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
-                            +{client.socialPlatforms.length - 3}
-                          </span>
-                        )}
                     </div>
                   </div>
 
-                  <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3.5">
-                    <div className="flex items-center gap-2">
-                      {assigned.length === 0 ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-                          <Users className="h-3.5 w-3.5" />
-                          Unassigned
-                        </span>
-                      ) : (
-                        <AvatarGroup>
-                          {assigned.slice(0, 3).map((member) => (
-                            <Avatar
-                              key={member._id}
-                              size="sm"
-                              title={member.name}
-                            >
-                              <AvatarImage
-                                src={member.avatar}
-                                alt={member.name}
-                              />
-                              <AvatarFallback className="bg-blue-100 text-[10px] font-semibold text-blue-700">
-                                {getInitials(member.name)}
-                              </AvatarFallback>
-                            </Avatar>
-                          ))}
-                          {assigned.length > 3 && (
-                            <AvatarGroupCount className="size-6 bg-slate-100 text-[10px] font-semibold text-slate-600">
-                              +{assigned.length - 3}
-                            </AvatarGroupCount>
-                          )}
-                        </AvatarGroup>
+                  <div className="mt-4 flex items-center justify-end border-t border-slate-100 pt-3">
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium',
+                        statusInfo.badge
                       )}
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-slate-400 tabular-nums">
-                        {formatDateSafe(client.createdAt)}
-                      </span>
-                      <Badge
-                        variant="outline"
+                    >
+                      <span
                         className={cn(
-                          'gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium',
-                          statusInfo.badge
+                          'h-1.5 w-1.5 rounded-full',
+                          statusInfo.dot
                         )}
-                      >
-                        <span
-                          className={cn(
-                            'h-1.5 w-1.5 rounded-full',
-                            statusInfo.dot
-                          )}
-                        />
-                        {statusInfo.label}
-                      </Badge>
-                    </div>
+                      />
+                      {statusInfo.label}
+                    </Badge>
                   </div>
                 </CardContent>
               </Card>
@@ -811,47 +710,12 @@ export default function ClientsPage() {
         </div>
       )}
 
-      {/* Pagination */}
-      {!isLoading && totalCount > PAGE_LIMIT && (
-        <div className="flex flex-col items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 sm:flex-row">
+      {/* Total Count Summary */}
+      {!isLoading && clients.length > 0 && (
+        <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white px-4 py-2.5">
           <p className="text-xs text-slate-500 tabular-nums">
-            Showing{' '}
-            <span className="font-semibold text-slate-700">
-              {(page - 1) * PAGE_LIMIT + 1}
-            </span>{' '}
-            to{' '}
-            <span className="font-semibold text-slate-700">
-              {Math.min(page * PAGE_LIMIT, totalCount)}
-            </span>{' '}
-            of <span className="font-semibold text-slate-700">{totalCount}</span>{' '}
-            clients
+            Showing all <span className="font-semibold text-slate-700">{clients.length}</span> clients
           </p>
-
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="h-8 gap-1 border-slate-200 text-xs"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-              Previous
-            </Button>
-            <span className="px-2 text-xs font-medium text-slate-600 tabular-nums">
-              Page {page} of {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="h-8 gap-1 border-slate-200 text-xs"
-            >
-              Next
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
         </div>
       )}
 

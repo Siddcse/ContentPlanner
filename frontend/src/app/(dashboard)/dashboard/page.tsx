@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import {
+  addDays,
   endOfMonth,
   endOfWeek,
   format,
@@ -11,6 +12,7 @@ import {
   parseISO,
   startOfMonth,
   startOfWeek,
+  subDays,
 } from 'date-fns';
 import {
   Activity,
@@ -53,10 +55,14 @@ import {
 import { QuickActions } from '@/components/dashboard/QuickActions';
 import { StatCard } from '@/components/dashboard/StatCard';
 import { UpcomingPosts } from '@/components/dashboard/UpcomingPosts';
-import { postsApi, reportsApi } from '@/services/api';
+import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
+import { PostsDateFilter } from '@/components/posts/PostsDateFilter';
+import { Progress } from '@/components/ui/progress';
+import { postsApi, reportsApi, workApi } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
-import type { PostWithDetails } from '@/types';
+import type { Client, PostWithDetails, User } from '@/types';
 import { POST_STATUSES, STATUS_COLORS } from '@/utils/constants';
+import { getRoleLabel, isManagement, isManager } from '@/utils/permissions';
 import { cn } from '@/utils/cn';
 
 type PopulatedPost = Omit<PostWithDetails, 'clientId'> & {
@@ -111,38 +117,149 @@ function formatRelativeTime(dateStr?: string): string {
 
 export default function AgencyDashboardPage() {
   const user = useAuthStore((state) => state.user);
-  const [period, setPeriod] = useState<'all' | 'today' | 'week' | 'month'>('all');
+  const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
+
+  const [dateFilterOpen, setDateFilterOpen] = useState(false);
+  const [dateFilter, setDateFilter] = useState('');
+  const [monthFilter, setMonthFilter] = useState('all');
+  const [customMonth, setCustomMonth] = useState(() => new Date().getMonth());
+  const [customYear, setCustomYear] = useState(() => new Date().getFullYear());
+  const [dateRangeFilter, setDateRangeFilter] = useState<{
+    startDate?: string;
+    endDate?: string;
+    dateField?: string;
+    period?: string;
+  }>({});
+
+  const [clientFilter, setClientFilter] = useState<string>('all');
+  const managerMode = isManager(user?.role);
+
+  const applySingleDay = (
+    dateObj: Date,
+    preset: 'today' | 'yesterday' | 'tomorrow' | 'custom'
+  ) => {
+    const str = format(dateObj, 'yyyy-MM-dd');
+    setDateFilter(preset === 'custom' ? str : '');
+    setMonthFilter('all');
+    setDateRangeFilter({
+      startDate: str,
+      endDate: str,
+      period: preset,
+    });
+  };
+
+  const handleSelectToday = () => applySingleDay(new Date(), 'today');
+  const handleSelectYesterday = () => applySingleDay(subDays(new Date(), 1), 'yesterday');
+  const handleSelectTomorrow = () => applySingleDay(addDays(new Date(), 1), 'tomorrow');
+
+  const handleSelectWeek = () => {
+    const now = new Date();
+    const start = format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd');
+    const end = format(endOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd');
+    setDateFilter('');
+    setMonthFilter('all');
+    setDateRangeFilter({ startDate: start, endDate: end, period: 'week' });
+  };
+
+  const handleSelectThisMonth = () => {
+    const now = new Date();
+    const start = format(startOfMonth(now), 'yyyy-MM-dd');
+    const end = format(endOfMonth(now), 'yyyy-MM-dd');
+    setDateFilter('');
+    setMonthFilter('all');
+    setDateRangeFilter({ startDate: start, endDate: end, period: 'month' });
+  };
+
+  const handleSelectPreset = (preset: 'current_upcoming' | 'all') => {
+    setDateFilter('');
+    setMonthFilter(preset);
+    if (preset === 'current_upcoming') {
+      setDateRangeFilter({ startDate: todayStr, endDate: undefined, period: undefined });
+    } else {
+      setDateRangeFilter({});
+    }
+  };
+
+  const handleSelectSingleDate = (date: string) => {
+    setDateFilter(date);
+    setMonthFilter('all');
+    setDateRangeFilter({ startDate: date, endDate: date, period: 'custom' });
+  };
+
+  const handleSelectCustomMonthYear = (year: number, monthIndex: number) => {
+    const target = new Date(year, monthIndex, 1);
+    const start = format(startOfMonth(target), 'yyyy-MM-dd');
+    const end = format(endOfMonth(target), 'yyyy-MM-dd');
+    const ym = format(target, 'yyyy-MM');
+    setCustomYear(year);
+    setCustomMonth(monthIndex);
+    setDateFilter('');
+    setMonthFilter(ym);
+    setDateRangeFilter({ startDate: start, endDate: end, period: 'custom' });
+  };
+
+  const handleSelectCustomRange = (startDate?: string, endDate?: string) => {
+    setDateFilter('');
+    setMonthFilter('all');
+    setDateRangeFilter({
+      startDate,
+      endDate: endDate || startDate,
+      period: 'custom',
+    });
+  };
 
   const dateParams = useMemo(() => {
-    const now = new Date();
-    if (period === 'today') {
-      const d = format(now, 'yyyy-MM-dd');
-      return { startDate: d, endDate: d, dateField: 'scheduled' };
+    if (!dateRangeFilter.startDate && !dateRangeFilter.endDate) return undefined;
+    return {
+      ...(dateRangeFilter.startDate ? { startDate: dateRangeFilter.startDate } : {}),
+      ...(dateRangeFilter.endDate ? { endDate: dateRangeFilter.endDate } : {}),
+      dateField: 'scheduled',
+    };
+  }, [dateRangeFilter]);
+
+  const dateRangeKey = `${dateRangeFilter.startDate ?? 'all'}-${dateRangeFilter.endDate ?? 'all'}-${monthFilter}`;
+
+  const selectedDateLabel = useMemo(() => {
+    if (dateRangeFilter.period === 'today') return "Today's";
+    if (dateRangeFilter.period === 'yesterday') return "Yesterday's";
+    if (dateRangeFilter.period === 'tomorrow') return "Tomorrow's";
+    if (dateRangeFilter.period === 'week') return "This week's";
+    if (dateRangeFilter.period === 'month') return "This month's";
+    if (dateRangeFilter.startDate && dateRangeFilter.endDate) {
+      if (dateRangeFilter.startDate === dateRangeFilter.endDate) {
+        return `${dateRangeFilter.startDate}`;
+      }
+      return `${dateRangeFilter.startDate} to ${dateRangeFilter.endDate}`;
     }
-    if (period === 'week') {
-      return {
-        startDate: format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd'),
-        endDate: format(endOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd'),
-        dateField: 'scheduled',
-      };
-    }
-    if (period === 'month') {
-      return {
-        startDate: format(startOfMonth(now), 'yyyy-MM-dd'),
-        endDate: format(endOfMonth(now), 'yyyy-MM-dd'),
-        dateField: 'scheduled',
-      };
-    }
-    return undefined;
-  }, [period]);
+    if (monthFilter === 'current_upcoming') return 'Current & upcoming';
+    return 'All';
+  }, [dateRangeFilter, monthFilter]);
 
   const overviewQuery = useQuery({
-    queryKey: ['reports', 'overview', period],
-    queryFn: () => reportsApi.getOverview(dateParams),
+    queryKey: ['reports', 'overview', dateRangeKey, managerMode ? clientFilter : 'all'],
+    queryFn: () =>
+      reportsApi.getOverview({
+        ...(dateParams || {}),
+        ...(managerMode && clientFilter !== 'all' ? { clientId: clientFilter } : {}),
+      }),
+  });
+
+  const managerClientsQuery = useQuery({
+    queryKey: ['work', 'my-tasks', 'dashboard-clients', dateRangeKey],
+    queryFn: () =>
+      workApi.getMyTasks(
+        dateRangeFilter.startDate || dateRangeFilter.endDate
+          ? {
+              ...(dateRangeFilter.startDate ? { startDate: dateRangeFilter.startDate } : {}),
+              ...(dateRangeFilter.endDate ? { endDate: dateRangeFilter.endDate } : {}),
+            }
+          : undefined
+      ),
+    enabled: managerMode,
   });
 
   const platformsQuery = useQuery({
-    queryKey: ['reports', 'platforms', period],
+    queryKey: ['reports', 'platforms', dateRangeKey],
     queryFn: () => reportsApi.getPlatforms(dateParams),
   });
 
@@ -203,6 +320,16 @@ export default function AgencyDashboardPage() {
   const draftPostsCount = overview.draftPosts ?? postStats.draft ?? 0;
   const monthlyTrend = overview.monthlyTrend ?? [];
 
+  const buildPostsHref = (status?: string) => {
+    const params = new URLSearchParams();
+    if (status) params.set('status', status);
+    if (dateParams?.startDate) params.set('startDate', dateParams.startDate);
+    if (dateParams?.endDate) params.set('endDate', dateParams.endDate);
+    if (dateParams?.dateField) params.set('dateField', dateParams.dateField);
+    const qs = params.toString();
+    return qs ? `/posts?${qs}` : '/posts';
+  };
+
   return (
     <div className="space-y-6">
       {/* Executive Header */}
@@ -215,7 +342,7 @@ export default function AgencyDashboardPage() {
               </h1>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                {user?.role === 'agency_admin' ? 'Admin / Manager' : 'Team Member'}
+                {getRoleLabel(user?.role)}
               </span>
             </div>
             <p className="mt-1 text-sm text-slate-500">
@@ -242,19 +369,39 @@ export default function AgencyDashboardPage() {
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
             Content Overview
           </h2>
-          <select
-            aria-label="Filter tasks by period"
-            value={period}
-            onChange={(e) =>
-              setPeriod(e.target.value as 'all' | 'today' | 'week' | 'month')
-            }
-            className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-          >
-            <option value="all">All Time</option>
-            <option value="today">Today</option>
-            <option value="week">This Week</option>
-            <option value="month">This Month</option>
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            {managerMode && (
+              <ClientFilterSelect
+                clients={(managerClientsQuery.data?.data?.assignedClients ?? []) as Client[]}
+                value={clientFilter}
+                onValueChange={setClientFilter}
+                allLabel="Filter: All Clients"
+                searchPlaceholder="Search client..."
+                emptyText="No client found."
+                className="h-8 w-[190px] text-xs"
+              />
+            )}
+            <div className="w-[175px] shrink-0">
+              <PostsDateFilter
+                open={dateFilterOpen}
+                onOpenChange={setDateFilterOpen}
+                dateFilter={dateFilter}
+                monthFilter={monthFilter}
+                dateRangeFilter={dateRangeFilter}
+                customMonth={customMonth}
+                customYear={customYear}
+                onSelectToday={handleSelectToday}
+                onSelectYesterday={handleSelectYesterday}
+                onSelectTomorrow={handleSelectTomorrow}
+                onSelectWeek={handleSelectWeek}
+                onSelectThisMonth={handleSelectThisMonth}
+                onSelectPreset={handleSelectPreset}
+                onSelectSingleDate={handleSelectSingleDate}
+                onSelectCustomMonthYear={handleSelectCustomMonthYear}
+                onSelectCustomRange={handleSelectCustomRange}
+              />
+            </div>
+          </div>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <StatCard
@@ -264,7 +411,7 @@ export default function AgencyDashboardPage() {
             colorClass="indigo"
             description="All content plans"
             loading={overviewQuery.isLoading}
-            href="/posts"
+            href={buildPostsHref()}
           />
           <StatCard
             title="Published Posts"
@@ -273,7 +420,7 @@ export default function AgencyDashboardPage() {
             colorClass="green"
             description="Live on platforms"
             loading={overviewQuery.isLoading}
-            href="/posts?status=published"
+            href={buildPostsHref('published')}
           />
           <StatCard
             title="Pending Posts"
@@ -282,7 +429,7 @@ export default function AgencyDashboardPage() {
             colorClass="amber"
             description="Idea, planned & draft"
             loading={overviewQuery.isLoading}
-            href="/posts?status=planned"
+            href={buildPostsHref('idea,planned,draft,pending_approval,revision_requested')}
           />
           <StatCard
             title="Scheduled Posts"
@@ -291,7 +438,7 @@ export default function AgencyDashboardPage() {
             colorClass="sky"
             description="Queued on calendar"
             loading={overviewQuery.isLoading}
-            href="/posts?status=scheduled"
+            href={buildPostsHref('scheduled')}
           />
           <StatCard
             title="Draft Posts"
@@ -300,7 +447,7 @@ export default function AgencyDashboardPage() {
             colorClass="slate"
             description="In progress"
             loading={overviewQuery.isLoading}
-            href="/posts?status=draft"
+            href={buildPostsHref('draft')}
           />
         </div>
 
@@ -335,20 +482,16 @@ export default function AgencyDashboardPage() {
                     Employee Work Overview
                   </CardTitle>
                   <CardDescription className="text-xs text-slate-500">
-                    {period === 'today'
-                      ? "Today's assigned tasks & progress"
-                      : period === 'week'
-                      ? "This week's assigned tasks & progress"
-                      : period === 'month'
-                      ? "This month's assigned tasks & progress"
-                      : 'All assigned tasks across team'}
+                    {selectedDateLabel === 'All'
+                      ? 'All assigned tasks across team'
+                      : `${selectedDateLabel} assigned tasks & progress`}
                   </CardDescription>
                 </div>
                 <Link
-                  href={user?.role === 'agency_admin' ? '/monitoring' : '/workspace'}
+                  href={isManagement(user?.role) ? '/monitoring' : '/workspace'}
                   className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
                 >
-                  <span>{user?.role === 'agency_admin' ? 'Open Monitoring' : 'Open Workspace'}</span>
+                  <span>{isManagement(user?.role) ? 'Open Monitoring' : 'Open Workspace'}</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </CardHeader>
@@ -363,7 +506,7 @@ export default function AgencyDashboardPage() {
                       <Link
                         key={emp.employeeId}
                         href={
-                          user?.role === 'agency_admin'
+                          isManagement(user?.role)
                             ? `/monitoring?employeeId=${emp.employeeId}`
                             : '/workspace'
                         }
@@ -406,6 +549,121 @@ export default function AgencyDashboardPage() {
             </Card>
           );
         })()}
+
+        {/* Manager Client-Wise Overview */}
+        {managerMode &&
+          (() => {
+            const rawCompanyStats = (managerClientsQuery.data?.data?.companyStats ??
+              []) as Array<{
+              client: { _id: string; name: string; companyName?: string };
+              assignedEmployees: Array<Pick<User, '_id' | 'name'>>;
+              totalTasks: number;
+              completedTasks: number;
+              pendingTasks: number;
+              inProgressTasks: number;
+              submittedTasks: number;
+              overdueTasks: number;
+              progressPct: number;
+              healthStatus: 'On Track' | 'At Risk' | 'Overdue';
+            }>;
+
+            const visibleClients =
+              clientFilter === 'all'
+                ? rawCompanyStats
+                : rawCompanyStats.filter((c) => c.client._id === clientFilter);
+
+            if (managerClientsQuery.isLoading) {
+              return <Skeleton className="h-28 w-full rounded-xl" />;
+            }
+
+            return (
+              <Card className="border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 py-3">
+                  <div>
+                    <CardTitle className="text-sm font-semibold text-slate-900">
+                      Client-Wise Overview
+                    </CardTitle>
+                    <CardDescription className="text-xs text-slate-500">
+                      {selectedDateLabel === 'All'
+                        ? 'All assigned tasks & progress by client'
+                        : `${selectedDateLabel} tasks & progress by client`}
+                    </CardDescription>
+                  </div>
+                  <Link
+                    href="/monitoring"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
+                  >
+                    <span>Open Work Monitoring</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </CardHeader>
+                <CardContent className="p-4">
+                  {visibleClients.length === 0 ? (
+                    <p className="text-xs text-slate-500">
+                      No assigned client tasks found for this filter.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {visibleClients.map((item) => {
+                        const cname = item.client.companyName || item.client.name;
+                        const empNames = item.assignedEmployees
+                          .map((e) => e.name)
+                          .filter(Boolean);
+                        return (
+                          <Link
+                            key={item.client._id}
+                            href={`/workspace/clients/${item.client._id}`}
+                            className="flex flex-col justify-between gap-2.5 rounded-lg border border-slate-200/80 bg-slate-50/60 p-3 transition hover:border-blue-300 hover:bg-blue-50/40"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-semibold text-slate-900">
+                                  {cname}
+                                </p>
+                                <p className="truncate text-[11px] text-slate-500">
+                                  {empNames.length > 0
+                                    ? empNames.join(', ')
+                                    : 'No employees assigned'}
+                                </p>
+                              </div>
+                              <Badge variant="secondary" className="shrink-0 text-xs">
+                                {item.totalTasks} tasks
+                              </Badge>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Progress value={item.progressPct} className="h-1.5 flex-1" />
+                              <span className="text-[11px] font-semibold text-slate-700">
+                                {item.progressPct}%
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5 text-[11px]">
+                              <span className="rounded bg-white px-2 py-0.5 text-slate-600 ring-1 ring-slate-200/70">
+                                Pending: {item.pendingTasks}
+                              </span>
+                              <span className="rounded bg-blue-50 px-2 py-0.5 text-blue-700">
+                                Active: {item.inProgressTasks}
+                              </span>
+                              <span className="rounded bg-amber-50 px-2 py-0.5 text-amber-700">
+                                Review: {item.submittedTasks}
+                              </span>
+                              <span className="rounded bg-emerald-50 px-2 py-0.5 text-emerald-700">
+                                Done: {item.completedTasks}
+                              </span>
+                              {item.overdueTasks > 0 && (
+                                <span className="rounded bg-rose-50 px-2 py-0.5 font-medium text-rose-700">
+                                  Overdue: {item.overdueTasks}
+                                </span>
+                              )}
+                            </div>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })()}
       </div>
 
       {/* Platform-wise Distribution & Content Status Overview */}

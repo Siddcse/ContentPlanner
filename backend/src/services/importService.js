@@ -4,10 +4,12 @@ const {
   Post,
   ContentImportBatch,
   WorkActivity,
+  ImportMappingProfile,
 } = require('../models');
 const ApiError = require('../utils/ApiError');
 const { parseHtmlContentCalendar } = require('./htmlCalendarParser');
 const notificationService = require('./notificationService');
+const { AGENCY_ROLES, ROLES } = require('../constants/roles');
 
 /**
  * Resolve suggested assignee for a post based on client's assignedMembers
@@ -51,7 +53,29 @@ const parseImportPreview = async (file, clientId, agencyId) => {
     throw new ApiError('HTML file is required', 400);
   }
 
-  const parsed = parseHtmlContentCalendar(file.buffer, file.originalname);
+  // First pass: detect strategy, structureSignature, and rawKeys
+  let parsed = await parseHtmlContentCalendar(file.buffer, file.originalname);
+
+  // Check if a saved reusable ImportMappingProfile matches this HTML structure
+  let matchedProfile = null;
+  if (parsed.structureSignature && parsed.rawKeys.length > 0) {
+    const profile = await ImportMappingProfile.findOne({
+      agencyId,
+      structureSignature: parsed.structureSignature,
+    }).lean();
+
+    if (profile && profile.fieldMappings) {
+      matchedProfile = {
+        _id: profile._id,
+        name: profile.name,
+        strategy: profile.strategy,
+        usageCount: profile.usageCount,
+      };
+      parsed = await parseHtmlContentCalendar(file.buffer, file.originalname, {
+        savedFieldMappings: profile.fieldMappings,
+      });
+    }
+  }
 
   let selectedClient = null;
   let assignedEmployees = [];
@@ -85,7 +109,7 @@ const parseImportPreview = async (file, clientId, agencyId) => {
 
   const agencyEmployees = await User.find({
     agencyId,
-    role: { $in: ['team_member', 'agency_admin'] },
+    role: { $in: AGENCY_ROLES },
     status: 'active',
   })
     .select('name email profession role')
@@ -111,6 +135,7 @@ const parseImportPreview = async (file, clientId, agencyId) => {
 
   return {
     ...parsed,
+    matchedProfile,
     posts: postsWithAssignees,
     warnings,
     duplicateCheck: duplicateBatch
@@ -181,7 +206,7 @@ const confirmImportPlan = async (payload, user) => {
     const validUsers = await User.find({
       _id: { $in: requestedAssigneeIds },
       agencyId,
-      role: { $in: ['team_member', 'agency_admin'] },
+      role: { $in: AGENCY_ROLES },
       status: { $ne: 'inactive' },
     })
       .select('_id name email role')
@@ -198,6 +223,20 @@ const confirmImportPlan = async (payload, user) => {
   const clientAssignedSet = new Set(
     (client.assignedMembers || []).map((m) => m._id.toString())
   );
+
+  if (user?.role === ROLES.MANAGER) {
+    if (!clientAssignedSet.has(user._id.toString())) {
+      throw new ApiError('Managers can only import calendars for their assigned clients', 403);
+    }
+    for (const id of requestedAssigneeIds) {
+      if (!clientAssignedSet.has(id)) {
+        throw new ApiError(
+          'Managers can only assign imported tasks to team members assigned to this client',
+          403
+        );
+      }
+    }
+  }
 
   // If client had no assigned members and admin chose a default assignee, optionally link them to client
   if (assignSelectedEmployeeToClient && requestedAssigneeIds.length > 0) {
@@ -268,6 +307,23 @@ const confirmImportPlan = async (payload, user) => {
       captions.instagram = captionText;
     }
 
+    const scheduledEndDateObj = item.scheduledEndDate ? new Date(item.scheduledEndDate) : undefined;
+    const validScheduledEndDate =
+      scheduledEndDateObj && !Number.isNaN(scheduledEndDateObj.getTime())
+        ? scheduledEndDateObj
+        : undefined;
+
+    const unmappedSummary =
+      item.unmappedFields && Object.keys(item.unmappedFields).length > 0
+        ? Object.entries(item.unmappedFields)
+            .map(([k, v]) => `${k}: ${v}`)
+            .join('\n')
+        : '';
+
+    const combinedNotes = [item.notes || '', unmappedSummary]
+      .filter(Boolean)
+      .join('\n\n');
+
     const postDoc = await Post.create({
       agencyId,
       clientId: client._id,
@@ -277,6 +333,7 @@ const confirmImportPlan = async (payload, user) => {
       title: item.title || 'Untitled Imported Post',
       description: item.description || '',
       contentPillar: item.contentPillar || '',
+      contentPillarSubtype: item.contentPillarSubtype || '',
       contentFormat: item.contentFormat || '',
       contentCopy: captionText,
       postType: item.postType || 'text',
@@ -284,11 +341,14 @@ const confirmImportPlan = async (payload, user) => {
       captions,
       hashtags: Array.isArray(item.hashtags) ? item.hashtags : [],
       scheduledDate: validScheduledDate,
+      scheduledEndDate: validScheduledEndDate,
       deadline: validDeadline,
       shotList: item.shotList || '',
       onScreenText: item.onScreenText || '',
       cta: item.cta || '',
       weekLabel: item.weekLabel || '',
+      stage: item.stage || '',
+      notes: combinedNotes,
       priority: ['low', 'medium', 'high', 'urgent'].includes(item.priority)
         ? item.priority
         : 'medium',
@@ -346,11 +406,62 @@ const confirmImportPlan = async (payload, user) => {
     });
   }
 
+  // Save or update reusable ImportMappingProfile if requested
+  let savedProfile = null;
+  if (
+    payload.saveMappingProfile !== false &&
+    payload.structureSignature &&
+    payload.fieldMappings &&
+    Array.isArray(payload.rawKeys) &&
+    payload.rawKeys.length > 0
+  ) {
+    const profileName =
+      payload.profileName?.trim() ||
+      `${client.companyName || client.name} (${payload.strategy || 'auto'})`;
+
+    savedProfile = await ImportMappingProfile.findOneAndUpdate(
+      { agencyId, structureSignature: payload.structureSignature },
+      {
+        $set: {
+          name: profileName,
+          strategy: payload.strategy || 'static_table',
+          rawKeys: payload.rawKeys,
+          fieldMappings: payload.fieldMappings,
+          createdBy: user._id,
+          lastUsedAt: new Date(),
+        },
+        $inc: { usageCount: 1 },
+      },
+      { upsert: true, new: true }
+    );
+  }
+
   return {
     batch,
+    savedProfile,
     createdCount: createdPosts.length,
     posts: createdPosts,
   };
+};
+
+/**
+ * List saved mapping profiles for an agency.
+ */
+const getMappingProfiles = async (agencyId) => {
+  return ImportMappingProfile.find({ agencyId })
+    .sort('-lastUsedAt')
+    .lean();
+};
+
+/**
+ * Delete a saved mapping profile.
+ */
+const deleteMappingProfile = async (id, agencyId) => {
+  const deleted = await ImportMappingProfile.findOneAndDelete({ _id: id, agencyId });
+  if (!deleted) {
+    throw new ApiError('Mapping profile not found', 404);
+  }
+  return deleted;
 };
 
 /**
@@ -373,4 +484,6 @@ module.exports = {
   parseImportPreview,
   confirmImportPlan,
   getImportBatches,
+  getMappingProfiles,
+  deleteMappingProfile,
 };

@@ -5,10 +5,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
   AlertTriangle,
-  CalendarDays,
   CheckCircle2,
   FileCode2,
+  Layers,
   Loader2,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Upload,
@@ -21,7 +22,6 @@ import type {
   ParsedImportPreview,
   Platform,
   PostType,
-  TaskPriority,
 } from '@/types';
 import { PLATFORMS, POST_TYPES } from '@/utils/constants';
 import { extractErrorMessage } from '@/components/posts/postHelpers';
@@ -54,6 +54,58 @@ interface ImportHtmlDialogProps {
   defaultClientId?: string;
 }
 
+const MAPPING_TARGET_OPTIONS = [
+  { value: 'title', label: 'Post Title' },
+  { value: 'scheduledDate', label: 'Scheduled Date' },
+  { value: 'scheduledEndDate', label: 'End Date' },
+  { value: 'contentFormat', label: 'Content Type / Format' },
+  { value: 'contentPillar', label: 'Content Goal' },
+  { value: 'contentPillarSubtype', label: 'Target Audience' },
+  { value: 'description', label: 'Description / Concept' },
+  { value: 'caption', label: 'Caption / Copy' },
+  { value: 'shotList', label: 'Shot List / Visuals' },
+  { value: 'onScreenText', label: 'On-Screen Text' },
+  { value: 'cta', label: 'CTA' },
+  { value: 'platforms', label: 'Platforms' },
+  { value: 'weekLabel', label: 'Week Label' },
+  { value: 'stage', label: 'Stage' },
+  { value: 'notes', label: 'Notes / Remarks' },
+  { value: 'hashtags', label: 'Hashtags' },
+  { value: 'ignore', label: 'Ignore' },
+  { value: 'unmapped', label: 'Keep as Unmapped Note' },
+];
+
+const STRATEGY_LABELS: Record<string, string> = {
+  static_table: 'Strategy A: Static Table (Cheerio)',
+  static_cards: 'Strategy A: Static Cards (Cheerio)',
+  script_ast: 'Strategy B: JS AST (Acorn)',
+  ai_fallback: 'Strategy C: AI Extraction',
+};
+
+function normalizePostTypeClient(raw = ''): PostType {
+  const val = raw.toLowerCase().trim();
+  if (!val) return 'text';
+  if (/reel|short/.test(val)) return 'reel';
+  if (/carousel|swipe|multi|slider/.test(val)) return 'carousel';
+  if (/story|stories/.test(val)) return 'story';
+  if (/video|vlog|igtv|clip|motion/.test(val)) return 'video';
+  if (/image|static|photo|graphic|poster|infographic|meme|banner|post/.test(val)) return 'image';
+  return 'text';
+}
+
+function normalizePlatformsClient(raw = ''): Platform[] {
+  const lower = raw.toLowerCase();
+  const found: Platform[] = [];
+  if (/instagram|\big\b/.test(lower)) found.push('instagram');
+  if (/facebook|\bfb\b/.test(lower)) found.push('facebook');
+  if (/linkedin|\bli\b/.test(lower)) found.push('linkedin');
+  if (/twitter|\bx\.com\b|\btweet\b/.test(lower)) found.push('twitter');
+  if (/pinterest/.test(lower)) found.push('pinterest');
+  if (/youtube|\byt\b/.test(lower)) found.push('youtube');
+  if (/\bother\b/.test(lower)) found.push('other');
+  return Array.from(new Set(found));
+}
+
 export function ImportHtmlDialog({
   open,
   onOpenChange,
@@ -66,6 +118,10 @@ export function ImportHtmlDialog({
   const [preview, setPreview] = useState<ParsedImportPreview | null>(null);
   const [editablePlan, setEditablePlan] = useState<ParsedImportPreview['plan'] | null>(null);
   const [editablePosts, setEditablePosts] = useState<ParsedImportPost[]>([]);
+  const [fieldMappings, setFieldMappings] = useState<Record<string, string>>({});
+  const [showMappingPanel, setShowMappingPanel] = useState(false);
+  const [saveMappingProfile, setSaveMappingProfile] = useState(true);
+  const [profileName, setProfileName] = useState('');
   const [defaultAssigneeId, setDefaultAssigneeId] = useState<string>('');
   const [assignToClient, setAssignToClient] = useState(true);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
@@ -96,6 +152,13 @@ export function ImportHtmlDialog({
       setPreview(data);
       setEditablePlan(data.plan);
       setEditablePosts(data.posts);
+      setFieldMappings(data.fieldMappings || {});
+      setShowMappingPanel((data.unrecognizedKeys?.length ?? 0) > 0);
+      setProfileName(
+        data.matchedProfile?.name ||
+          `${data.plan.brandName || 'Custom'} (${data.strategy || 'auto'})`
+      );
+      setSaveMappingProfile(true);
       setAllowDuplicate(false);
 
       if (data.assignedEmployees.length > 0) {
@@ -103,7 +166,7 @@ export function ImportHtmlDialog({
       } else {
         setDefaultAssigneeId('');
       }
-      toast.success(`Parsed ${data.totalPosts} post(s) from HTML`);
+      toast.success(`Extracted ${data.totalPosts} post(s)`);
     },
     onError: (err) => {
       toast.error(extractErrorMessage(err, 'Failed to parse HTML file'));
@@ -123,6 +186,12 @@ export function ImportHtmlDialog({
         clientId: selectedClientId,
         fileName: preview?.fileName || selectedFile?.name || 'calendar.html',
         fileHash: preview?.fileHash,
+        strategy: preview?.strategy,
+        structureSignature: preview?.structureSignature,
+        rawKeys: preview?.rawKeys || [],
+        fieldMappings,
+        saveMappingProfile,
+        profileName,
         plan: editablePlan,
         posts: editablePosts,
         warnings: preview?.warnings || [],
@@ -133,7 +202,7 @@ export function ImportHtmlDialog({
     },
     onSuccess: (res) => {
       const count = res?.data?.createdCount ?? editablePosts.length;
-      toast.success(`Added ${count} post(s) to Content Plans & Calendar`);
+      toast.success(`Saved ${count} post(s) to Content Plans & Calendar`);
       queryClient.invalidateQueries({ queryKey: ['posts'] });
       queryClient.invalidateQueries({ queryKey: ['calendar'] });
       queryClient.invalidateQueries({ queryKey: ['work'] });
@@ -152,8 +221,79 @@ export function ImportHtmlDialog({
     setPreview(null);
     setEditablePlan(null);
     setEditablePosts([]);
+    setFieldMappings({});
+    setShowMappingPanel(false);
     setDefaultAssigneeId('');
     setAllowDuplicate(false);
+  };
+
+  const handleFieldMappingChange = (rawKey: string, targetField: string) => {
+    const nextMappings = { ...fieldMappings, [rawKey]: targetField };
+    setFieldMappings(nextMappings);
+
+    if (!preview?.rawRecords) return;
+
+    // Live re-map rawRecords into editablePosts while keeping current assignedTo
+    setEditablePosts((prevPosts) =>
+      preview.rawRecords!.map((rec, idx) => {
+        const existing = prevPosts[idx];
+        const mapped: Record<string, string> = {};
+        const unmappedFields: Record<string, string> = {};
+
+        for (const [k, v] of Object.entries(rec)) {
+          const val = String(v || '').trim();
+          if (!val) continue;
+          const t = nextMappings[k];
+          if (!t || t === 'ignore' || t === 'unmapped') {
+            if (t === 'unmapped') unmappedFields[k] = val;
+            continue;
+          }
+          mapped[t] = mapped[t] ? `${mapped[t]}\n${val}` : val;
+        }
+
+        const contentFormat = mapped.contentFormat || '';
+        const postType = normalizePostTypeClient(contentFormat);
+        const platforms = normalizePlatformsClient(mapped.platforms || mapped.platform || '');
+        const scheduledDate =
+          /^\d{4}-\d{2}-\d{2}$/.test(mapped.scheduledDate || '')
+            ? mapped.scheduledDate
+            : existing?.scheduledDate || null;
+        const scheduledEndDate =
+          /^\d{4}-\d{2}-\d{2}$/.test(mapped.scheduledEndDate || '')
+            ? mapped.scheduledEndDate
+            : existing?.scheduledEndDate || null;
+
+        return {
+          ...(existing || {
+            tempId: `import-${idx + 1}`,
+            priority: 'medium',
+            hashtags: [],
+          }),
+          title: mapped.title || existing?.title || `Imported Post #${idx + 1}`,
+          scheduledDate,
+          scheduledEndDate,
+          contentFormat,
+          postType,
+          contentPillar: mapped.contentPillar || '',
+          contentPillarSubtype: mapped.contentPillarSubtype || '',
+          description: mapped.description || '',
+          caption: mapped.caption || '',
+          shotList: mapped.shotList || '',
+          onScreenText: mapped.onScreenText || '',
+          cta: mapped.cta || '',
+          platforms,
+          weekLabel: mapped.weekLabel || '',
+          stage: mapped.stage || '',
+          notes: mapped.notes || '',
+          unmappedFields,
+          missingFields: [
+            ...(!mapped.title ? ['title'] : []),
+            ...(!scheduledDate ? ['scheduledDate'] : []),
+          ],
+          needsReview: !mapped.title || !scheduledDate,
+        };
+      })
+    );
   };
 
   const handlePostChange = (
@@ -161,7 +301,22 @@ export function ImportHtmlDialog({
     patch: Partial<ParsedImportPost>
   ) => {
     setEditablePosts((prev) =>
-      prev.map((p) => (p.tempId === tempId ? { ...p, ...patch } : p))
+      prev.map((p) => {
+        if (p.tempId !== tempId) return p;
+        const next = { ...p, ...patch };
+        const missingFields: string[] = [];
+        if (!next.title || /^Imported Post #\d+$/i.test(next.title.trim())) {
+          missingFields.push('title');
+        }
+        if (!next.scheduledDate) {
+          missingFields.push('scheduledDate');
+        }
+        return {
+          ...next,
+          missingFields,
+          needsReview: missingFields.length > 0,
+        };
+      })
     );
   };
 
@@ -234,10 +389,10 @@ export function ImportHtmlDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
             <FileCode2 className="h-5 w-5 text-blue-600" />
-            Import HTML Content Calendar
+            Adaptive HTML Content Calendar Import
           </DialogTitle>
           <DialogDescription>
-            Upload an HTML content calendar, review extracted campaign details and posts, confirm employee assignments, and add to your Content Plan.
+            Supports static tables, cards, JavaScript-generated calendars (Acorn AST), and optional AI fallback with reusable mapping profiles.
           </DialogDescription>
         </DialogHeader>
 
@@ -267,7 +422,7 @@ export function ImportHtmlDialog({
                   {selectedFile ? selectedFile.name : 'Click to choose an HTML file'}
                 </span>
                 <span className="mt-1 text-xs text-slate-500">
-                  Supports tables, cards, weekly sections, and multi-format calendars (max 5MB). Scripts are never executed.
+                  Works with any table, card, or JS data HTML file (max 5MB). Uploaded scripts are never executed.
                 </span>
                 <input
                   type="file"
@@ -298,12 +453,12 @@ export function ImportHtmlDialog({
                 {parseMutation.isPending ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Parsing HTML...
+                    Extracting...
                   </>
                 ) : (
                   <>
                     <Sparkles className="h-4 w-4" />
-                    Parse & Preview
+                    Parse &amp; Preview
                   </>
                 )}
               </Button>
@@ -311,6 +466,106 @@ export function ImportHtmlDialog({
           </div>
         ) : (
           <div className="space-y-5 py-2">
+            {/* Strategy & Profile Status Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline" className="gap-1 bg-white">
+                  <Layers className="h-3.5 w-3.5 text-blue-600" />
+                  {STRATEGY_LABELS[preview.strategy || 'static_table'] || preview.strategy}
+                </Badge>
+                {preview.matchedProfile && (
+                  <Badge className="bg-emerald-100 text-emerald-800">
+                    Reused Profile: {preview.matchedProfile.name} (used {preview.matchedProfile.usageCount}×)
+                  </Badge>
+                )}
+                {(preview.unrecognizedKeys?.length ?? 0) > 0 && (
+                  <Badge className="bg-amber-100 text-amber-800">
+                    {preview.unrecognizedKeys!.length} Unrecognized Field(s)
+                  </Badge>
+                )}
+              </div>
+
+              {(preview.rawKeys?.length ?? 0) > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowMappingPanel((v) => !v)}
+                  className="h-7 gap-1.5 bg-white text-xs"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  {showMappingPanel ? 'Hide Field Mapping' : `Field Mapping (${preview.rawKeys!.length})`}
+                </Button>
+              )}
+            </div>
+
+            {/* Adaptive Field Mapping Panel */}
+            {showMappingPanel && (preview.rawKeys?.length ?? 0) > 0 && (
+              <Card className="border-blue-200 bg-blue-50/30">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-semibold text-slate-900">
+                    Field Mapping &amp; Reusable Profile
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {preview.rawKeys!.map((rawKey) => {
+                      const currentTarget = fieldMappings[rawKey] || 'unmapped';
+                      const isUnmapped = currentTarget === 'unmapped';
+                      return (
+                        <div
+                          key={rawKey}
+                          className={`rounded-lg border bg-white p-2.5 ${
+                            isUnmapped ? 'border-amber-300' : 'border-slate-200'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 pb-1">
+                            <span className="truncate text-xs font-semibold text-slate-800">
+                              {rawKey}
+                            </span>
+                            {isUnmapped && (
+                              <span className="text-[10px] font-semibold text-amber-700">
+                                Unmapped
+                              </span>
+                            )}
+                          </div>
+                          <select
+                            value={currentTarget}
+                            onChange={(e) => handleFieldMappingChange(rawKey, e.target.value)}
+                            className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700 outline-none focus:border-blue-500"
+                          >
+                            {MAPPING_TARGET_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+                    <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                      <Checkbox
+                        checked={saveMappingProfile}
+                        onCheckedChange={(v) => setSaveMappingProfile(Boolean(v))}
+                      />
+                      Save this mapping as a reusable profile for future HTML imports
+                    </label>
+                    {saveMappingProfile && (
+                      <Input
+                        value={profileName}
+                        onChange={(e) => setProfileName(e.target.value)}
+                        placeholder="Profile name..."
+                        className="h-8 max-w-xs text-xs"
+                      />
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Warnings & Duplicate Check */}
             {preview.warnings.length > 0 && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
@@ -396,6 +651,20 @@ export function ImportHtmlDialog({
                       <Badge variant="secondary">
                         Total Posts: {editablePosts.length}
                       </Badge>
+                      <Badge
+                        variant="outline"
+                        className="border-emerald-200 bg-emerald-50 text-emerald-700"
+                      >
+                        Mapped: {editablePosts.filter((p) => !p.needsReview).length}
+                      </Badge>
+                      {editablePosts.some((p) => p.needsReview) && (
+                        <Badge
+                          variant="outline"
+                          className="border-amber-200 bg-amber-50 text-amber-800"
+                        >
+                          Needs Review: {editablePosts.filter((p) => p.needsReview).length}
+                        </Badge>
+                      )}
                       {breakdownEntries.map(([type, count]) => (
                         <Badge key={type} variant="outline" className="capitalize">
                           {type}: {count}
@@ -405,6 +674,44 @@ export function ImportHtmlDialog({
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2 text-xs">
+                    <span className="font-medium text-blue-900">
+                      Importing for Next Month? Shift all post dates to target month:
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="month"
+                        aria-label="Target month for imported calendar"
+                        defaultValue={
+                          editablePosts[0]?.scheduledDate?.slice(0, 7) ||
+                          new Date().toISOString().slice(0, 7)
+                        }
+                        onChange={(e) => {
+                          const ym = e.target.value;
+                          if (!/^\d{4}-\d{2}$/.test(ym)) return;
+                          const [yrStr, moStr] = ym.split('-');
+                          const yr = Number(yrStr);
+                          const mo = Number(moStr);
+                          const maxDay = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
+                          setEditablePosts((prev) =>
+                            prev.map((p) => {
+                              if (!p.scheduledDate) return p;
+                              const day = Math.min(
+                                Number(p.scheduledDate.slice(8, 10)) || 1,
+                                maxDay
+                              );
+                              return {
+                                ...p,
+                                scheduledDate: `${yrStr}-${moStr}-${String(day).padStart(2, '0')}`,
+                              };
+                            })
+                          );
+                          toast.success(`Shifted post dates to ${ym}`);
+                        }}
+                        className="h-7 rounded border border-blue-200 bg-white px-2 text-xs text-slate-700 outline-none focus:border-blue-500"
+                      />
+                    </div>
+                  </div>
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                     <div>
                       <Label className="text-xs text-slate-500">Campaign Name</Label>
@@ -416,7 +723,7 @@ export function ImportHtmlDialog({
                       />
                     </div>
                     <div>
-                      <Label className="text-xs text-slate-500">Brand Name</Label>
+                      <Label className="text-xs text-slate-500">Brand / Company Name</Label>
                       <Input
                         value={editablePlan.brandName}
                         onChange={(e) =>
@@ -437,7 +744,7 @@ export function ImportHtmlDialog({
 
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div>
-                      <Label className="text-xs text-slate-500">Strategy & Goals</Label>
+                      <Label className="text-xs text-slate-500">Strategy &amp; Goals</Label>
                       <Textarea
                         rows={2}
                         value={editablePlan.strategyGoals}
@@ -534,7 +841,7 @@ export function ImportHtmlDialog({
                         </Button>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
                         <div className="md:col-span-2">
                           <Label className="text-xs text-slate-500">Title</Label>
                           <Input
@@ -552,6 +859,18 @@ export function ImportHtmlDialog({
                             onChange={(e) =>
                               handlePostChange(post.tempId, {
                                 scheduledDate: e.target.value || null,
+                              })
+                            }
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs text-slate-500">End Date</Label>
+                          <Input
+                            type="date"
+                            value={post.scheduledEndDate || ''}
+                            onChange={(e) =>
+                              handlePostChange(post.tempId, {
+                                scheduledEndDate: e.target.value || null,
                               })
                             }
                           />
@@ -600,27 +919,6 @@ export function ImportHtmlDialog({
                           </Select>
                         </div>
                         <div>
-                          <Label className="text-xs text-slate-500">Priority</Label>
-                          <Select
-                            value={post.priority}
-                            onValueChange={(v) =>
-                              handlePostChange(post.tempId, {
-                                priority: v as TaskPriority,
-                              })
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue className="capitalize">{post.priority}</SelectValue>
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="low">Low</SelectItem>
-                              <SelectItem value="medium">Medium</SelectItem>
-                              <SelectItem value="high">High</SelectItem>
-                              <SelectItem value="urgent">Urgent</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div>
                           <Label className="text-xs text-slate-500">Content Goal</Label>
                           <Input
                             value={post.contentPillar || ''}
@@ -629,7 +927,19 @@ export function ImportHtmlDialog({
                                 contentPillar: e.target.value,
                               })
                             }
-                            placeholder="e.g. Educational"
+                            placeholder="e.g. Awareness / Engagement"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs text-slate-500">Target Audience</Label>
+                          <Input
+                            value={post.contentPillarSubtype || ''}
+                            onChange={(e) =>
+                              handlePostChange(post.tempId, {
+                                contentPillarSubtype: e.target.value,
+                              })
+                            }
+                            placeholder="e.g. Brides & Planners"
                           />
                         </div>
                       </div>
@@ -659,12 +969,14 @@ export function ImportHtmlDialog({
 
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div>
-                          <Label className="text-xs text-slate-500">Caption</Label>
+                          <Label className="text-xs text-slate-500">
+                            Description / Concept
+                          </Label>
                           <Textarea
                             rows={2}
-                            value={post.caption || ''}
+                            value={post.description || ''}
                             onChange={(e) =>
-                              handlePostChange(post.tempId, { caption: e.target.value })
+                              handlePostChange(post.tempId, { description: e.target.value })
                             }
                           />
                         </div>
@@ -680,6 +992,18 @@ export function ImportHtmlDialog({
                             }
                           />
                         </div>
+                      </div>
+
+                      <div>
+                        <Label className="text-xs text-slate-500">Caption / Copy</Label>
+                        <Textarea
+                          rows={2}
+                          value={post.caption || ''}
+                          onChange={(e) =>
+                            handlePostChange(post.tempId, { caption: e.target.value })
+                          }
+                          placeholder="Post caption / copy..."
+                        />
                       </div>
 
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -704,19 +1028,24 @@ export function ImportHtmlDialog({
                           />
                         </div>
                         <div>
-                          <Label className="text-xs text-slate-500">Hashtags</Label>
+                          <Label className="text-xs text-slate-500">Notes</Label>
                           <Input
-                            value={post.hashtags.join(' ')}
+                            value={post.notes || ''}
                             onChange={(e) =>
-                              handlePostChange(post.tempId, {
-                                hashtags: e.target.value
-                                  .split(/\s+/)
-                                  .filter(Boolean),
-                              })
+                              handlePostChange(post.tempId, { notes: e.target.value })
                             }
                           />
                         </div>
                       </div>
+
+                      {post.unmappedFields && Object.keys(post.unmappedFields).length > 0 && (
+                        <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-2 text-xs text-amber-900">
+                          <span className="font-semibold">Preserved Unmapped Fields: </span>
+                          {Object.entries(post.unmappedFields)
+                            .map(([k, v]) => `${k}: ${v}`)
+                            .join(' | ')}
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 ))}

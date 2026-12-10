@@ -1,3 +1,7 @@
+const { AGENCY_ROLES, ROLES } = require('../constants/roles');
+
+const ALLOWED_AGENCY_ACCESS_ROLES = [...AGENCY_ROLES, ROLES.CLIENT];
+
 /**
  * Ensure every request is scoped to the user's agency.
  */
@@ -11,8 +15,8 @@ const ensureAgencyAccess = (req, res, next) => {
     });
   }
 
-  // All roles resolve agencyId from the authenticated user
-  if (role === 'agency_admin' || role === 'team_member' || role === 'client') {
+  // All valid roles resolve agencyId from the authenticated user
+  if (ALLOWED_AGENCY_ACCESS_ROLES.includes(role)) {
     req.agencyId = req.user.agencyId;
   } else {
     return res.status(403).json({

@@ -44,6 +44,7 @@ import {
   X,
 } from 'lucide-react';
 import { calendarApi, clientsApi, postsApi } from '@/services/api';
+import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
 import type { ApiResponse, Client, Platform, Post, PostStatus } from '@/types';
 import { PLATFORMS, POST_STATUSES, STAGE_OPTIONS } from '@/utils/constants';
 import { cn } from '@/utils/cn';
@@ -730,17 +731,24 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                 getStatusDotClass(post.status)
               )}
             />
-            {primaryPlatform && (
+            {(post.platforms?.length ?? 0) > 0 && (
               <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-white/80 px-1 py-0.5 text-[10px] font-medium text-slate-700 ring-1 ring-slate-200/70">
-                <PlatformIcon platform={primaryPlatform} className="h-2.5 w-2.5" />
-                {extraPlatforms > 0 && (
+                {(post.platforms ?? []).slice(0, 3).map((pl) => (
+                  <PlatformIcon key={pl} platform={pl} className="h-2.5 w-2.5" />
+                ))}
+                {(post.platforms?.length ?? 0) > 3 && (
                   <span className="text-[9px] font-semibold text-slate-500">
-                    +{extraPlatforms}
+                    +{(post.platforms?.length ?? 0) - 3}
                   </span>
                 )}
               </span>
             )}
           </div>
+          {post.workStatus === 'approved' && (
+            <span className="inline-flex shrink-0 items-center rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700">
+              Approved
+            </span>
+          )}
         </div>
 
         <p className="truncate text-[11px] leading-tight font-semibold text-slate-900">
@@ -1151,6 +1159,12 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                                   {post.category}
                                 </span>
                               )}
+                              {post.workStatus === 'approved' && (
+                                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                  Approved
+                                </span>
+                              )}
                             </div>
 
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -1458,20 +1472,28 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                                   getStatusDotClass(post.status)
                                 )}
                               />
-                              {primaryPlatform && (
+                              {(post.platforms?.length ?? 0) > 0 && (
                                 <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-white/80 px-1 py-0.5 text-[10px] font-medium text-slate-700 ring-1 ring-slate-200/70">
-                                  <PlatformIcon
-                                    platform={primaryPlatform}
-                                    className="h-2.5 w-2.5"
-                                  />
-                                  {extraPlatforms > 0 && (
+                                  {(post.platforms ?? []).slice(0, 3).map((pl) => (
+                                    <PlatformIcon
+                                      key={pl}
+                                      platform={pl}
+                                      className="h-2.5 w-2.5"
+                                    />
+                                  ))}
+                                  {(post.platforms?.length ?? 0) > 3 && (
                                     <span className="text-[9px] font-semibold text-slate-500">
-                                      +{extraPlatforms}
+                                      +{(post.platforms?.length ?? 0) - 3}
                                     </span>
                                   )}
                                 </span>
                               )}
                             </div>
+                            {post.workStatus === 'approved' && (
+                              <span className="inline-flex shrink-0 items-center rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700">
+                                Approved
+                              </span>
+                            )}
                           </div>
 
                           <p className="truncate text-[11px] leading-tight font-semibold text-slate-900">
@@ -1509,24 +1531,12 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
               </div>
 
               {!isClientPortal && (
-                <Select
+                <ClientFilterSelect
+                  clients={clients}
                   value={clientFilter}
-                  onValueChange={(val) => setClientFilter(val ?? 'all')}
-                >
-                  <SelectTrigger className="h-9 w-full border-slate-200 bg-white text-sm sm:w-[185px]">
-                    <SelectValue placeholder="All Clients">
-                      <span className="truncate">{selectedClientLabel}</span>
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Clients</SelectItem>
-                    {clients.map((client) => (
-                      <SelectItem key={client._id} value={client._id}>
-                        {client.companyName || client.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  onValueChange={setClientFilter}
+                  className="sm:w-[185px]"
+                />
               )}
 
               <Select

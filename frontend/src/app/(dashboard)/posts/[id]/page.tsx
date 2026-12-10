@@ -10,6 +10,7 @@ import {
   Building2,
   CalendarClock,
   ChevronRight,
+  Clock,
   Eye,
   Loader2,
   Pencil,
@@ -18,7 +19,9 @@ import {
   User as UserIcon,
 } from 'lucide-react';
 import { postsApi } from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
 import type { ApiResponse, Platform, Post, User } from '@/types';
+import { canDeletePlans, getRoleLabel } from '@/utils/permissions';
 import { cn } from '@/utils/cn';
 import {
   AlertDialog,
@@ -66,6 +69,8 @@ export default function PostDetailPage() {
   const postId = params?.id ?? '';
   const router = useRouter();
   const queryClient = useQueryClient();
+  const currentUser = useAuthStore((state) => state.user);
+  const canDelete = canDeletePlans(currentUser?.role);
 
   const [activeTab, setActiveTab] = useState<string>('details');
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -166,16 +171,18 @@ export default function PostDetailPage() {
             <ArrowLeft className="h-4 w-4" />
             Back
           </Link>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setDeleteOpen(true)}
-            className="h-9 gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-          >
-            <Trash2 className="h-4 w-4" />
-            Delete
-          </Button>
+          {canDelete && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDeleteOpen(true)}
+              className="h-9 gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+            >
+              <Trash2 className="h-4 w-4" />
+              Delete
+            </Button>
+          )}
         </div>
       </div>
 
@@ -290,6 +297,47 @@ export default function PostDetailPage() {
                 </div>
               </CardContent>
             </Card>
+
+            {Array.isArray(post.activityLog) && post.activityLog.length > 0 && (
+              <Card className="border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:col-span-3">
+                <CardHeader className="border-b border-slate-100 pb-3">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Clock className="h-4 w-4 text-slate-400" />
+                    Activity History
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4">
+                  <div className="space-y-2.5">
+                    {[...post.activityLog]
+                      .reverse()
+                      .slice(0, 15)
+                      .map((entry, idx) => (
+                        <div
+                          key={entry._id || idx}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs"
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-slate-800">
+                              {entry.actorName || 'System'}
+                            </span>
+                            {entry.actorRole && (
+                              <Badge variant="outline" className="text-[10px]">
+                                {getRoleLabel(entry.actorRole)}
+                              </Badge>
+                            )}
+                            <span className="text-slate-600">
+                              {entry.details || entry.action}
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-slate-400 tabular-nums">
+                            {formatDateTimeSafe(entry.createdAt)}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </div>
         </TabsContent>
 

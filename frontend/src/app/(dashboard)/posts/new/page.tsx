@@ -26,7 +26,10 @@ function NewPostComposerContent() {
   const defaultDate = searchParams.get('date') ?? undefined;
   const [importOpen, setImportOpen] = useState(false);
   const currentUser = useAuthStore((state) => state.user);
-  const isAdmin = currentUser?.role === 'agency_admin';
+  const isAdmin =
+    currentUser?.role === 'super_admin' ||
+    currentUser?.role === 'agency_admin' ||
+    currentUser?.role === 'manager';
 
   return (
     <div className="space-y-6">

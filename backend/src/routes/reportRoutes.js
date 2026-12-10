@@ -5,7 +5,9 @@ const reportController = require('../controllers/reportController');
 const { protect, authorize } = require('../middleware/auth');
 const { ensureAgencyAccess } = require('../middleware/agencyAccess');
 
-router.use(protect, ensureAgencyAccess, authorize('agency_admin', 'team_member'));
+const { AGENCY_ROLES } = require('../constants/roles');
+
+router.use(protect, ensureAgencyAccess, authorize(...AGENCY_ROLES));
 
 router.get('/overview', reportController.overview);
 router.get('/clients', reportController.clientReport);

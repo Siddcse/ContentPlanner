@@ -33,7 +33,9 @@ export const PLATFORMS = [
   { value: 'facebook', label: 'Facebook' },
   { value: 'linkedin', label: 'LinkedIn' },
   { value: 'twitter', label: 'X (Twitter)' },
+  { value: 'pinterest', label: 'Pinterest' },
   { value: 'youtube', label: 'YouTube' },
+  { value: 'other', label: 'Other' },
 ] as const;
 
 export const INDUSTRIES = [

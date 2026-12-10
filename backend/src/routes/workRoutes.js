@@ -5,55 +5,69 @@ const workController = require('../controllers/workController');
 const { protect, authorize } = require('../middleware/auth');
 const { ensureAgencyAccess } = require('../middleware/agencyAccess');
 
+const { MANAGEMENT_ROLES, AGENCY_ROLES } = require('../constants/roles');
+
 router.use(protect, ensureAgencyAccess);
 
 // Employee Workspace routes
 router.get(
   '/my-tasks',
-  authorize('team_member', 'agency_admin'),
+  authorize(...AGENCY_ROLES),
   workController.getMyTasks
 );
 
 router.patch(
   '/tasks/:postId/status',
-  authorize('team_member', 'agency_admin'),
+  authorize(...AGENCY_ROLES),
   workController.updateTaskStatus
 );
 
 router.post(
   '/tasks/:postId/submit',
-  authorize('team_member', 'agency_admin'),
+  authorize(...AGENCY_ROLES),
   workController.submitTask
+);
+
+router.post(
+  '/tasks/:postId/timer',
+  authorize(...AGENCY_ROLES),
+  workController.controlTimer
 );
 
 router.get(
   '/tasks/:postId/history',
-  authorize('team_member', 'agency_admin'),
+  authorize(...AGENCY_ROLES),
   workController.getTaskHistory
 );
 
-// Admin Work Monitoring routes
+// Management Work Monitoring routes
 router.get(
   '/monitoring',
-  authorize('agency_admin'),
+  authorize(...MANAGEMENT_ROLES),
   workController.getMonitoring
+);
+
+router.get(
+  '/live-feed',
+  authorize(...MANAGEMENT_ROLES),
+  workController.getLiveFeed
 );
 
 router.post(
   '/tasks/:postId/review',
-  authorize('agency_admin'),
+  authorize(...MANAGEMENT_ROLES),
   workController.reviewTask
 );
 
 router.patch(
   '/tasks/:postId/assign',
-  authorize('agency_admin'),
+  authorize(...MANAGEMENT_ROLES),
   workController.reassignTask
 );
 
 router.get(
   '/employees/:employeeId/history',
-  authorize('agency_admin'),
+  authorize(...MANAGEMENT_ROLES),
   workController.getEmployeeHistory
 );
 

@@ -20,7 +20,7 @@ const UserSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['agency_admin', 'team_member', 'client'],
+      enum: ['super_admin', 'agency_admin', 'manager', 'editor_designer', 'team_member', 'client'],
       required: true,
     },
     agencyId: {

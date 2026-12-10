@@ -1,0 +1,25 @@
+export function formatDurationHMS(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  return [hrs, mins, secs].map((v) => String(v).padStart(2, '0')).join(':');
+}
+
+export function getCurrentSessionSeconds(
+  activeSessionStart?: string | null,
+  nowMs: number = Date.now()
+): number {
+  if (!activeSessionStart) return 0;
+  const startMs = new Date(activeSessionStart).getTime();
+  if (Number.isNaN(startMs)) return 0;
+  return Math.max(0, Math.floor((nowMs - startMs) / 1000));
+}
+
+export function getTotalWorkSeconds(
+  baseSeconds?: number,
+  activeSessionStart?: string | null,
+  nowMs: number = Date.now()
+): number {
+  return (baseSeconds || 0) + getCurrentSessionSeconds(activeSessionStart, nowMs);
+}

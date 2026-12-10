@@ -32,6 +32,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { StatCard } from '@/components/dashboard/StatCard';
+import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -42,6 +43,13 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -51,7 +59,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { reportsApi } from '@/services/api';
+import { clientsApi, reportsApi } from '@/services/api';
+import type { Client } from '@/types';
 import { cn } from '@/utils/cn';
 import { PLATFORMS, POST_STATUSES } from '@/utils/constants';
 
@@ -215,24 +224,48 @@ function DarkReportTooltip({ active, payload, label }: DarkTooltipProps) {
 
 export default function ReportsPage() {
   const [dateRange, setDateRange] = useState<DateRangeKey>('30d');
+  const [clientFilter, setClientFilter] = useState<string>('all');
   const [performanceView, setPerformanceView] = useState<PerformanceView>('monthly');
   const [monthlyChartStyle, setMonthlyChartStyle] = useState<MonthlyChartStyle>('bar');
 
   const dateParams = useMemo(() => getDateParams(dateRange), [dateRange]);
+  const reportParams = useMemo(
+    () => ({
+      ...dateParams,
+      ...(clientFilter !== 'all' ? { clientId: clientFilter } : {}),
+    }),
+    [dateParams, clientFilter]
+  );
+
+  const clientListQuery = useQuery({
+    queryKey: ['clients', 'reports-filter'],
+    queryFn: () => clientsApi.getClients({ limit: 100 }),
+  });
+
+  const clientOptions: Client[] = useMemo(() => {
+    const raw = clientListQuery.data?.data ?? clientListQuery.data ?? [];
+    return Array.isArray(raw) ? raw : [];
+  }, [clientListQuery.data]);
+
+  const selectedClientLabel = useMemo(() => {
+    if (clientFilter === 'all') return 'All Clients';
+    const match = clientOptions.find((c) => c._id === clientFilter);
+    return match ? match.companyName || match.name : 'Selected Client';
+  }, [clientFilter, clientOptions]);
 
   const overviewQuery = useQuery({
-    queryKey: ['reports', 'overview', dateRange, dateParams.startDate, dateParams.endDate],
-    queryFn: () => reportsApi.getOverview(dateParams),
+    queryKey: ['reports', 'overview', dateRange, dateParams.startDate, dateParams.endDate, clientFilter],
+    queryFn: () => reportsApi.getOverview(reportParams),
   });
 
   const clientsQuery = useQuery({
-    queryKey: ['reports', 'clients', dateRange, dateParams.startDate, dateParams.endDate],
-    queryFn: () => reportsApi.getClients(dateParams),
+    queryKey: ['reports', 'clients', dateRange, dateParams.startDate, dateParams.endDate, clientFilter],
+    queryFn: () => reportsApi.getClients(reportParams),
   });
 
   const platformsQuery = useQuery({
-    queryKey: ['reports', 'platforms', dateRange, dateParams.startDate, dateParams.endDate],
-    queryFn: () => reportsApi.getPlatforms(dateParams),
+    queryKey: ['reports', 'platforms', dateRange, dateParams.startDate, dateParams.endDate, clientFilter],
+    queryFn: () => reportsApi.getPlatforms(reportParams),
   });
 
   const overview: ReportsOverviewData = overviewQuery.data?.data ?? {};
@@ -348,6 +381,13 @@ export default function ReportsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <ClientFilterSelect
+            clients={clientOptions}
+            value={clientFilter}
+            onValueChange={setClientFilter}
+            className="text-xs font-medium sm:w-[190px]"
+          />
+
           <div
             role="group"
             aria-label="Date range filter"

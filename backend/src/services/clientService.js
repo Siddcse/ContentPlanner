@@ -1,13 +1,14 @@
 const { Client } = require('../models');
 const ApiError = require('../utils/ApiError');
 const ApiFeatures = require('../utils/apiFeatures');
+const { isAdminRole } = require('../constants/roles');
 
 /**
  * Get all clients for an agency.
  */
 const getClients = async (agencyId, queryStr = {}, user = null) => {
   const baseFilter = { agencyId, status: { $ne: 'archived' } };
-  if (user?.role === 'team_member') {
+  if (user && !isAdminRole(user.role)) {
     baseFilter.assignedMembers = user._id;
   }
 
@@ -32,7 +33,7 @@ const getClients = async (agencyId, queryStr = {}, user = null) => {
  */
 const getClient = async (id, agencyId, user = null) => {
   const filter = { _id: id, agencyId };
-  if (user?.role === 'team_member') {
+  if (user && !isAdminRole(user.role)) {
     filter.assignedMembers = user._id;
   }
 

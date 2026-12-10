@@ -6,6 +6,8 @@ const upload = require('../config/multer');
 const { protect, authorize } = require('../middleware/auth');
 const { ensureAgencyAccess } = require('../middleware/agencyAccess');
 
+const { AGENCY_ROLES } = require('../constants/roles');
+
 router.use(protect, ensureAgencyAccess);
 
 router.post('/upload', upload.single('file'), mediaController.upload);
@@ -14,7 +16,7 @@ router.get('/', mediaController.getAll);
 
 router.delete(
   '/:id',
-  authorize('agency_admin', 'team_member'),
+  authorize(...AGENCY_ROLES),
   mediaController.delete
 );
 

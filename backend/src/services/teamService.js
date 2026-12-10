@@ -1,14 +1,15 @@
 const { User, Client } = require('../models');
 const ApiError = require('../utils/ApiError');
+const { ROLES, AGENCY_ROLES, isAdminRole } = require('../constants/roles');
 
 /**
- * Get all team members (role: team_member) for an agency,
+ * Get all agency members for an agency,
  * with their assigned clients attached.
  */
 const getTeamMembers = async (agencyId) => {
   const members = await User.find({
     agencyId,
-    role: 'team_member',
+    role: { $in: AGENCY_ROLES },
   })
     .select('-password')
     .sort('-createdAt')
@@ -43,7 +44,7 @@ const updateTeamMember = async (id, data, agencyId, requestingUser = null) => {
   const member = await User.findOne({
     _id: id,
     agencyId,
-    role: { $in: ['agency_admin', 'team_member'] },
+    role: { $in: AGENCY_ROLES },
   }).select('-password');
 
   if (!member) {
@@ -64,7 +65,7 @@ const updateTeamMember = async (id, data, agencyId, requestingUser = null) => {
     member.currentWorkUpdatedAt = new Date();
   }
 
-  if (requestingUser?.role === 'team_member') {
+  if (!isAdminRole(requestingUser?.role)) {
     if (data.assignedWork !== undefined) {
       throw new ApiError('Only agency admin can assign work', 403);
     }
@@ -73,6 +74,26 @@ const updateTeamMember = async (id, data, agencyId, requestingUser = null) => {
     }
     await member.save();
     return member;
+  }
+
+  // Admin (non-Super Admin) cannot modify Super Admin or other Admins
+  if (
+    requestingUser?.role === ROLES.AGENCY_ADMIN &&
+    !isSelf &&
+    (member.role === ROLES.SUPER_ADMIN || member.role === ROLES.AGENCY_ADMIN)
+  ) {
+    throw new ApiError('Only Super Admin can modify Admin or Super Admin accounts', 403);
+  }
+
+  if (data.role !== undefined && data.role !== member.role) {
+    if (requestingUser?.role !== ROLES.SUPER_ADMIN) {
+      if (![ROLES.MANAGER, ROLES.EDITOR_DESIGNER].includes(data.role)) {
+        throw new ApiError('Only Super Admin can assign Admin roles', 403);
+      }
+    } else if (![ROLES.AGENCY_ADMIN, ROLES.MANAGER, ROLES.EDITOR_DESIGNER].includes(data.role)) {
+      throw new ApiError('Invalid role selection', 400);
+    }
+    member.role = data.role;
   }
 
   if (data.assignedWork !== undefined) {
@@ -119,19 +140,22 @@ const updateTeamMember = async (id, data, agencyId, requestingUser = null) => {
  * Deactivate a team member by setting status to 'inactive'.
  * Prevents deactivating an agency_admin owner.
  */
-const deactivateTeamMember = async (id, agencyId) => {
+const deactivateTeamMember = async (id, agencyId, requestingUser = null) => {
   const member = await User.findOne({
     _id: id,
     agencyId,
-    role: { $in: ['agency_admin', 'team_member'] },
+    role: { $in: AGENCY_ROLES },
   }).select('-password');
 
   if (!member) {
     throw new ApiError('Team member not found', 404);
   }
 
-  if (member.role === 'agency_admin') {
-    throw new ApiError('Cannot deactivate agency admin owner', 400);
+  if (member.role === ROLES.SUPER_ADMIN) {
+    throw new ApiError('Cannot deactivate Super Admin owner', 400);
+  }
+  if (member.role === ROLES.AGENCY_ADMIN && requestingUser?.role !== ROLES.SUPER_ADMIN) {
+    throw new ApiError('Only Super Admin can deactivate an Admin', 403);
   }
 
   member.status = 'inactive';
@@ -142,21 +166,24 @@ const deactivateTeamMember = async (id, agencyId) => {
 
 /**
  * Permanently remove a team member and unassign them from all clients.
- * Prevents removing an agency_admin owner.
+ * Prevents removing a Super Admin owner.
  */
-const removeTeamMember = async (id, agencyId) => {
+const removeTeamMember = async (id, agencyId, requestingUser = null) => {
   const member = await User.findOne({
     _id: id,
     agencyId,
-    role: { $in: ['agency_admin', 'team_member'] },
+    role: { $in: AGENCY_ROLES },
   }).select('-password');
 
   if (!member) {
     throw new ApiError('Team member not found', 404);
   }
 
-  if (member.role === 'agency_admin') {
-    throw new ApiError('Cannot remove agency admin owner', 400);
+  if (member.role === ROLES.SUPER_ADMIN) {
+    throw new ApiError('Cannot remove Super Admin owner', 400);
+  }
+  if (member.role === ROLES.AGENCY_ADMIN && requestingUser?.role !== ROLES.SUPER_ADMIN) {
+    throw new ApiError('Only Super Admin can remove an Admin', 403);
   }
 
   await Client.updateMany(

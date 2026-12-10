@@ -2,47 +2,46 @@
 
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { format, parseISO } from 'date-fns';
+import {
+  addDays,
+  endOfMonth,
+  endOfWeek,
+  format,
+  parseISO,
+  startOfMonth,
+  startOfWeek,
+  subDays,
+} from 'date-fns';
 import toast from 'react-hot-toast';
 import {
-  AlertCircle,
   Briefcase,
   Building2,
-  CalendarClock,
+  CalendarDays,
   CheckCircle2,
-  Clock,
+  ChevronDown,
+  ChevronRight,
   FileText,
-  History,
-  Image as ImageIcon,
-  Loader2,
+  PlayCircle,
+  RotateCcw,
   Search,
-  Send,
-  Upload,
-  X,
 } from 'lucide-react';
-import { mediaApi, workApi } from '@/services/api';
-import type {
-  Client,
-  ContentImportBatch,
-  Post,
-  PostMediaItem,
-  WorkActivity,
-  WorkStatus,
-} from '@/types';
+import { workApi } from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
+import { isManager } from '@/utils/permissions';
+import { ManagerWorkspaceView } from '@/components/workspace/ManagerWorkspaceView';
+import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
+import { PostsDateFilter } from '@/components/posts/PostsDateFilter';
+import type { Client, ContentImportBatch, Post } from '@/types';
 import { extractErrorMessage } from '@/components/posts/postHelpers';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -51,7 +50,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Textarea } from '@/components/ui/textarea';
 
 type WorkspaceTask = Omit<Post, 'clientId' | 'importBatchId'> & {
   clientId?: Pick<Client, '_id' | 'name' | 'companyName'>;
@@ -62,94 +60,172 @@ type WorkspaceTask = Omit<Post, 'clientId' | 'importBatchId'> & {
 const WORK_STATUS_BADGE: Record<string, string> = {
   pending: 'border-slate-200 bg-slate-100 text-slate-700',
   in_progress: 'border-blue-200 bg-blue-50 text-blue-700',
-  submitted: 'border-amber-200 bg-amber-50 text-amber-800',
   approved: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  changes_requested: 'border-orange-200 bg-orange-50 text-orange-800',
-  rejected: 'border-rose-200 bg-rose-50 text-rose-700',
 };
 
-const PRIORITY_BADGE: Record<string, string> = {
-  low: 'border-slate-200 bg-slate-50 text-slate-600',
-  medium: 'border-sky-200 bg-sky-50 text-sky-700',
-  high: 'border-orange-200 bg-orange-50 text-orange-700',
-  urgent: 'border-rose-200 bg-rose-50 text-rose-700',
-};
-
-function formatDateSafe(dateStr?: string) {
+function formatDeadlineSafe(dateStr?: string | null) {
   if (!dateStr) return 'No deadline';
   try {
-    return format(parseISO(dateStr), 'MMM d, yyyy');
+    const parsed = parseISO(dateStr);
+    const hasTime = dateStr.includes('T') && !dateStr.endsWith('T00:00:00.000Z');
+    return format(parsed, hasTime ? 'MMM d, h:mm a' : 'MMM d, yyyy');
   } catch {
     return 'No deadline';
   }
 }
 
-export default function EmployeeWorkspacePage() {
+export default function WorkspacePage() {
+  const user = useAuthStore((state) => state.user);
+
+  if (isManager(user?.role)) {
+    return <ManagerWorkspaceView />;
+  }
+
+  return <EmployeeWorkspaceView />;
+}
+
+function EmployeeWorkspaceView() {
   const queryClient = useQueryClient();
+  const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
+
+  const [dateFilterOpen, setDateFilterOpen] = useState(false);
+  const [dateFilter, setDateFilter] = useState('');
+  const [monthFilter, setMonthFilter] = useState('all');
+  const [customMonth, setCustomMonth] = useState(() => new Date().getMonth());
+  const [customYear, setCustomYear] = useState(() => new Date().getFullYear());
+  const [dateRangeFilter, setDateRangeFilter] = useState<{
+    startDate?: string;
+    endDate?: string;
+    dateField?: string;
+    period?: string;
+  }>(() => ({
+    startDate: format(new Date(), 'yyyy-MM-dd'),
+    endDate: format(new Date(), 'yyyy-MM-dd'),
+    period: 'today',
+  }));
 
   const [clientFilter, setClientFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [priorityFilter, setPriorityFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const [expandedClients, setExpandedClients] = useState<Record<string, boolean>>({});
 
-  const [activeTask, setActiveTask] = useState<WorkspaceTask | null>(null);
-  const [workNotesDraft, setWorkNotesDraft] = useState('');
-  const [captionDraft, setCaptionDraft] = useState('');
-  const [mediaDraft, setMediaDraft] = useState<PostMediaItem[]>([]);
-  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const applySingleDay = (
+    dateObj: Date,
+    preset: 'today' | 'yesterday' | 'tomorrow' | 'custom'
+  ) => {
+    const str = format(dateObj, 'yyyy-MM-dd');
+    setDateFilter(preset === 'custom' ? str : '');
+    setMonthFilter('all');
+    setDateRangeFilter({
+      startDate: str,
+      endDate: str,
+      period: preset,
+    });
+  };
+
+  const handleSelectToday = () => applySingleDay(new Date(), 'today');
+  const handleSelectYesterday = () => applySingleDay(subDays(new Date(), 1), 'yesterday');
+  const handleSelectTomorrow = () => applySingleDay(addDays(new Date(), 1), 'tomorrow');
+
+  const handleSelectWeek = () => {
+    const now = new Date();
+    const start = format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd');
+    const end = format(endOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd');
+    setDateFilter('');
+    setMonthFilter('all');
+    setDateRangeFilter({ startDate: start, endDate: end, period: 'week' });
+  };
+
+  const handleSelectThisMonth = () => {
+    const now = new Date();
+    const start = format(startOfMonth(now), 'yyyy-MM-dd');
+    const end = format(endOfMonth(now), 'yyyy-MM-dd');
+    setDateFilter('');
+    setMonthFilter('all');
+    setDateRangeFilter({ startDate: start, endDate: end, period: 'month' });
+  };
+
+  const handleSelectPreset = (preset: 'current_upcoming' | 'all') => {
+    setDateFilter('');
+    setMonthFilter(preset);
+    if (preset === 'current_upcoming') {
+      setDateRangeFilter({ startDate: todayStr, endDate: undefined, period: undefined });
+    } else {
+      setDateRangeFilter({ startDate: undefined, endDate: undefined, period: undefined });
+    }
+  };
+
+  const handleSelectSingleDate = (date: string) => {
+    setDateFilter(date);
+    setMonthFilter('all');
+    setDateRangeFilter({ startDate: date, endDate: date, period: 'custom' });
+  };
+
+  const handleSelectCustomMonthYear = (year: number, monthIndex: number) => {
+    const target = new Date(year, monthIndex, 1);
+    const start = format(startOfMonth(target), 'yyyy-MM-dd');
+    const end = format(endOfMonth(target), 'yyyy-MM-dd');
+    const ym = format(target, 'yyyy-MM');
+    setCustomYear(year);
+    setCustomMonth(monthIndex);
+    setDateFilter('');
+    setMonthFilter(ym);
+    setDateRangeFilter({ startDate: start, endDate: end, period: 'custom' });
+  };
+
+  const handleSelectCustomRange = (startDate?: string, endDate?: string) => {
+    setDateFilter('');
+    setMonthFilter('all');
+    setDateRangeFilter({
+      startDate,
+      endDate: endDate || startDate,
+      period: 'custom',
+    });
+  };
 
   const workspaceQuery = useQuery({
     queryKey: [
       'work',
       'my-tasks',
-      { clientFilter, statusFilter, priorityFilter, search },
+      {
+        startDate: dateRangeFilter.startDate ?? 'all',
+        endDate: dateRangeFilter.endDate ?? 'all',
+        clientFilter,
+        statusFilter,
+        search,
+      },
     ],
     queryFn: () =>
       workApi.getMyTasks({
+        startDate: dateRangeFilter.startDate,
+        endDate: dateRangeFilter.endDate,
         clientId: clientFilter !== 'all' ? clientFilter : undefined,
         workStatus: statusFilter !== 'all' ? statusFilter : undefined,
-        priority: priorityFilter !== 'all' ? priorityFilter : undefined,
         search: search.trim() || undefined,
       }),
+    refetchInterval: 30000,
   });
 
-  const historyQuery = useQuery({
-    queryKey: ['work', 'task-history', activeTask?._id],
-    queryFn: () => workApi.getTaskHistory(activeTask!._id),
-    enabled: Boolean(activeTask?._id),
-  });
-
-  const updateMutation = useMutation({
+  const statusMutation = useMutation({
     mutationFn: ({
       postId,
-      data,
+      workStatus,
+      comment,
     }: {
       postId: string;
-      data: Record<string, unknown>;
-    }) => workApi.updateTaskStatus(postId, data),
-    onSuccess: () => {
-      toast.success('Task updated');
+      workStatus: string;
+      comment: string;
+    }) => workApi.updateTaskStatus(postId, { workStatus, comment }),
+    onSuccess: (_res, vars) => {
+      const label =
+        vars.workStatus === 'approved'
+          ? 'Completed'
+          : vars.workStatus.replace('_', ' ');
+      toast.success(`Status updated to ${label}`);
       queryClient.invalidateQueries({ queryKey: ['work'] });
       queryClient.invalidateQueries({ queryKey: ['posts'] });
     },
-    onError: (err) => toast.error(extractErrorMessage(err, 'Update failed')),
-  });
-
-  const submitMutation = useMutation({
-    mutationFn: ({
-      postId,
-      data,
-    }: {
-      postId: string;
-      data: Record<string, unknown>;
-    }) => workApi.submitTask(postId, data),
-    onSuccess: () => {
-      toast.success('Work submitted for Admin review');
-      queryClient.invalidateQueries({ queryKey: ['work'] });
-      queryClient.invalidateQueries({ queryKey: ['posts'] });
-      setActiveTask(null);
-    },
-    onError: (err) => toast.error(extractErrorMessage(err, 'Submission failed')),
+    onError: (err) => toast.error(extractErrorMessage(err, 'Failed to update status')),
   });
 
   const data = workspaceQuery.data?.data;
@@ -160,56 +236,64 @@ export default function EmployeeWorkspacePage() {
     total: 0,
     pending: 0,
     inProgress: 0,
-    submitted: 0,
     approved: 0,
-    changesRequested: 0,
     overdue: 0,
   };
 
-  const openTaskModal = (task: WorkspaceTask) => {
-    setActiveTask(task);
-    setWorkNotesDraft(task.workNotes || '');
-    setCaptionDraft(
-      task.contentCopy ||
-        (task.captions ? Object.values(task.captions)[0] || '' : '')
-    );
-    setMediaDraft(task.media || []);
-  };
-
-  const handleUploadFile = async (file: File) => {
-    setUploadingMedia(true);
-    try {
-      const formData = new FormData();
-      formData.append('file', file);
-      if (activeTask?.clientId?._id) {
-        formData.append('clientId', activeTask.clientId._id);
+  const selectedDateDisplay = useMemo(() => {
+    if (dateRangeFilter.startDate && dateRangeFilter.endDate) {
+      if (dateRangeFilter.startDate === dateRangeFilter.endDate) {
+        try {
+          return format(parseISO(dateRangeFilter.startDate), 'MMMM d, yyyy');
+        } catch {
+          return dateRangeFilter.startDate;
+        }
       }
-      const res = await mediaApi.uploadMedia(formData);
-      const uploaded = res?.data;
-      if (uploaded) {
-        const nextItem: PostMediaItem = {
-          url: uploaded.cloudinaryUrl || uploaded.url,
-          publicId: uploaded.publicId,
-          type: uploaded.fileType?.startsWith('video') ? 'video' : 'image',
-          thumbnail: uploaded.thumbnailUrl,
-        };
-        setMediaDraft((prev) => [...prev, nextItem]);
-        toast.success('Media uploaded to library');
+      try {
+        return `${format(parseISO(dateRangeFilter.startDate), 'MMM d, yyyy')} – ${format(
+          parseISO(dateRangeFilter.endDate),
+          'MMM d, yyyy'
+        )}`;
+      } catch {
+        return `${dateRangeFilter.startDate} – ${dateRangeFilter.endDate}`;
       }
-    } catch (err) {
-      toast.error(extractErrorMessage(err, 'Failed to upload media'));
-    } finally {
-      setUploadingMedia(false);
     }
-  };
+    if (monthFilter === 'current_upcoming') return 'Current & Upcoming';
+    return 'All Dates';
+  }, [dateRangeFilter, monthFilter]);
 
-  const historyList: WorkActivity[] = useMemo(
-    () => historyQuery.data?.data ?? [],
-    [historyQuery.data]
-  );
+  const tasksByCompany = useMemo(() => {
+    const grouped = new Map<
+      string,
+      {
+        clientId: string;
+        clientName: string;
+        items: WorkspaceTask[];
+        planNames: string[];
+      }
+    >();
+    for (const t of tasks) {
+      const clId = t.clientId?._id || 'unassigned';
+      const clName = t.clientId?.companyName || t.clientId?.name || 'General';
+      const existing = grouped.get(clId) || {
+        clientId: clId,
+        clientName: clName,
+        items: [],
+        planNames: [],
+      };
+      existing.items.push(t);
+      const planName = t.importBatchId?.campaignName;
+      if (planName && !existing.planNames.includes(planName)) {
+        existing.planNames.push(planName);
+      }
+      grouped.set(clId, existing);
+    }
+    return Array.from(grouped.values()).sort((a, b) => b.items.length - a.items.length);
+  }, [tasks]);
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
@@ -217,480 +301,443 @@ export default function EmployeeWorkspacePage() {
             Employee Workspace
           </span>
           <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
-            My Assigned Tasks & Content Plans
+            My Works — Day-Wise Work Planner
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            View assigned companies, creative instructions, upload deliverables, and submit work for Admin review.
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500">
+            <CalendarDays className="h-4 w-4 text-blue-600" />
+            Showing scheduled work for{' '}
+            <strong className="text-slate-800">{selectedDateDisplay}</strong>
           </p>
         </div>
       </div>
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <Card className="border-slate-200">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-slate-500">Total Tasks</p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">{stats.total}</p>
-          </CardContent>
-        </Card>
-        <Card className="border-slate-200">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-slate-500">Pending</p>
-            <p className="mt-1 text-2xl font-bold text-slate-700">{stats.pending}</p>
-          </CardContent>
-        </Card>
-        <Card className="border-blue-200 bg-blue-50/40">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-blue-700">In Progress</p>
-            <p className="mt-1 text-2xl font-bold text-blue-700">{stats.inProgress}</p>
-          </CardContent>
-        </Card>
-        <Card className="border-amber-200 bg-amber-50/40">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-amber-700">Submitted</p>
-            <p className="mt-1 text-2xl font-bold text-amber-700">{stats.submitted}</p>
-          </CardContent>
-        </Card>
-        <Card className="border-orange-200 bg-orange-50/40">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-orange-700">Changes Req.</p>
-            <p className="mt-1 text-2xl font-bold text-orange-700">{stats.changesRequested}</p>
-          </CardContent>
-        </Card>
-        <Card className="border-rose-200 bg-rose-50/40">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-rose-700">Overdue</p>
-            <p className="mt-1 text-2xl font-bold text-rose-700">{stats.overdue}</p>
-          </CardContent>
-        </Card>
+      {/* 5-Card KPI Strip (Matching Manager Workspace) */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {[
+          {
+            key: 'all',
+            label: 'Scheduled',
+            value: stats.total,
+            cardClass: 'border-slate-200 hover:border-slate-300',
+            activeClass: 'ring-2 ring-slate-400',
+            labelClass: 'text-slate-500',
+            valueClass: 'text-slate-900',
+          },
+          {
+            key: 'pending',
+            label: 'Pending',
+            value: stats.pending,
+            cardClass: 'border-slate-200 hover:border-slate-300',
+            activeClass: 'ring-2 ring-slate-400',
+            labelClass: 'text-slate-500',
+            valueClass: 'text-slate-700',
+          },
+          {
+            key: 'in_progress',
+            label: 'In Progress',
+            value: stats.inProgress,
+            cardClass: 'border-blue-200 bg-blue-50/40 hover:border-blue-300',
+            activeClass: 'ring-2 ring-blue-500',
+            labelClass: 'text-blue-700',
+            valueClass: 'text-blue-700',
+          },
+          {
+            key: 'approved',
+            label: 'Completed',
+            value: stats.approved,
+            cardClass: 'border-emerald-200 bg-emerald-50/40 hover:border-emerald-300',
+            activeClass: 'ring-2 ring-emerald-500',
+            labelClass: 'text-emerald-700',
+            valueClass: 'text-emerald-700',
+          },
+          {
+            key: 'overdue',
+            label: 'Overdue',
+            value: stats.overdue,
+            cardClass: 'border-rose-200 bg-rose-50/40 hover:border-rose-300',
+            activeClass: 'ring-2 ring-rose-500',
+            labelClass: 'text-rose-700',
+            valueClass: 'text-rose-700',
+          },
+        ].map((kpi) => {
+          const isActive = statusFilter === kpi.key;
+          return (
+            <Card
+              key={kpi.key}
+              role="button"
+              tabIndex={0}
+              onClick={() =>
+                setStatusFilter((prev) =>
+                  kpi.key === 'all' ? 'all' : prev === kpi.key ? 'all' : kpi.key
+                )
+              }
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setStatusFilter((prev) =>
+                    kpi.key === 'all' ? 'all' : prev === kpi.key ? 'all' : kpi.key
+                  );
+                }
+              }}
+              className={`cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-md ${kpi.cardClass} ${
+                isActive ? kpi.activeClass : ''
+              }`}
+            >
+              <CardContent className="p-3.5">
+                <p className={`text-xs font-medium ${kpi.labelClass}`}>{kpi.label}</p>
+                <p className={`mt-1 text-2xl font-bold ${kpi.valueClass}`}>{kpi.value}</p>
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
 
-      {/* Assigned Companies & Plans */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card className="border-slate-200">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-              <Building2 className="h-4 w-4 text-blue-600" />
-              Assigned Companies ({assignedClients.length})
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {assignedClients.length === 0 ? (
-              <p className="text-xs text-slate-500">No companies assigned yet.</p>
-            ) : (
-              assignedClients.map((c) => (
-                <Badge key={c._id} variant="secondary" className="py-1 text-xs">
+      {/* Compact Assigned Companies & Plans Strip */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs">
+          <span className="mr-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+            <Building2 className="h-3.5 w-3.5 text-blue-600" />
+            Companies ({assignedClients.length})
+          </span>
+          {assignedClients.length === 0 ? (
+            <span className="text-xs text-slate-400">None assigned</span>
+          ) : (
+            assignedClients.map((c) => {
+              const active = clientFilter === c._id;
+              return (
+                <button
+                  key={c._id}
+                  type="button"
+                  onClick={() =>
+                    setClientFilter((prev) => (prev === c._id ? 'all' : c._id))
+                  }
+                  className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition ${
+                    active
+                      ? 'border-blue-500 bg-blue-50 text-blue-700 ring-1 ring-blue-500/20'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100'
+                  }`}
+                >
                   {c.companyName || c.name}
-                </Badge>
-              ))
-            )}
-          </CardContent>
-        </Card>
+                </button>
+              );
+            })
+          )}
+        </div>
 
-        <Card className="border-slate-200">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-              <FileText className="h-4 w-4 text-indigo-600" />
-              Assigned Content Plans ({assignedPlans.length})
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {assignedPlans.length === 0 ? (
-              <p className="text-xs text-slate-500">No imported content plans yet.</p>
-            ) : (
-              assignedPlans.map((plan) => (
-                <Badge key={plan._id} variant="outline" className="py-1 text-xs">
-                  {plan.campaignName || plan.fileName} ({plan.totalPosts} posts)
-                </Badge>
-              ))
-            )}
-          </CardContent>
-        </Card>
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs">
+          <span className="mr-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+            <FileText className="h-3.5 w-3.5 text-indigo-600" />
+            Content Plans ({assignedPlans.length})
+          </span>
+          {assignedPlans.length === 0 ? (
+            <span className="text-xs text-slate-400">No plans for this period</span>
+          ) : (
+            assignedPlans.map((plan) => (
+              <Badge
+                key={plan._id}
+                variant="outline"
+                className="rounded-full border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700"
+              >
+                {plan.campaignName || plan.fileName} ({plan.totalPosts})
+              </Badge>
+            ))
+          )}
+        </div>
       </div>
 
-      {/* Filter Bar */}
-      <Card className="border-slate-200">
-        <CardContent className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
-          <div className="relative">
+      {/* Date & Search Filter Bar */}
+      <Card className="border-slate-200 shadow-2xs">
+        <CardContent className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search tasks..."
-              className="pl-9"
+              placeholder="Search tasks, clients, or copy..."
+              className="h-9 pl-9"
             />
           </div>
-          <Select value={clientFilter} onValueChange={(v) => setClientFilter(v ?? 'all')}>
-            <SelectTrigger>
-              <SelectValue>
-                {clientFilter === 'all'
-                  ? 'All Companies'
-                  : (() => {
-                      const cl = assignedClients.find((c) => c._id === clientFilter);
-                      return cl ? cl.companyName || cl.name : 'Company';
-                    })()}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Companies</SelectItem>
-              {assignedClients.map((c) => (
-                <SelectItem key={c._id} value={c._id}>
-                  {c.companyName || c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'all')}>
-            <SelectTrigger>
-              <SelectValue className="capitalize">
-                {statusFilter === 'all' ? 'All Statuses' : statusFilter.replace('_', ' ')}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Statuses</SelectItem>
-              <SelectItem value="pending">Pending</SelectItem>
-              <SelectItem value="in_progress">In Progress</SelectItem>
-              <SelectItem value="submitted">Submitted</SelectItem>
-              <SelectItem value="changes_requested">Changes Requested</SelectItem>
-              <SelectItem value="approved">Approved</SelectItem>
-              <SelectItem value="rejected">Rejected</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="w-full shrink-0 sm:w-[190px]">
+              <ClientFilterSelect
+                clients={assignedClients}
+                value={clientFilter}
+                onValueChange={setClientFilter}
+                allLabel="All Companies"
+                searchPlaceholder="Search company..."
+                emptyText="No company found."
+                className="h-9 sm:w-full"
+              />
+            </div>
+            <div className="w-full shrink-0 sm:w-[175px]">
+              <PostsDateFilter
+                open={dateFilterOpen}
+                onOpenChange={setDateFilterOpen}
+                dateFilter={dateFilter}
+                monthFilter={monthFilter}
+                dateRangeFilter={dateRangeFilter}
+                customMonth={customMonth}
+                customYear={customYear}
+                onSelectToday={handleSelectToday}
+                onSelectYesterday={handleSelectYesterday}
+                onSelectTomorrow={handleSelectTomorrow}
+                onSelectWeek={handleSelectWeek}
+                onSelectThisMonth={handleSelectThisMonth}
+                onSelectPreset={handleSelectPreset}
+                onSelectSingleDate={handleSelectSingleDate}
+                onSelectCustomMonthYear={handleSelectCustomMonthYear}
+                onSelectCustomRange={handleSelectCustomRange}
+              />
+            </div>
+            <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'all')}>
+              <SelectTrigger className="h-9 w-full shrink-0 sm:w-[160px]">
+                <SelectValue className="capitalize">
+                  {statusFilter === 'all'
+                    ? 'All Statuses'
+                    : statusFilter === 'approved'
+                      ? 'Completed'
+                      : statusFilter.replace('_', ' ')}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Statuses</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="in_progress">In Progress</SelectItem>
+                <SelectItem value="approved">Completed</SelectItem>
+                <SelectItem value="overdue">Overdue</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </CardContent>
       </Card>
 
-      {/* Task List */}
+      {/* Client-Wise Daily Work Sections (Matching Manager Workspace) */}
       {workspaceQuery.isLoading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-28 w-full rounded-xl" />
+        <div className="space-y-4">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Skeleton key={i} className="h-36 w-full rounded-xl" />
           ))}
         </div>
-      ) : tasks.length === 0 ? (
+      ) : tasksByCompany.length === 0 ? (
         <Card className="border-slate-200">
           <CardContent className="py-12 text-center text-sm text-slate-500">
-            No tasks match your current filters.
+            No scheduled tasks found for {selectedDateDisplay}.
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {tasks.map((task) => {
-            const ws = task.workStatus || 'pending';
+        <div className="space-y-4">
+          {tasksByCompany.map((group) => {
+            const isExpanded = expandedClients[group.clientId] ?? true;
+            const overdueCount = group.items.filter((t) => t.isOverdue).length;
+            const completedCount = group.items.filter(
+              (t) => t.workStatus === 'approved'
+            ).length;
+            const inProgressCount = group.items.filter(
+              (t) => t.workStatus === 'in_progress'
+            ).length;
+            const pendingCount = group.items.filter(
+              (t) => !t.workStatus || t.workStatus === 'pending'
+            ).length;
+
             return (
               <Card
-                key={task._id}
-                className="border-slate-200 transition hover:border-blue-300"
+                key={group.clientId}
+                className="overflow-hidden border-slate-200 shadow-2xs"
               >
-                <CardContent className="space-y-3 p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant="outline" className="text-xs">
-                          {task.clientId?.companyName || task.clientId?.name || 'Client'}
-                        </Badge>
-                        <Badge className="capitalize" variant="secondary">
-                          {task.contentFormat || task.postType}
-                        </Badge>
-                        {task.isOverdue && (
-                          <Badge className="bg-rose-100 text-rose-700">
-                            Overdue
-                          </Badge>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpandedClients((prev) => ({
+                      ...prev,
+                      [group.clientId]: !isExpanded,
+                    }))
+                  }
+                  className="flex w-full flex-col gap-3 border-b border-slate-100 bg-slate-50/50 px-5 py-4 text-left transition hover:bg-slate-50 lg:flex-row lg:items-center lg:justify-between"
+                >
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-600">
+                      <Building2 className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate text-[15px] font-semibold text-slate-900">
+                          {group.clientName}
+                        </span>
+                        <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                          {selectedDateDisplay}
+                        </span>
+                        {group.planNames.length > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700">
+                            <FileText className="h-3 w-3" />
+                            {group.planNames.join(', ')}
+                          </span>
                         )}
                       </div>
-                      <h3 className="mt-1.5 font-semibold text-slate-900">
-                        {task.title}
-                      </h3>
-                    </div>
-
-                    <div className="flex flex-col items-end gap-1">
-                      <Badge className={WORK_STATUS_BADGE[ws] || ''} variant="outline">
-                        {ws.replace('_', ' ')}
-                      </Badge>
                     </div>
                   </div>
 
-                  {task.reviewFeedback && ws === 'changes_requested' && (
-                    <div className="rounded-lg border border-orange-200 bg-orange-50 p-2.5 text-xs text-orange-900">
-                      <span className="font-semibold">Admin Feedback: </span>
-                      {task.reviewFeedback}
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
-                    <span className="flex items-center gap-1">
-                      <CalendarClock className="h-3.5 w-3.5" />
-                      Due: {formatDateSafe(task.deadline || task.scheduledDate)}
+                  {/* Client Daily Counts + Chevron */}
+                  <div className="flex flex-wrap items-center gap-2 pl-13 lg:pl-0">
+                    <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+                      Total: {group.items.length}
                     </span>
-                    {task.platforms?.length > 0 && (
-                      <span className="capitalize">
-                        {task.platforms.join(', ')}
+                    <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                      Done: {completedCount}
+                    </span>
+                    <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
+                      In Progress: {inProgressCount}
+                    </span>
+                    <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100/80 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                      Pending: {pendingCount}
+                    </span>
+                    {overdueCount > 0 && (
+                      <span className="inline-flex items-center rounded-full bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700">
+                        Overdue: {overdueCount}
                       </span>
                     )}
-                    {task.media?.length > 0 && (
-                      <span className="flex items-center gap-1 text-emerald-700">
-                        <ImageIcon className="h-3.5 w-3.5" />
-                        {task.media.length} media attached
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <div className="flex gap-2">
-                      {ws === 'pending' && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            updateMutation.mutate({
-                              postId: task._id,
-                              data: { workStatus: 'in_progress' },
-                            })
-                          }
-                        >
-                          Start Work
-                        </Button>
+                    <span className="ml-1 inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400">
+                      {isExpanded ? (
+                        <ChevronDown className="h-4 w-4" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4" />
                       )}
-                    </div>
-                    <Button
-                      size="sm"
-                      onClick={() => openTaskModal(task)}
-                      className="bg-blue-600 text-white hover:bg-blue-700"
-                    >
-                      Open Workspace
-                    </Button>
+                    </span>
                   </div>
-                </CardContent>
+                </button>
+
+                {isExpanded && (
+                  <CardContent className="p-0">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                          <tr>
+                            <th className="w-[54%] px-5 py-3">Task</th>
+                            <th className="w-[16%] px-4 py-3">Deadline</th>
+                            <th className="w-[14%] px-4 py-3">Status</th>
+                            <th className="w-[16%] px-5 py-3 text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {group.items.map((task) => {
+                            const ws = task.workStatus || 'pending';
+                            const statusLabel =
+                              ws === 'approved' ? 'Completed' : ws.replace('_', ' ');
+
+                            return (
+                              <tr
+                                key={task._id}
+                                className="transition-colors hover:bg-slate-50/70"
+                              >
+                                <td className="px-5 py-3.5">
+                                  <p className="text-sm font-semibold text-slate-900">
+                                    {task.title}
+                                  </p>
+                                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                                    <span className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-medium capitalize text-indigo-700">
+                                      {task.contentFormat || task.postType}
+                                    </span>
+                                    {task.importBatchId?.campaignName && (
+                                      <span className="text-[11px] text-slate-500">
+                                        {task.importBatchId.campaignName}
+                                      </span>
+                                    )}
+                                    {task.platforms?.length > 0 && (
+                                      <span className="text-[11px] capitalize text-slate-400">
+                                        • {task.platforms.join(', ')}
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+
+                                <td className="whitespace-nowrap px-4 py-3.5 text-xs text-slate-600">
+                                  {formatDeadlineSafe(task.deadline || task.scheduledDate)}
+                                </td>
+
+                                <td className="whitespace-nowrap px-4 py-3.5">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <Badge
+                                      variant="outline"
+                                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize ${
+                                        WORK_STATUS_BADGE[ws] || ''
+                                      }`}
+                                    >
+                                      {statusLabel}
+                                    </Badge>
+                                    {task.isOverdue && (
+                                      <Badge className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                                        Overdue
+                                      </Badge>
+                                    )}
+                                  </div>
+                                </td>
+
+                                <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                                  <div className="inline-flex flex-nowrap items-center justify-end">
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger
+                                        disabled={statusMutation.isPending}
+                                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50"
+                                      >
+                                        Status
+                                        <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end">
+                                        <DropdownMenuItem
+                                          disabled={ws === 'pending'}
+                                          onClick={() =>
+                                            statusMutation.mutate({
+                                              postId: task._id,
+                                              workStatus: 'pending',
+                                              comment: 'Marked Pending by Employee',
+                                            })
+                                          }
+                                        >
+                                          <RotateCcw className="mr-2 h-3.5 w-3.5 text-slate-600" />
+                                          Pending
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          disabled={ws === 'in_progress'}
+                                          onClick={() =>
+                                            statusMutation.mutate({
+                                              postId: task._id,
+                                              workStatus: 'in_progress',
+                                              comment: 'Marked In Progress by Employee',
+                                            })
+                                          }
+                                        >
+                                          <PlayCircle className="mr-2 h-3.5 w-3.5 text-blue-600" />
+                                          In Progress
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          disabled={ws === 'approved'}
+                                          onClick={() =>
+                                            statusMutation.mutate({
+                                              postId: task._id,
+                                              workStatus: 'approved',
+                                              comment: 'Marked Complete by Employee',
+                                            })
+                                          }
+                                        >
+                                          <CheckCircle2 className="mr-2 h-3.5 w-3.5 text-emerald-600" />
+                                          Complete
+                                        </DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </CardContent>
+                )}
               </Card>
             );
           })}
         </div>
       )}
-
-      {/* Task Detail & Submission Dialog */}
-      <Dialog
-        open={Boolean(activeTask)}
-        onOpenChange={(open) => !open && setActiveTask(null)}
-      >
-        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
-          {activeTask && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{activeTask.title}</DialogTitle>
-                <DialogDescription>
-                  {activeTask.clientId?.companyName || activeTask.clientId?.name} • Due{' '}
-                  {formatDateSafe(activeTask.deadline || activeTask.scheduledDate)}
-                </DialogDescription>
-              </DialogHeader>
-
-              <div className="space-y-4 py-2 text-sm">
-                {activeTask.reviewFeedback && (
-                  <div className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-xs text-orange-900">
-                    <div className="flex items-center gap-1.5 font-semibold">
-                      <AlertCircle className="h-4 w-4 text-orange-600" />
-                      Admin Review Feedback
-                    </div>
-                    <p className="mt-1">{activeTask.reviewFeedback}</p>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 md:grid-cols-2">
-                  <div>
-                    <p className="text-xs font-semibold uppercase text-slate-500">
-                      Concept / Instructions
-                    </p>
-                    <p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">
-                      {activeTask.description || '—'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold uppercase text-slate-500">
-                      Shot List / Visual Requirements
-                    </p>
-                    <p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">
-                      {activeTask.shotList || '—'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold uppercase text-slate-500">
-                      On-Screen Text
-                    </p>
-                    <p className="mt-1 text-xs text-slate-700">
-                      {activeTask.onScreenText || '—'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold uppercase text-slate-500">
-                      CTA & Hashtags
-                    </p>
-                    <p className="mt-1 text-xs text-slate-700">
-                      {activeTask.cta || '—'}{' '}
-                      {activeTask.hashtags?.length > 0 && (
-                        <span className="text-blue-600">
-                          {activeTask.hashtags.join(' ')}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label>Caption / Copy</Label>
-                  <Textarea
-                    rows={3}
-                    value={captionDraft}
-                    onChange={(e) => setCaptionDraft(e.target.value)}
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label>Work Notes</Label>
-                  <Textarea
-                    rows={2}
-                    value={workNotesDraft}
-                    onChange={(e) => setWorkNotesDraft(e.target.value)}
-                    placeholder="Add production notes, links, or comments for Admin..."
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Completed Media (Media Library)</Label>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                      {uploadingMedia ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="h-3.5 w-3.5" />
-                      )}
-                      Upload Media
-                      <input
-                        type="file"
-                        accept="image/*,video/*"
-                        className="hidden"
-                        disabled={uploadingMedia}
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) handleUploadFile(f);
-                          e.target.value = '';
-                        }}
-                      />
-                    </label>
-                    <span className="text-xs text-slate-500">
-                      {mediaDraft.length} file(s) attached
-                    </span>
-                  </div>
-                  {mediaDraft.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {mediaDraft.map((m, i) => (
-                        <div
-                          key={`${m.url}-${i}`}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 py-1 pl-2.5 pr-1.5 text-xs font-medium text-slate-700"
-                        >
-                          <a
-                            href={m.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="max-w-[220px] truncate hover:text-blue-600 hover:underline"
-                          >
-                            {m.type}: {m.url.split('/').pop()}
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setMediaDraft((prev) =>
-                                prev.filter((_, idx) => idx !== i)
-                              )
-                            }
-                            aria-label="Remove attached media"
-                            title="Remove media"
-                            className="inline-flex h-4 w-4 items-center justify-center rounded-full text-slate-500 transition hover:bg-rose-100 hover:text-rose-600"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Activity History */}
-                <div className="space-y-1.5">
-                  <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase text-slate-500">
-                    <History className="h-3.5 w-3.5" />
-                    Activity History
-                  </Label>
-                  <div className="max-h-36 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 p-2.5 text-xs">
-                    {historyList.length === 0 ? (
-                      <p className="text-slate-400">No activity recorded yet.</p>
-                    ) : (
-                      historyList.map((act) => (
-                        <div key={act._id} className="flex justify-between gap-2">
-                          <span>
-                            <strong className="capitalize">
-                              {act.action.replace('_', ' ')}
-                            </strong>
-                            {act.comment ? ` — ${act.comment}` : ''}
-                          </span>
-                          <span className="shrink-0 text-slate-400">
-                            {formatDateSafe(act.createdAt)}
-                          </span>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <DialogFooter className="gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={updateMutation.isPending}
-                  onClick={() =>
-                    updateMutation.mutate({
-                      postId: activeTask._id,
-                      data: {
-                        workStatus:
-                          activeTask.workStatus === 'pending'
-                            ? 'in_progress'
-                            : activeTask.workStatus,
-                        workNotes: workNotesDraft,
-                        contentCopy: captionDraft,
-                        media: mediaDraft,
-                      },
-                    })
-                  }
-                >
-                  Save Progress
-                </Button>
-                <Button
-                  type="button"
-                  disabled={submitMutation.isPending}
-                  onClick={() =>
-                    submitMutation.mutate({
-                      postId: activeTask._id,
-                      data: {
-                        workNotes: workNotesDraft,
-                        contentCopy: captionDraft,
-                        media: mediaDraft,
-                      },
-                    })
-                  }
-                  className="gap-2 bg-emerald-600 text-white hover:bg-emerald-700"
-                >
-                  {submitMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Send className="h-4 w-4" />
-                  )}
-                  {activeTask.workStatus === 'changes_requested'
-                    ? 'Resubmit Work'
-                    : 'Submit for Review'}
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

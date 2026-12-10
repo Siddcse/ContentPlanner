@@ -27,6 +27,7 @@ export const PLATFORM_CHAR_LIMITS: Record<Platform, number> = {
   linkedin: 3000,
   youtube: 5000,
   facebook: 63206,
+  other: 5000,
 };
 
 const PLATFORM_LABELS: Record<string, string> = Object.fromEntries(

@@ -1,31 +1,53 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { endOfWeek, format, parseISO, startOfWeek } from 'date-fns';
+import {
+  endOfMonth,
+  endOfWeek,
+  format,
+  parseISO,
+  startOfMonth,
+  startOfWeek,
+} from 'date-fns';
 import toast from 'react-hot-toast';
 import {
   Building2,
   CalendarClock,
+  CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   FileCode2,
   FileText,
+  FolderOpen,
+  Layers,
+  List,
   Loader2,
   Plus,
   RotateCcw,
   Search,
   Trash2,
+  UserCheck,
   X,
 } from 'lucide-react';
-import { clientsApi, postsApi } from '@/services/api';
+import { clientsApi, postsApi, teamApi } from '@/services/api';
+import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
+import { PostsDateFilter } from '@/components/posts/PostsDateFilter';
 import { useAuthStore } from '@/store/authStore';
 import { ImportHtmlDialog } from '@/components/imports/ImportHtmlDialog';
+import { ContentCalendar } from '@/components/calendar/ContentCalendar';
 import type { ApiResponse, Client, Platform, Post, User } from '@/types';
 import { PLATFORMS, POST_STATUSES } from '@/utils/constants';
+import {
+  canAssignTasks,
+  canDeletePlans,
+  canImportHtml,
+  canPermanentDelete,
+} from '@/utils/permissions';
 import { cn } from '@/utils/cn';
 import {
   AlertDialog,
@@ -81,6 +103,17 @@ function getDateBadgeParts(dateStr?: string): { dayNum: string; weekday: string 
     };
   } catch {
     return { dayNum: '--', weekday: 'TBD' };
+  }
+}
+
+function formatLiveBadgeDate(dateStr?: string): string | null {
+  if (!dateStr) return null;
+  try {
+    const parsed = parseISO(dateStr);
+    if (Number.isNaN(parsed.getTime())) return null;
+    return format(parsed, 'MMM dd');
+  } catch {
+    return null;
   }
 }
 
@@ -189,6 +222,12 @@ export default function PostsPage() {
   const [platformFilter, setPlatformFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [dateFilter, setDateFilter] = useState<string>('');
+  const [dateRangeFilter, setDateRangeFilter] = useState<{
+    startDate?: string;
+    endDate?: string;
+    dateField?: string;
+    period?: string;
+  }>({});
   const [page, setPage] = useState(1);
 
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
@@ -196,15 +235,46 @@ export default function PostsPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'active' | 'trash'>('active');
+  const [displayTab, setDisplayTab] = useState<'plans' | 'calendar'>('plans');
   const [importOpen, setImportOpen] = useState(false);
+  const [groupMode, setGroupMode] = useState<'client' | 'week'>('client');
+  const [expandedClients, setExpandedClients] = useState<Record<string, boolean>>({});
+  const [monthFilter, setMonthFilter] = useState<string>('current_upcoming');
+  const [customRangeOpen, setCustomRangeOpen] = useState(false);
+  const [customMonth, setCustomMonth] = useState<number>(() => new Date().getMonth());
+  const [customYear, setCustomYear] = useState<number>(() => new Date().getFullYear());
+  const [reassignTargetId, setReassignTargetId] = useState<string>('');
   const currentUser = useAuthStore((state) => state.user);
-  const isAdmin = currentUser?.role === 'agency_admin';
+  const isAdmin = canImportHtml(currentUser?.role);
+  const canDelete = canDeletePlans(currentUser?.role);
+  const canPermDelete = canPermanentDelete(currentUser?.role);
+  const canAssign = canAssignTasks(currentUser?.role);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const statusParam = params.get('status');
-    if (statusParam && POST_STATUSES.some((s) => s.value === statusParam)) {
-      setStatusFilter(statusParam);
+    if (statusParam) {
+      const parts = statusParam.split(',').map((s) => s.trim()).filter(Boolean);
+      const valid = parts.length > 0 && parts.every((p) => POST_STATUSES.some((s) => s.value === p));
+      if (valid) {
+        setStatusFilter(statusParam);
+      }
+    }
+
+    const viewParam = params.get('view');
+    if (viewParam === 'trash' && canDelete) {
+      setViewMode('trash');
+    }
+
+    const startDate = params.get('startDate') || undefined;
+    const endDate = params.get('endDate') || undefined;
+    const dateField = params.get('dateField') || undefined;
+    const period = params.get('period') || undefined;
+    if (startDate || endDate) {
+      setDateRangeFilter({ startDate, endDate, dateField, period });
+      if (startDate && endDate && startDate === endDate) {
+        setDateFilter(startDate);
+      }
     }
   }, []);
 
@@ -223,6 +293,13 @@ export default function PostsPage() {
 
   const clients = clientsQuery.data?.data ?? [];
 
+  const teamQuery = useQuery<ApiResponse<User[]>>({
+    queryKey: ['team', 'bulk-reassign-options'],
+    queryFn: () => teamApi.getTeam(),
+    enabled: canAssign,
+  });
+  const teamMembers = teamQuery.data?.data ?? [];
+
   const postsQuery = useQuery<ApiResponse<PostListItem[]>>({
     queryKey: [
       'posts',
@@ -233,6 +310,9 @@ export default function PostsPage() {
         platform: platformFilter,
         status: statusFilter,
         date: dateFilter,
+        startDate: dateRangeFilter.startDate,
+        endDate: dateRangeFilter.endDate,
+        dateField: dateRangeFilter.dateField,
         viewMode,
       },
     ],
@@ -246,6 +326,9 @@ export default function PostsPage() {
         platform: platformFilter !== 'all' ? platformFilter : undefined,
         status: statusFilter !== 'all' ? statusFilter : undefined,
         date: dateFilter || undefined,
+        startDate: !dateFilter ? dateRangeFilter.startDate : undefined,
+        endDate: !dateFilter ? dateRangeFilter.endDate : undefined,
+        dateField: dateRangeFilter.dateField,
         onlyDeleted: viewMode === 'trash' ? true : undefined,
       }),
   });
@@ -345,8 +428,86 @@ export default function PostsPage() {
     },
   });
 
+  const bulkReassignMutation = useMutation({
+    mutationFn: ({ ids, toUserId }: { ids: string[]; toUserId: string }) =>
+      postsApi.bulkReassignPosts({ ids, toUserId }),
+    onSuccess: (res) => {
+      const count = res?.data?.reassignedCount ?? selectedIds.length;
+      toast.success(`${count} task(s) reassigned`);
+      setSelectedIds([]);
+      setReassignTargetId('');
+      invalidateAllPlanQueries();
+    },
+    onError: (error) => {
+      toast.error(extractErrorMessage(error, 'Failed to reassign tasks'));
+    },
+  });
+
   const posts = useMemo(() => postsQuery.data?.data ?? [], [postsQuery.data?.data]);
-  const weekGroups = useMemo(() => groupPostsByWeek(posts), [posts]);
+
+  const availableMonths = useMemo(() => {
+    const months = new Set<string>();
+    for (const p of posts) {
+      if (p.scheduledDate) {
+        try {
+          months.add(format(parseISO(p.scheduledDate), 'yyyy-MM'));
+        } catch {
+          // ignore invalid dates
+        }
+      }
+    }
+    return Array.from(months).sort();
+  }, [posts]);
+
+  const filteredPosts = useMemo(() => {
+    const hasExplicitDateOrSearch =
+      Boolean(dateFilter) ||
+      Boolean(dateRangeFilter.startDate) ||
+      Boolean(dateRangeFilter.endDate) ||
+      Boolean(debouncedSearch) ||
+      statusFilter !== 'all' ||
+      viewMode === 'trash';
+
+    if (hasExplicitDateOrSearch || monthFilter === 'all') {
+      return posts;
+    }
+
+    const currentMonthKey = format(new Date(), 'yyyy-MM');
+    return posts.filter((p) => {
+      if (!p.scheduledDate) return true;
+      try {
+        const key = format(parseISO(p.scheduledDate), 'yyyy-MM');
+        if (monthFilter === 'current_upcoming') {
+          return key >= currentMonthKey;
+        }
+        return key === monthFilter;
+      } catch {
+        return true;
+      }
+    });
+  }, [posts, monthFilter, dateFilter, dateRangeFilter, debouncedSearch, statusFilter, viewMode]);
+
+  const weekGroups = useMemo(() => groupPostsByWeek(filteredPosts), [filteredPosts]);
+
+  const clientGroups = useMemo(() => {
+    const map = new Map<string, { clientId: string; clientName: string; items: PostListItem[] }>();
+    for (const p of filteredPosts) {
+      const cId =
+        typeof p.clientId === 'object' && p.clientId !== null
+          ? p.clientId._id
+          : String(p.clientId || 'general');
+      const cName = p.clientId
+        ? getClientDisplayName(p.clientId, clients)
+        : 'Internal / General';
+      const existing = map.get(cId);
+      if (existing) {
+        existing.items.push(p);
+      } else {
+        map.set(cId, { clientId: cId, clientName: cName, items: [p] });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.clientName.localeCompare(b.clientName));
+  }, [filteredPosts, clients]);
   const pagination = postsQuery.data?.pagination ?? {
     page: 1,
     limit: PAGE_LIMIT,
@@ -362,6 +523,7 @@ export default function PostsPage() {
 
   const selectedStatusLabel = useMemo(() => {
     if (statusFilter === 'all') return 'All Statuses';
+    if (statusFilter.includes(',')) return 'Pending (All)';
     return getStatusLabel(statusFilter);
   }, [statusFilter]);
 
@@ -375,7 +537,9 @@ export default function PostsPage() {
     clientFilter !== 'all' ||
     platformFilter !== 'all' ||
     statusFilter !== 'all' ||
-    Boolean(dateFilter);
+    Boolean(dateFilter) ||
+    Boolean(dateRangeFilter.startDate) ||
+    Boolean(dateRangeFilter.endDate);
 
   const clearFilters = () => {
     setSearchInput('');
@@ -384,6 +548,73 @@ export default function PostsPage() {
     setPlatformFilter('all');
     setStatusFilter('all');
     setDateFilter('');
+    setDateRangeFilter({});
+    setMonthFilter('current_upcoming');
+    setCustomRangeOpen(false);
+    setPage(1);
+    router.replace('/posts');
+  };
+
+  const applyTodayFilter = () => {
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    setDateFilter('');
+    setMonthFilter('all');
+    setDateRangeFilter({
+      startDate: todayStr,
+      endDate: todayStr,
+      dateField: 'scheduled',
+      period: 'today',
+    });
+    setCustomRangeOpen(false);
+    setPage(1);
+  };
+
+  const applyWeekFilter = () => {
+    const now = new Date();
+    setDateFilter('');
+    setMonthFilter('all');
+    setDateRangeFilter({
+      startDate: format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd'),
+      endDate: format(endOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd'),
+      dateField: 'scheduled',
+      period: 'week',
+    });
+    setCustomRangeOpen(false);
+    setPage(1);
+  };
+
+  const applyThisMonthFilter = () => {
+    const now = new Date();
+    setDateFilter('');
+    setMonthFilter(format(now, 'yyyy-MM'));
+    setDateRangeFilter({
+      startDate: format(startOfMonth(now), 'yyyy-MM-dd'),
+      endDate: format(endOfMonth(now), 'yyyy-MM-dd'),
+      dateField: 'scheduled',
+      period: 'month',
+    });
+    setCustomRangeOpen(false);
+    setPage(1);
+  };
+
+  const applyCustomMonthYear = (year: number, monthIndex: number) => {
+    const target = new Date(year, monthIndex, 1);
+    setDateFilter('');
+    setMonthFilter(format(target, 'yyyy-MM'));
+    setDateRangeFilter({
+      startDate: format(startOfMonth(target), 'yyyy-MM-dd'),
+      endDate: format(endOfMonth(target), 'yyyy-MM-dd'),
+      dateField: 'scheduled',
+      period: 'custom',
+    });
+    setPage(1);
+  };
+
+  const applyMonthPreset = (preset: 'current_upcoming' | 'all') => {
+    setDateFilter('');
+    setDateRangeFilter({});
+    setMonthFilter(preset);
+    setCustomRangeOpen(false);
     setPage(1);
   };
 
@@ -425,24 +656,50 @@ export default function PostsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant={viewMode === 'trash' ? 'default' : 'outline'}
-            onClick={() => {
-              setViewMode((prev) => (prev === 'trash' ? 'active' : 'trash'));
-              setSelectedIds([]);
-              setPage(1);
-            }}
-            className={cn(
-              'h-9 gap-2',
-              viewMode === 'trash'
-                ? 'bg-rose-600 text-white hover:bg-rose-700'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-            )}
-          >
-            <Trash2 className="h-4 w-4" />
-            {viewMode === 'trash' ? 'Exit Trash' : 'Trash'}
-          </Button>
+          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5">
+            <button
+              type="button"
+              onClick={() => setDisplayTab('plans')}
+              className={cn(
+                'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition',
+                displayTab === 'plans'
+                  ? 'bg-white text-slate-900 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              )}
+            >
+              <List className="h-3.5 w-3.5" />
+              Plans
+            </button>
+            <button
+              type="button"
+              onClick={() => setDisplayTab('calendar')}
+              className={cn(
+                'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition',
+                displayTab === 'calendar'
+                  ? 'bg-white text-slate-900 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              )}
+            >
+              <CalendarDays className="h-3.5 w-3.5" />
+              Calendar
+            </button>
+          </div>
+
+          {displayTab === 'plans' && canDelete && viewMode === 'trash' && (
+            <Button
+              type="button"
+              variant="default"
+              onClick={() => {
+                setViewMode('active');
+                setSelectedIds([]);
+                setPage(1);
+              }}
+              className="h-9 gap-2 bg-rose-600 text-white hover:bg-rose-700"
+            >
+              <Trash2 className="h-4 w-4" />
+              Exit Trash
+            </Button>
+          )}
 
           {isAdmin && (
             <Button
@@ -473,7 +730,13 @@ export default function PostsPage() {
         />
       )}
 
-      {/* Filter Bar */}
+      {displayTab === 'calendar' ? (
+        <Suspense fallback={<Skeleton className="h-[600px] w-full rounded-xl" />}>
+          <ContentCalendar />
+        </Suspense>
+      ) : (
+        <>
+          {/* Filter Bar */}
       <Card className="border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <CardContent className="p-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -490,25 +753,15 @@ export default function PostsPage() {
 
             {/* Client filter */}
             <div>
-              <Select
+              <ClientFilterSelect
+                clients={clients}
                 value={clientFilter}
                 onValueChange={(val) => {
-                  setClientFilter(val ?? 'all');
+                  setClientFilter(val);
                   setPage(1);
                 }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue>{selectedClientLabel}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Clients</SelectItem>
-                  {clients.map((c) => (
-                    <SelectItem key={c._id} value={c._id}>
-                      {c.companyName || c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                className="sm:w-full"
+              />
             </div>
 
             {/* Status filter */}
@@ -557,17 +810,43 @@ export default function PostsPage() {
               </Select>
             </div>
 
-            {/* Date filter + Clear */}
+            {/* Date / Timeframe filter + Clear */}
             <div className="flex items-center gap-2">
-              <Input
-                type="date"
-                value={dateFilter}
-                onChange={(e) => {
-                  setDateFilter(e.target.value);
+              <PostsDateFilter
+                open={customRangeOpen}
+                onOpenChange={setCustomRangeOpen}
+                dateFilter={dateFilter}
+                monthFilter={monthFilter}
+                dateRangeFilter={dateRangeFilter}
+                customMonth={customMonth}
+                customYear={customYear}
+                onSelectToday={applyTodayFilter}
+                onSelectWeek={applyWeekFilter}
+                onSelectThisMonth={applyThisMonthFilter}
+                onSelectPreset={applyMonthPreset}
+                onSelectSingleDate={(val) => {
+                  setDateFilter(val);
+                  setDateRangeFilter(
+                    val ? { dateField: 'scheduled', period: 'custom' } : {}
+                  );
                   setPage(1);
                 }}
-                aria-label="Filter by planned date"
-                className="w-full"
+                onSelectCustomMonthYear={(y, m) => {
+                  setCustomYear(y);
+                  setCustomMonth(m);
+                  applyCustomMonthYear(y, m);
+                }}
+                onSelectCustomRange={(startDate, endDate) => {
+                  setDateFilter('');
+                  setMonthFilter('all');
+                  setDateRangeFilter({
+                    startDate,
+                    endDate,
+                    dateField: 'scheduled',
+                    period: 'custom',
+                  });
+                  setPage(1);
+                }}
               />
               {hasFilters && (
                 <Button
@@ -584,6 +863,69 @@ export default function PostsPage() {
               )}
             </div>
           </div>
+          {(dateRangeFilter.startDate || dateRangeFilter.endDate || statusFilter.includes(',')) && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2 text-xs text-blue-800">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">Active Overview Filter:</span>
+                {dateRangeFilter.period && (
+                  <Badge variant="secondary" className="bg-white text-blue-700 capitalize">
+                    {dateRangeFilter.period === 'today'
+                      ? `Today (${dateRangeFilter.startDate})`
+                      : dateRangeFilter.period === 'week'
+                      ? `This Week (${dateRangeFilter.startDate} – ${dateRangeFilter.endDate})`
+                      : dateRangeFilter.period === 'month'
+                      ? `This Month (${dateRangeFilter.startDate} – ${dateRangeFilter.endDate})`
+                      : `${dateRangeFilter.startDate} – ${dateRangeFilter.endDate}`}
+                  </Badge>
+                )}
+                {statusFilter.includes(',') && (
+                  <Badge variant="secondary" className="bg-white text-amber-700">
+                    Pending (Idea, Planned, Draft, Approval, Revision)
+                  </Badge>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="font-medium text-blue-700 underline hover:text-blue-900"
+              >
+                Show All Plans
+              </button>
+            </div>
+          )}
+
+          {canAssign && clientFilter === 'all' && clientGroups.length > 1 && (
+            <div className="mt-3 flex items-center justify-end border-t border-slate-100 pt-3">
+              <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setGroupMode('client')}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition',
+                    groupMode === 'client'
+                      ? 'bg-white text-blue-700 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  )}
+                >
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  By Client
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGroupMode('week')}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition',
+                    groupMode === 'week'
+                      ? 'bg-white text-blue-700 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  )}
+                >
+                  <Layers className="h-3.5 w-3.5" />
+                  By Week
+                </button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -656,19 +998,20 @@ export default function PostsPage() {
       ) : (
         <div className="space-y-6">
           {/* Bulk Selection Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-700">
-              <Checkbox
-                checked={allVisibleSelected}
-                onCheckedChange={toggleSelectAllVisible}
-              />
-              <span>
-                Select All ({posts.length})
-              </span>
-            </label>
+          {(canDelete || canAssign) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-700">
+                <Checkbox
+                  checked={allVisibleSelected}
+                  onCheckedChange={toggleSelectAllVisible}
+                />
+                <span>
+                  Select All ({posts.length})
+                </span>
+              </label>
 
             {selectedIds.length > 0 && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-medium text-slate-500">
                   {selectedIds.length} selected
                 </span>
@@ -681,6 +1024,41 @@ export default function PostsPage() {
                 >
                   Clear
                 </Button>
+                {viewMode === 'active' && canAssign && teamMembers.length > 0 && (
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      aria-label="Reassign selected tasks to team member"
+                      value={reassignTargetId}
+                      onChange={(e) => setReassignTargetId(e.target.value)}
+                      className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700 outline-none focus:border-blue-500"
+                    >
+                      <option value="">Reassign to...</option>
+                      {teamMembers
+                        .filter((m) => m.status !== 'inactive')
+                        .map((m) => (
+                          <option key={m._id} value={m._id}>
+                            {m.name} {m.profession ? `(${m.profession})` : ''}
+                          </option>
+                        ))}
+                    </select>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={!reassignTargetId || bulkReassignMutation.isPending}
+                      onClick={() =>
+                        bulkReassignMutation.mutate({
+                          ids: selectedIds,
+                          toUserId: reassignTargetId,
+                        })
+                      }
+                      className="h-8 gap-1 border-blue-200 text-xs text-blue-700 hover:bg-blue-50"
+                    >
+                      <UserCheck className="h-3.5 w-3.5" />
+                      Reassign
+                    </Button>
+                  </div>
+                )}
                 {viewMode === 'trash' && (
                   <Button
                     type="button"
@@ -693,22 +1071,36 @@ export default function PostsPage() {
                     Restore Selected ({selectedIds.length})
                   </Button>
                 )}
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setBulkDeleteOpen(true)}
-                  className="h-8 gap-1.5 bg-rose-600 text-xs text-white hover:bg-rose-700"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  {viewMode === 'trash'
-                    ? `Delete Permanently (${selectedIds.length})`
-                    : `Delete Selected (${selectedIds.length})`}
-                </Button>
+                {(viewMode === 'active' ? canDelete : canPermDelete) && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setBulkDeleteOpen(true)}
+                    className="h-8 gap-1.5 bg-rose-600 text-xs text-white hover:bg-rose-700"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {viewMode === 'trash'
+                      ? `Delete Permanently (${selectedIds.length})`
+                      : `Delete Selected (${selectedIds.length})`}
+                  </Button>
+                )}
               </div>
             )}
-          </div>
+            </div>
+          )}
 
-          {weekGroups.map((group) => (
+          {(() => {
+            const isOverdueCheck = (p: PostListItem) => {
+              const due = p.deadline || p.scheduledDate;
+              if (!due) return false;
+              if (p.status === 'published' || p.status === 'cancelled' || p.workStatus === 'approved') {
+                return false;
+              }
+              return new Date(due).getTime() < new Date().setHours(0, 0, 0, 0);
+            };
+
+            const renderWeekGroups = (groups: WeekGroup[]) =>
+              groups.map((group) => (
             <div key={group.key} className="space-y-3">
               {/* Week Divider Banner */}
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 border-l-4 border-l-blue-600 bg-gradient-to-r from-blue-50/80 via-white to-slate-50/70 px-5 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -747,8 +1139,8 @@ export default function PostsPage() {
                     <Card
                       key={post._id}
                       className={cn(
-                        'overflow-hidden rounded-xl border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all hover:border-slate-300',
-                        isExpanded && 'ring-1 ring-blue-500/25 border-blue-300'
+                        'overflow-hidden rounded-xl border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-blue-300/80 hover:shadow-md',
+                        isExpanded && 'ring-1 ring-blue-500/25 border-blue-300 shadow-md'
                       )}
                     >
                       <CardContent className="p-0">
@@ -766,17 +1158,19 @@ export default function PostsPage() {
                           className="flex cursor-pointer items-center justify-between gap-3.5 px-4 py-3.5 sm:px-5"
                         >
                           <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                            <div
-                              onClick={(e) => e.stopPropagation()}
-                              onKeyDown={(e) => e.stopPropagation()}
-                              className="flex shrink-0 items-center"
-                            >
-                              <Checkbox
-                                checked={selectedIds.includes(post._id)}
-                                onCheckedChange={() => toggleSelectOne(post._id)}
-                                aria-label={`Select ${post.title}`}
-                              />
-                            </div>
+                            {(canDelete || canAssign) && (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                onKeyDown={(e) => e.stopPropagation()}
+                                className="flex shrink-0 items-center"
+                              >
+                                <Checkbox
+                                  checked={selectedIds.includes(post._id)}
+                                  onCheckedChange={() => toggleSelectOne(post._id)}
+                                  aria-label={`Select ${post.title}`}
+                                />
+                              </div>
+                            )}
                             {/* Left Date Square */}
                             <div
                               className={cn(
@@ -808,6 +1202,20 @@ export default function PostsPage() {
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <Badge
                                   variant="outline"
+                                  className="rounded-full border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700"
+                                >
+                                  {clientName}
+                                </Badge>
+                                {isOverdueCheck(post) && (
+                                  <Badge
+                                    variant="outline"
+                                    className="rounded-full border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700"
+                                  >
+                                    Overdue
+                                  </Badge>
+                                )}
+                                <Badge
+                                  variant="outline"
                                   className={cn(
                                     'gap-1 rounded-full px-2 py-0 text-[11px] font-medium',
                                     getStatusBadgeClass(post.status)
@@ -822,37 +1230,48 @@ export default function PostsPage() {
                                   {getStatusLabel(post.status)}
                                 </Badge>
 
-                                {(post.contentPillar || post.category) && (
-                                  <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                                    {post.contentPillar || post.category}
-                                  </span>
-                                )}
+                                {post.workStatus === 'approved' &&
+                                  post.status !== 'approved' && (
+                                    <Badge
+                                      variant="outline"
+                                      className="gap-1 rounded-full border-emerald-200 bg-emerald-50 px-2 py-0 text-[11px] font-semibold text-emerald-700"
+                                    >
+                                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                      Approved
+                                    </Badge>
+                                  )}
 
-                                {post.contentFormat && (
+                                {(post.contentFormat || post.postType) && (
                                   <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700">
-                                    {post.contentFormat}
+                                    {post.contentFormat || post.postType}
                                   </span>
                                 )}
 
-                                {post.stage && (
-                                  <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-700">
-                                    {post.stage}
-                                  </span>
-                                )}
+                                {(() => {
+                                  if (post.status === 'published') {
+                                    const pubDate = formatLiveBadgeDate(
+                                      post.publishedAt || post.goLiveDate || post.scheduledDate
+                                    );
+                                    return pubDate ? (
+                                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                                        Published · {pubDate}
+                                      </span>
+                                    ) : null;
+                                  }
 
-                                {(post.platforms ?? []).map((platform) => (
-                                  <Badge
-                                    key={platform}
-                                    variant="outline"
-                                    className={cn(
-                                      'rounded-full px-2 py-0 text-[11px] font-medium',
-                                      PLATFORM_PILL_STYLES[platform as Platform] ??
-                                        'border-slate-200 bg-slate-50 text-slate-700'
-                                    )}
-                                  >
-                                    {getPlatformLabel(platform)}
-                                  </Badge>
-                                ))}
+                                  const liveDate = formatLiveBadgeDate(
+                                    post.goLiveDate || post.scheduledDate
+                                  );
+                                  return liveDate ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-blue-700">
+                                      Live · {liveDate}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-500">
+                                      Live date not set
+                                    </span>
+                                  );
+                                })()}
 
                                 {post.scheduledEndDate && (
                                   <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
@@ -861,12 +1280,6 @@ export default function PostsPage() {
                                     {formatScheduledDateTime(post.scheduledEndDate)}
                                   </span>
                                 )}
-
-                                <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
-                                  <Building2 className="h-3 w-3 text-slate-400" />
-                                  {clientName}
-                                  {assignee ? ` · ${assignee.name}` : ''}
-                                </span>
                               </div>
                             </div>
                           </div>
@@ -882,9 +1295,17 @@ export default function PostsPage() {
                           </span>
                         </div>
 
-                        {/* Expanded Full Details Panel */}
-                        {isExpanded && (
-                          <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-4 sm:px-5">
+                        {/* Expanded Full Details Panel (Smooth Accordion) */}
+                        <div
+                          className={cn(
+                            'grid transition-all duration-300 ease-out',
+                            isExpanded
+                              ? 'grid-rows-[1fr] opacity-100'
+                              : 'grid-rows-[0fr] opacity-0'
+                          )}
+                        >
+                          <div className="overflow-hidden">
+                            <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-4 sm:px-5">
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
                               <div className="space-y-3 md:col-span-8">
                                 <div className="grid grid-cols-2 gap-2.5 rounded-lg border border-slate-200/80 bg-white p-3 text-xs sm:grid-cols-3">
@@ -906,14 +1327,6 @@ export default function PostsPage() {
                                     </span>
                                     <p className="mt-0.5 font-semibold text-slate-800">
                                       {post.contentPillar || '—'}
-                                    </p>
-                                  </div>
-                                  <div>
-                                    <span className="text-[11px] font-medium text-slate-400">
-                                      Target Audience
-                                    </span>
-                                    <p className="mt-0.5 font-semibold text-slate-800">
-                                      {post.contentPillarSubtype || '—'}
                                     </p>
                                   </div>
                                   <div>
@@ -999,34 +1412,54 @@ export default function PostsPage() {
                                         : 'Unassigned'}
                                     </span>
                                   </div>
-                                  <div className="space-y-1 pt-1">
-                                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                                      Update Status
-                                    </span>
-                                    <Select
-                                      value={post.status}
-                                      disabled={statusUpdateMutation.isPending}
-                                      onValueChange={(nextStatus) => {
-                                        if (nextStatus && nextStatus !== post.status) {
-                                          statusUpdateMutation.mutate({
-                                            id: post._id,
-                                            status: nextStatus,
-                                          });
-                                        }
-                                      }}
-                                    >
-                                      <SelectTrigger className="h-8 w-full text-xs">
-                                        <SelectValue />
-                                      </SelectTrigger>
-                                      <SelectContent>
-                                        {POST_STATUSES.map((s) => (
-                                          <SelectItem key={s.value} value={s.value}>
-                                            {s.label}
-                                          </SelectItem>
-                                        ))}
-                                      </SelectContent>
-                                    </Select>
-                                  </div>
+                                  {(post.platforms ?? []).length > 0 && (
+                                    <div className="flex flex-wrap items-center gap-1">
+                                      <span className="text-slate-400">Platforms:</span>
+                                      {(post.platforms ?? []).map((platform) => (
+                                        <Badge
+                                          key={platform}
+                                          variant="outline"
+                                          className={cn(
+                                            'rounded-full px-2 py-0 text-[11px] font-medium',
+                                            PLATFORM_PILL_STYLES[platform as Platform] ??
+                                              'border-slate-200 bg-slate-50 text-slate-700'
+                                          )}
+                                        >
+                                          {getPlatformLabel(platform)}
+                                        </Badge>
+                                      ))}
+                                    </div>
+                                  )}
+                                  {canAssign && (
+                                    <div className="space-y-1 pt-1">
+                                      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                        Update Status
+                                      </span>
+                                      <Select
+                                        value={post.status}
+                                        disabled={statusUpdateMutation.isPending}
+                                        onValueChange={(nextStatus) => {
+                                          if (nextStatus && nextStatus !== post.status) {
+                                            statusUpdateMutation.mutate({
+                                              id: post._id,
+                                              status: nextStatus,
+                                            });
+                                          }
+                                        }}
+                                      >
+                                        <SelectTrigger className="h-8 w-full text-xs">
+                                          <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          {POST_STATUSES.map((s) => (
+                                            <SelectItem key={s.value} value={s.value}>
+                                              {s.label}
+                                            </SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+                                    </div>
+                                  )}
                                 </div>
 
                                 <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-2.5">
@@ -1066,14 +1499,85 @@ export default function PostsPage() {
                               </div>
                             </div>
                           </div>
-                        )}
+                            </div>
+                        </div>
                       </CardContent>
                     </Card>
                   );
                 })}
               </div>
             </div>
-          ))}
+          ));
+
+            const showClientFolders =
+              groupMode === 'client' &&
+              canAssign &&
+              clientFilter === 'all' &&
+              clientGroups.length > 1;
+
+            if (!showClientFolders) {
+              return renderWeekGroups(weekGroups);
+            }
+
+            return (
+              <div className="space-y-4">
+                {clientGroups.map((cg) => {
+                  const isOpen = expandedClients[cg.clientId] ?? false;
+                  const overdueCount = cg.items.filter(isOverdueCheck).length;
+                  return (
+                    <div
+                      key={cg.clientId}
+                      className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-300 ease-out hover:border-blue-300/80 hover:shadow-md"
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedClients((prev) => ({
+                            ...prev,
+                            [cg.clientId]: !isOpen,
+                          }))
+                        }
+                        className="flex w-full items-center justify-between gap-3 bg-slate-50/70 px-5 py-3.5 text-left transition hover:bg-slate-100/70"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          {isOpen ? (
+                            <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" />
+                          )}
+                          <Building2 className="h-4 w-4 shrink-0 text-blue-600" />
+                          <span className="truncate text-sm font-semibold text-slate-900">
+                            {cg.clientName}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {overdueCount > 0 && (
+                            <Badge
+                              variant="outline"
+                              className="rounded-full border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700"
+                            >
+                              {overdueCount} overdue
+                            </Badge>
+                          )}
+                          <Badge
+                            variant="outline"
+                            className="rounded-full border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700"
+                          >
+                            {cg.items.length} {cg.items.length === 1 ? 'plan' : 'plans'}
+                          </Badge>
+                        </div>
+                      </button>
+                      {isOpen && (
+                        <div className="space-y-4 border-t border-slate-100 p-4">
+                          {renderWeekGroups(groupPostsByWeek(cg.items))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
 
           {/* Pagination */}
           <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white px-4 py-3 text-xs text-slate-500">
@@ -1179,6 +1683,8 @@ export default function PostsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+        </>
+      )}
     </div>
   );
 }

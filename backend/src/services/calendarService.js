@@ -1,5 +1,6 @@
-const { Post } = require('../models');
+const { Post, Client } = require('../models');
 const ApiError = require('../utils/ApiError');
+const { ROLES, isWorkerRole } = require('../constants/roles');
 
 /**
  * Get calendar events (posts with scheduledDate), filterable.
@@ -7,7 +8,21 @@ const ApiError = require('../utils/ApiError');
 const getCalendarEvents = async (agencyId, filters = {}, user = null) => {
   const query = { agencyId, isDeleted: { $ne: true }, scheduledDate: { $exists: true, $ne: null } };
 
-  if (user?.role === 'team_member') {
+  if (user?.role === ROLES.MANAGER) {
+    const assignedClients = await Client.find({
+      agencyId,
+      assignedMembers: user._id,
+      status: { $ne: 'archived' },
+    })
+      .select('_id')
+      .lean();
+    const clientIds = assignedClients.map((c) => c._id);
+    query.$or = [
+      { clientId: { $in: clientIds } },
+      { assignedTo: user._id },
+      { createdBy: user._id },
+    ];
+  } else if (isWorkerRole(user?.role)) {
     query.$or = [
       { assignedTo: user._id },
       { createdBy: user._id },

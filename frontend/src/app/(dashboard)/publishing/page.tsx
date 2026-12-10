@@ -25,6 +25,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { clientsApi, postsApi, publishingApi } from '@/services/api';
+import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
 import type {
   ApiResponse,
   Client,
@@ -635,22 +636,12 @@ export default function PublishingPage() {
           </div>
 
           <div className="w-full sm:w-64">
-            <Select
+            <ClientFilterSelect
+              clients={clients}
               value={clientFilter}
-              onValueChange={(val) => setClientFilter(val ?? 'all')}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Filter by client" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Clients</SelectItem>
-                {clients.map((client) => (
-                  <SelectItem key={client._id} value={client._id}>
-                    {client.companyName || client.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              onValueChange={setClientFilter}
+              className="sm:w-full"
+            />
           </div>
 
           {hasFilters && (

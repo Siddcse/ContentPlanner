@@ -24,15 +24,28 @@ export const PLATFORM_PILL_STYLES: Record<Platform, string> = {
   twitter: 'border-slate-200 bg-slate-100 text-slate-800',
   pinterest: 'border-rose-200 bg-rose-50 text-rose-700',
   youtube: 'border-red-200 bg-red-50 text-red-700',
+  other: 'border-slate-200 bg-slate-50 text-slate-700',
 };
 
 export const ROLE_BADGE_STYLES: Record<UserRole, { label: string; className: string }> = {
+  super_admin: {
+    label: 'Super Admin',
+    className: 'border-purple-200 bg-purple-50 text-purple-700',
+  },
   agency_admin: {
-    label: 'Admin / Manager',
+    label: 'Admin',
     className: 'border-blue-200 bg-blue-50 text-blue-700',
   },
+  manager: {
+    label: 'Manager (SMM / SME)',
+    className: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+  },
+  editor_designer: {
+    label: 'Editor / Designer',
+    className: 'border-slate-200 bg-slate-50 text-slate-700',
+  },
   team_member: {
-    label: 'Team Member',
+    label: 'Editor / Designer',
     className: 'border-slate-200 bg-slate-50 text-slate-700',
   },
   client: {

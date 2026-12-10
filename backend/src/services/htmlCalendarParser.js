@@ -1,159 +1,63 @@
 const crypto = require('crypto');
+const cheerio = require('cheerio');
+const acorn = require('acorn');
+const { extractCalendarWithAI, DEFAULT_CHUNK_SIZE } = require('./aiCalendarExtractor');
 
-const VOID_TAGS = new Set([
-  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
-  'link', 'meta', 'param', 'source', 'track', 'wbr',
-]);
+const VALID_PLATFORMS = ['instagram', 'facebook', 'linkedin', 'twitter', 'pinterest', 'youtube', 'other'];
 
-const STRIP_CONTENT_TAGS = new Set(['script', 'style', 'noscript', 'iframe', 'svg', 'object', 'embed']);
+const CANONICAL_FIELDS = [
+  'title',
+  'scheduledDate',
+  'scheduledEndDate',
+  'contentFormat',
+  'contentPillar',
+  'contentPillarSubtype',
+  'description',
+  'shotList',
+  'onScreenText',
+  'cta',
+  'platforms',
+  'platform',
+  'weekLabel',
+  'stage',
+  'notes',
+  'hashtags',
+  'caption',
+  'ignore',
+];
 
-const VALID_PLATFORMS = ['instagram', 'facebook', 'linkedin', 'twitter', 'pinterest', 'youtube'];
-
-const HTML_ENTITIES = {
-  '&amp;': '&',
-  '&lt;': '<',
-  '&gt;': '>',
-  '&quot;': '"',
-  '&#39;': "'",
-  '&apos;': "'",
-  '&nbsp;': ' ',
-  '&ndash;': '–',
-  '&mdash;': '—',
-  '&bull;': '•',
-  '&hellip;': '...',
-  '&rsquo;': "'",
-  '&lsquo;': "'",
-  '&rdquo;': '"',
-  '&ldquo;': '"',
+const MONTH_MAP = {
+  jan: 0, january: 0,
+  feb: 1, february: 1,
+  mar: 2, march: 2,
+  apr: 3, april: 3,
+  may: 4,
+  jun: 5, june: 5,
+  jul: 6, july: 6,
+  aug: 7, august: 7,
+  sep: 8, sept: 8, september: 8,
+  oct: 9, october: 9,
+  nov: 10, november: 10,
+  dec: 11, december: 11,
 };
 
-const decodeEntities = (str = '') =>
-  String(str)
-    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
-    .replace(/&[a-z0-9#]+;/gi, (entity) => HTML_ENTITIES[entity.toLowerCase()] ?? entity);
-
 const cleanText = (str = '') =>
-  decodeEntities(String(str))
+  String(str || '')
     .replace(/\r\n/g, '\n')
+    .replace(/\u00a0/g, ' ')
     .replace(/[ \t]+/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
-/**
- * Strip dangerous tags, comments, and inline event handlers before parsing.
- */
-const sanitizeHtml = (rawHtml = '') => {
+const sanitizeHtmlForDom = (rawHtml = '') => {
   let html = String(rawHtml || '');
   html = html.replace(/<!--[\s\S]*?-->/g, ' ');
-  for (const tag of STRIP_CONTENT_TAGS) {
-    const re = new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}>`, 'gi');
-    html = html.replace(re, ' ');
-    const selfRe = new RegExp(`<${tag}\\b[^>]*\\/?>`, 'gi');
-    html = html.replace(selfRe, ' ');
+  for (const tag of ['script', 'style', 'noscript', 'iframe', 'svg', 'object', 'embed']) {
+    html = html.replace(new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}>`, 'gi'), ' ');
+    html = html.replace(new RegExp(`<${tag}\\b[^>]*\\/?>`, 'gi'), ' ');
   }
+  html = html.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
   return html;
-};
-
-const parseAttributes = (attrStr = '') => {
-  const attrs = {};
-  const attrRe = /([a-zA-Z0-9_:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-  let match;
-  while ((match = attrRe.exec(attrStr)) !== null) {
-    const key = match[1].toLowerCase();
-    if (key.startsWith('on')) continue; // strip event handlers
-    const val = match[2] ?? match[3] ?? match[4] ?? '';
-    attrs[key] = decodeEntities(val);
-  }
-  return attrs;
-};
-
-/**
- * Lightweight zero-dependency HTML-to-tree parser.
- */
-const parseHtmlToTree = (rawHtml) => {
-  const html = sanitizeHtml(rawHtml);
-  const root = { type: 'element', tag: 'root', attrs: {}, children: [], parent: null };
-  let current = root;
-
-  const tokenRe = /<\/?([a-zA-Z0-9-]+)([^>]*)>|([^<]+)/g;
-  let match;
-
-  while ((match = tokenRe.exec(html)) !== null) {
-    if (match[3] !== undefined) {
-      const text = match[3];
-      if (text) {
-        current.children.push({ type: 'text', text });
-      }
-      continue;
-    }
-
-    const fullTag = match[0];
-    const tag = match[1].toLowerCase();
-    const attrStr = match[2] || '';
-    const isClosing = fullTag.startsWith('</');
-    const isSelfClosing = fullTag.endsWith('/>') || VOID_TAGS.has(tag);
-
-    if (isClosing) {
-      let ptr = current;
-      while (ptr && ptr !== root && ptr.tag !== tag) {
-        ptr = ptr.parent;
-      }
-      if (ptr && ptr.tag === tag && ptr.parent) {
-        current = ptr.parent;
-      }
-    } else {
-      const node = {
-        type: 'element',
-        tag,
-        attrs: parseAttributes(attrStr),
-        children: [],
-        parent: current,
-      };
-      current.children.push(node);
-      if (!isSelfClosing) {
-        current = node;
-      }
-    }
-  }
-
-  return root;
-};
-
-const getNodeText = (node, preserveBreaks = false) => {
-  if (!node) return '';
-  if (node.type === 'text') return node.text;
-  if (node.tag === 'br') return '\n';
-
-  const blockTags = new Set(['p', 'div', 'li', 'tr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote']);
-  const parts = [];
-  for (const child of node.children || []) {
-    parts.push(getNodeText(child, preserveBreaks));
-  }
-  let joined = parts.join(preserveBreaks && blockTags.has(node.tag) ? '\n' : ' ');
-  if (preserveBreaks && blockTags.has(node.tag)) {
-    joined = `${joined}\n`;
-  }
-  return cleanText(joined);
-};
-
-const findAll = (node, predicate, results = []) => {
-  if (!node || node.type !== 'element') return results;
-  if (predicate(node)) results.push(node);
-  for (const child of node.children || []) {
-    findAll(child, predicate, results);
-  }
-  return results;
-};
-
-const findFirst = (node, predicate) => {
-  if (!node || node.type !== 'element') return null;
-  if (predicate(node)) return node;
-  for (const child of node.children || []) {
-    const found = findFirst(child, predicate);
-    if (found) return found;
-  }
-  return null;
 };
 
 const normalizePostType = (raw = '') => {
@@ -176,27 +80,13 @@ const normalizePlatforms = (raw = '') => {
   if (/twitter|\bx\.com\b|\btweet\b/.test(lower)) found.push('twitter');
   if (/pinterest/.test(lower)) found.push('pinterest');
   if (/youtube|\byt\b/.test(lower)) found.push('youtube');
+  if (/\bother\b/.test(lower)) found.push('other');
   return Array.from(new Set(found.filter((p) => VALID_PLATFORMS.includes(p))));
 };
 
 const extractHashtags = (raw = '') => {
   const matches = String(raw).match(/#[a-zA-Z0-9_]+/g) || [];
   return Array.from(new Set(matches));
-};
-
-const MONTH_MAP = {
-  jan: 0, january: 0,
-  feb: 1, february: 1,
-  mar: 2, march: 2,
-  apr: 3, april: 3,
-  may: 4,
-  jun: 5, june: 5,
-  jul: 6, july: 6,
-  aug: 7, august: 7,
-  sep: 8, sept: 8, september: 8,
-  oct: 9, october: 9,
-  nov: 10, november: 10,
-  dec: 11, december: 11,
 };
 
 const parseFlexibleDate = (
@@ -207,30 +97,30 @@ const parseFlexibleDate = (
   const str = String(raw || '').trim();
   if (!str) return null;
 
-  // Pure day-of-month number (e.g. "2", "14", "28") when defaultMonth is known
-  if (/^\d{1,2}$/.test(str) && defaultMonth !== null) {
-    const day = Number(str);
+  const dayOnlyMatch = str.match(/^(?:day\s*)?(\d{1,2})$/i);
+  if (dayOnlyMatch) {
+    const day = Number(dayOnlyMatch[1]);
+    const effectiveMonth = defaultMonth !== null ? defaultMonth : new Date().getUTCMonth();
     if (day >= 1 && day <= 31) {
-      const d = new Date(Date.UTC(defaultYear, defaultMonth, day));
+      const d = new Date(Date.UTC(defaultYear, effectiveMonth, day));
       if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
     }
   }
 
-  // ISO YYYY-MM-DD
   const isoMatch = str.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
   if (isoMatch) {
     const d = new Date(Date.UTC(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3])));
     if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
   }
 
-  // DD/MM/YYYY or DD-MM-YYYY or MM/DD/YYYY
   const slashMatch = str.match(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\b/);
   if (slashMatch) {
-    let a = Number(slashMatch[1]);
-    let b = Number(slashMatch[2]);
+    const a = Number(slashMatch[1]);
+    const b = Number(slashMatch[2]);
     let y = Number(slashMatch[3]);
     if (y < 100) y += 2000;
-    let month, day;
+    let month;
+    let day;
     if (a > 12) {
       day = a;
       month = b - 1;
@@ -238,7 +128,6 @@ const parseFlexibleDate = (
       month = a - 1;
       day = b;
     } else {
-      // Default DD/MM/YYYY
       day = a;
       month = b - 1;
     }
@@ -246,7 +135,6 @@ const parseFlexibleDate = (
     if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
   }
 
-  // "Month DD, YYYY" or "Month DD"
   const mdyMatch = str.match(/\b([a-zA-Z]+)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?\b/);
   if (mdyMatch && MONTH_MAP[mdyMatch[1].toLowerCase()] !== undefined) {
     const month = MONTH_MAP[mdyMatch[1].toLowerCase()];
@@ -256,7 +144,6 @@ const parseFlexibleDate = (
     if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
   }
 
-  // "DD Month YYYY" or "DD Month"
   const dmyMatch = str.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+([a-zA-Z]+)(?:,?\s*(\d{4}))?\b/);
   if (dmyMatch && MONTH_MAP[dmyMatch[2].toLowerCase()] !== undefined) {
     const day = Number(dmyMatch[1]);
@@ -269,206 +156,18 @@ const parseFlexibleDate = (
   return null;
 };
 
-const HEADER_FIELD_MAP = [
-  { field: 'scheduledDate', re: /^(date|scheduled\s*date|publish\s*date|post\s*date|day|go\s*live)$/i },
-  { field: 'title', re: /^(title|topic|post\s*title|subject|headline|idea|hook|theme)$/i },
-  { field: 'contentFormat', re: /^(type|format|content\s*type|content\s*format|post\s*type|media\s*type)$/i },
-  { field: 'contentPillar', re: /^(pillar|content\s*pillar|category|bucket)$/i },
-  { field: 'description', re: /^(concept|description|brief|summary|details|visual\s*concept|idea\s*description)$/i },
-  { field: 'shotList', re: /^(shot\s*list|visual\s*instructions?|visuals?|scenes?|b-?roll|production\s*notes?)$/i },
-  { field: 'onScreenText', re: /^(on[-\s]*screen\s*text|text\s*overlay|screen\s*text|hook\s*text|overlay)$/i },
-  { field: 'caption', re: /^(caption|copy|post\s*copy|body|text)$/i },
-  { field: 'hashtags', re: /^(hashtags?|tags?)$/i },
-  { field: 'cta', re: /^(cta|call\s*to\s*action)$/i },
-  { field: 'platform', re: /^(platform|platforms|channel|channels|network)$/i },
-  { field: 'weekLabel', re: /^(week|week\s*label)$/i },
-  { field: 'priority', re: /^(priority|urgency)$/i },
-];
+// ============================================================================
+// STRATEGY A: Static HTML extraction using Cheerio
+// ============================================================================
 
-const mapHeaderToField = (headerText = '') => {
-  const clean = cleanText(headerText).replace(/[:*]/g, '').trim();
-  for (const entry of HEADER_FIELD_MAP) {
-    if (entry.re.test(clean)) return entry.field;
-  }
-  // Fuzzy fallback
-  const lower = clean.toLowerCase();
-  if (lower.includes('date') || lower.includes('day')) return 'scheduledDate';
-  if (lower.includes('title') || lower.includes('topic')) return 'title';
-  if (lower.includes('type') || lower.includes('format')) return 'contentFormat';
-  if (lower.includes('pillar')) return 'contentPillar';
-  if (lower.includes('shot') || lower.includes('visual')) return 'shotList';
-  if (lower.includes('screen') || lower.includes('overlay')) return 'onScreenText';
-  if (lower.includes('caption') || lower.includes('copy')) return 'caption';
-  if (lower.includes('hashtag')) return 'hashtags';
-  if (lower.includes('cta') || lower.includes('call to action')) return 'cta';
-  if (lower.includes('platform') || lower.includes('channel')) return 'platform';
-  if (lower.includes('concept') || lower.includes('desc')) return 'description';
-  return null;
-};
-
-const findPrecedingWeekHeading = (tableNode) => {
-  if (!tableNode || !tableNode.parent) return '';
-  const siblings = tableNode.parent.children || [];
-  const idx = siblings.indexOf(tableNode);
-  for (let i = idx - 1; i >= 0; i--) {
-    const sib = siblings[i];
-    if (sib.type === 'element' && /^h[1-6]$/.test(sib.tag)) {
-      const txt = getNodeText(sib);
-      if (/week\s*\d+/i.test(txt)) return txt;
-      return '';
-    }
-  }
-  return '';
-};
-
-const extractPostsFromTables = (root) => {
-  const tables = findAll(root, (n) => n.tag === 'table');
-  const posts = [];
-
-  for (const table of tables) {
-    const rows = findAll(table, (n) => n.tag === 'tr');
-    if (rows.length < 2) continue;
-
-    // Determine header row
-    const firstRowCells = findAll(rows[0], (n) => n.tag === 'th' || n.tag === 'td');
-    const colMap = firstRowCells.map((cell) => mapHeaderToField(getNodeText(cell)));
-    const mappedCount = colMap.filter(Boolean).length;
-
-    // Skip key-value metadata tables (2 columns where first column isn't a post header)
-    if (mappedCount < 2) continue;
-
-    const weekHeading = findPrecedingWeekHeading(table);
-
-    for (let r = 1; r < rows.length; r++) {
-      const cells = findAll(rows[r], (n) => n.tag === 'td' || n.tag === 'th');
-      if (cells.length === 0) continue;
-
-      const rawObj = {};
-      cells.forEach((cell, idx) => {
-        const field = colMap[idx];
-        if (field) {
-          rawObj[field] = getNodeText(cell, true);
-        }
-      });
-
-      // Must have at least a title, caption, or date
-      if (!rawObj.title && !rawObj.caption && !rawObj.scheduledDate && !rawObj.description) {
-        continue;
-      }
-
-      if (!rawObj.weekLabel && weekHeading) {
-        rawObj.weekLabel = weekHeading;
-      }
-
-      posts.push(rawObj);
-    }
-  }
-
-  return posts;
-};
-
-const LABEL_PATTERNS = [
-  { field: 'scheduledDate', re: /^(?:date|scheduled\s*date|publish\s*date|go\s*live|day)\s*[:\-–]\s*(.+)$/i },
-  { field: 'title', re: /^(?:title|topic|post\s*title|subject|headline|hook)\s*[:\-–]\s*(.+)$/i },
-  { field: 'contentFormat', re: /^(?:type|format|content\s*type|content\s*format|post\s*type)\s*[:\-–]\s*(.+)$/i },
-  { field: 'contentPillar', re: /^(?:pillar|content\s*pillar|category)\s*[:\-–]\s*(.+)$/i },
-  { field: 'description', re: /^(?:concept|description|brief|summary|visual\s*concept)\s*[:\-–]\s*(.+)$/i },
-  { field: 'shotList', re: /^(?:shot\s*list|visual\s*instructions?|scenes?|b-?roll)\s*[:\-–]\s*(.+)$/i },
-  { field: 'onScreenText', re: /^(?:on[-\s]*screen\s*text|text\s*overlay|screen\s*text)\s*[:\-–]\s*(.+)$/i },
-  { field: 'caption', re: /^(?:caption|copy|post\s*copy)\s*[:\-–]\s*(.+)$/i },
-  { field: 'hashtags', re: /^(?:hashtags?|tags?)\s*[:\-–]\s*(.+)$/i },
-  { field: 'cta', re: /^(?:cta|call\s*to\s*action)\s*[:\-–]\s*(.+)$/i },
-  { field: 'platform', re: /^(?:platform|platforms|channel|channels)\s*[:\-–]\s*(.+)$/i },
-  { field: 'priority', re: /^(?:priority|urgency)\s*[:\-–]\s*(.+)$/i },
-];
-
-const parseLabeledBlockText = (text = '') => {
-  const lines = String(text)
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
-
-  const rawObj = {};
-  let currentField = null;
-
-  for (const line of lines) {
-    let matched = false;
-    for (const pat of LABEL_PATTERNS) {
-      const m = line.match(pat.re);
-      if (m) {
-        currentField = pat.field;
-        rawObj[currentField] = rawObj[currentField]
-          ? `${rawObj[currentField]}\n${m[1].trim()}`
-          : m[1].trim();
-        matched = true;
-        break;
-      }
-    }
-    if (!matched && currentField) {
-      rawObj[currentField] = `${rawObj[currentField]}\n${line}`;
-    }
-  }
-
-  return rawObj;
-};
-
-const extractPostsFromCards = (root) => {
-  const candidates = findAll(root, (n) => {
-    if (!['article', 'section', 'div', 'li'].includes(n.tag)) return false;
-    // Avoid huge outer wrappers that contain many nested tables/articles
-    const nestedPosts = findAll(n, (c) => c !== n && (c.tag === 'article' || Boolean(c.attrs['data-date'])));
-    if (nestedPosts.length > 1) return false;
-
-    const text = getNodeText(n, true);
-    if (text.length < 25 || text.length > 5000) return false;
-
-    let labelHits = 0;
-    if (/(?:caption|copy)\s*:/i.test(text)) labelHits++;
-    if (/(?:shot\s*list|visual\s*instructions?)\s*:/i.test(text)) labelHits++;
-    if (/(?:cta|call\s*to\s*action)\s*:/i.test(text)) labelHits++;
-    if (/(?:hashtags?)\s*:/i.test(text)) labelHits++;
-    if (/(?:pillar|format|type|platform)\s*:/i.test(text)) labelHits++;
-    if (/(?:date|day)\s*:/i.test(text) || n.attrs['data-date']) labelHits++;
-
-    return labelHits >= 2;
-  });
-
-  // Deduplicate nested candidates (keep innermost)
-  const innermost = candidates.filter(
-    (node) => !candidates.some((other) => other !== node && findFirst(node, (c) => c === other))
-  );
-
-  const posts = [];
-  for (const node of innermost) {
-    const text = getNodeText(node, true);
-    const rawObj = parseLabeledBlockText(text);
-
-    if (node.attrs['data-date'] && !rawObj.scheduledDate) {
-      rawObj.scheduledDate = node.attrs['data-date'];
-    }
-    if (!rawObj.title) {
-      const heading = findFirst(node, (c) => /^h[2-6]$/.test(c.tag) || c.tag === 'strong');
-      if (heading) {
-        const hText = getNodeText(heading);
-        if (hText && !/:$/.test(hText)) rawObj.title = hText;
-      }
-    }
-    if (rawObj.title || rawObj.caption || rawObj.scheduledDate) {
-      posts.push(rawObj);
-    }
-  }
-
-  return posts;
-};
-
-const extractPlanMetadata = (root) => {
-  const titleNode = findFirst(root, (n) => n.tag === 'h1') || findFirst(root, (n) => n.tag === 'title');
-  const fullText = getNodeText(root, true);
-  const lines = fullText.split('\n').map((l) => l.trim()).filter(Boolean);
+const extractMetadataWithCheerio = ($) => {
+  const titleTagText = cleanText($('title').first().text());
+  const h1Text = cleanText($('h1').first().text());
+  const headerText = cleanText($('header').first().text());
 
   const plan = {
     brandName: '',
-    campaignName: titleNode ? getNodeText(titleNode) : '',
+    campaignName: h1Text || titleTagText || '',
     dateRange: '',
     strategyGoals: '',
     contentMix: [],
@@ -478,85 +177,50 @@ const extractPlanMetadata = (root) => {
     postingFrequency: '',
   };
 
-  const metaPatterns = [
-    { key: 'brandName', re: /^(?:brand|client|company)(?:\s*name)?\s*[:\-–]\s*(.+)$/i },
-    { key: 'campaignName', re: /^(?:campaign|plan|calendar)(?:\s*name|\s*title)?\s*[:\-–]\s*(.+)$/i },
-    { key: 'dateRange', re: /^(?:date\s*range|period|timeline|duration|month)\s*[:\-–]\s*(.+)$/i },
-    { key: 'strategyGoals', re: /^(?:goals?|objectives?|strategy|content\s*strategy|campaign\s*goal)\s*[:\-–]\s*(.+)$/i },
-    { key: 'postingFrequency', re: /^(?:posting\s*frequency|frequency|cadence|schedule)\s*[:\-–]\s*(.+)$/i },
-  ];
+  const bodyLines = cleanText($('body').text())
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
 
-  for (const line of lines) {
-    for (const mp of metaPatterns) {
-      const m = line.match(mp.re);
-      if (m && !plan[mp.key]) {
-        plan[mp.key] = m[1].trim();
-      }
+  for (const line of bodyLines) {
+    let m;
+    if (!plan.brandName && (m = line.match(/^(?:brand|client|company)(?:\s*name)?\s*[:\-–]\s*(.+)$/i))) {
+      plan.brandName = m[1].trim();
     }
-
-    const mixMatch = line.match(/^(?:content\s*mix|format\s*mix)\s*[:\-–]\s*(.+)$/i);
-    if (mixMatch && plan.contentMix.length === 0) {
-      plan.contentMix = mixMatch[1].split(/[,;|]+/).map((s) => s.trim()).filter(Boolean);
+    if ((m = line.match(/^(?:campaign|plan|calendar)(?:\s*name|\s*title)?\s*[:\-–]\s*(.+)$/i))) {
+      if (!plan.campaignName || plan.campaignName === titleTagText) plan.campaignName = m[1].trim();
     }
-
-    const pillarMatch = line.match(/^(?:content\s*pillars?|pillars?)\s*[:\-–]\s*(.+)$/i);
-    if (pillarMatch && plan.contentPillars.length === 0) {
-      plan.contentPillars = pillarMatch[1].split(/[,;|]+/).map((s) => s.trim()).filter(Boolean);
+    if (!plan.dateRange && (m = line.match(/^(?:date\s*range|period|timeline|duration|month)\s*[:\-–]\s*(.+)$/i))) {
+      plan.dateRange = m[1].trim();
     }
-
-    const weekMatch = line.match(/^(week\s*\d+)\s*[:\-–]\s*(.+)$/i);
-    if (weekMatch) {
-      const exists = plan.weeklyThemes.some((w) => w.week.toLowerCase() === weekMatch[1].toLowerCase());
-      if (!exists) {
-        plan.weeklyThemes.push({ week: weekMatch[1], theme: weekMatch[2].trim(), focus: '' });
-      }
+    if (!plan.strategyGoals && (m = line.match(/^(?:goals?|objectives?|strategy|content\s*strategy|campaign\s*goal)\s*[:\-–]\s*(.+)$/i))) {
+      plan.strategyGoals = m[1].trim();
     }
-
-    const keyDateMatch = line.match(/^(?:key\s*date|milestone|launch)\s*[:\-–]\s*(.+)$/i);
-    if (keyDateMatch) {
-      const parsed = parseFlexibleDate(keyDateMatch[1]);
-      plan.keyDates.push({ date: parsed || '', label: keyDateMatch[1].trim() });
+    if (!plan.postingFrequency && (m = line.match(/^(?:posting\s*frequency|frequency|cadence|schedule)\s*[:\-–]\s*(.+)$/i))) {
+      plan.postingFrequency = m[1].trim();
+    }
+    if (plan.contentMix.length === 0 && (m = line.match(/^(?:content\s*mix|format\s*mix)\s*[:\-–]\s*(.+)$/i))) {
+      plan.contentMix = m[1].split(/[,;|]+/).map((s) => s.trim()).filter(Boolean);
+    }
+    if (plan.contentPillars.length === 0 && (m = line.match(/^(?:content\s*pillars?|pillars?)\s*[:\-–]\s*(.+)$/i))) {
+      plan.contentPillars = m[1].split(/[,;|]+/).map((s) => s.trim()).filter(Boolean);
+    }
+    if ((m = line.match(/^(week\s*\d+)\s*[:\-–]\s*(.+)$/i))) {
+      const exists = plan.weeklyThemes.some((w) => w.week.toLowerCase() === m[1].toLowerCase());
+      if (!exists) plan.weeklyThemes.push({ week: m[1], theme: m[2].trim(), focus: '' });
+    }
+    if ((m = line.match(/^(?:key\s*date|milestone|launch)\s*[:\-–]\s*(.+)$/i))) {
+      plan.keyDates.push({ date: parseFlexibleDate(m[1]) || '', label: m[1].trim() });
     }
   }
 
-  // Also check 2-column metadata tables
-  const tables = findAll(root, (n) => n.tag === 'table');
-  for (const table of tables) {
-    const rows = findAll(table, (n) => n.tag === 'tr');
-    for (const row of rows) {
-      const cells = findAll(row, (n) => n.tag === 'td' || n.tag === 'th');
-      if (cells.length === 2) {
-        const k = getNodeText(cells[0]);
-        const v = getNodeText(cells[1]);
-        if (/brand|client|company/i.test(k) && !plan.brandName) plan.brandName = v;
-        if (/campaign|plan/i.test(k) && !plan.campaignName) plan.campaignName = v;
-        if (/date\s*range|period|timeline/i.test(k) && !plan.dateRange) plan.dateRange = v;
-        if (/goal|strategy|objective/i.test(k) && !plan.strategyGoals) plan.strategyGoals = v;
-        if (/frequency|cadence/i.test(k) && !plan.postingFrequency) plan.postingFrequency = v;
-        if (/pillar/i.test(k) && plan.contentPillars.length === 0) {
-          plan.contentPillars = v.split(/[,;|]+/).map((s) => s.trim()).filter(Boolean);
-        }
-        if (/mix/i.test(k) && plan.contentMix.length === 0) {
-          plan.contentMix = v.split(/[,;|]+/).map((s) => s.trim()).filter(Boolean);
-        }
-      }
-    }
-  }
-
-  // Also check overview cards (e.g., <h3>Goal</h3><p>...</p> or <h3>Content Pillars</h3><ul>...</ul>)
-  const headingCards = findAll(root, (n) => {
-    if (!['div', 'section', 'article'].includes(n.tag)) return false;
-    const h = findFirst(n, (c) => c.parent === n && /^h[2-4]$/.test(c.tag));
-    return Boolean(h);
-  });
-
-  for (const card of headingCards) {
-    const hNode = findFirst(card, (c) => c.parent === card && /^h[2-4]$/.test(c.tag));
-    if (!hNode) continue;
-    const heading = getNodeText(hNode).toLowerCase();
-    const listItems = findAll(card, (c) => c.tag === 'li').map((li) => getNodeText(li)).filter(Boolean);
-    const pNode = findFirst(card, (c) => c.tag === 'p');
-    const pText = pNode ? getNodeText(pNode) : '';
+  $('div, section, article').each((_, el) => {
+    const $el = $(el);
+    const $h = $el.children('h2, h3, h4').first();
+    if (!$h.length) return;
+    const heading = cleanText($h.text()).toLowerCase();
+    const listItems = $el.find('> ul > li, > ol > li').map((__, li) => cleanText($(li).text())).get().filter(Boolean);
+    const pText = cleanText($el.children('p').first().text());
 
     if (/goal|strategy|objective/.test(heading) && !plan.strategyGoals) {
       plan.strategyGoals = pText || listItems.join('; ');
@@ -580,21 +244,22 @@ const extractPlanMetadata = (root) => {
     } else if (/posting\s*rhythm|frequency|cadence/.test(heading) && !plan.postingFrequency) {
       plan.postingFrequency = listItems[0] || pText;
     }
-  }
+  });
 
-  // Derive brandName from "Content Calendar <Brand>" if not explicitly labeled
-  if (!plan.brandName && plan.campaignName) {
-    const m = plan.campaignName.match(/content\s*calendar\s*(?:for\s+|[-–:]\s*)?(.+)/i);
-    if (m && m[1]) {
-      plan.brandName = cleanText(m[1]);
-    }
-  }
-
-  // Extract date range & brandName from header or <title>
-  const header = findFirst(root, (n) => n.tag === 'header');
-  const titleTag = findFirst(root, (n) => n.tag === 'title');
-  const headerText = header ? getNodeText(header) : '';
-  const titleTagText = titleTag ? getNodeText(titleTag) : '';
+  $('table').each((_, tbl) => {
+    $(tbl).find('tr').each((__, tr) => {
+      const cells = $(tr).children('th, td');
+      if (cells.length === 2) {
+        const k = cleanText($(cells[0]).text());
+        const v = cleanText($(cells[1]).text());
+        if (/brand|client|company/i.test(k) && !plan.brandName) plan.brandName = v;
+        if (/campaign|plan/i.test(k) && !plan.campaignName) plan.campaignName = v;
+        if (/date\s*range|period|timeline/i.test(k) && !plan.dateRange) plan.dateRange = v;
+        if (/goal|strategy|objective/i.test(k) && !plan.strategyGoals) plan.strategyGoals = v;
+        if (/frequency|cadence/i.test(k) && !plan.postingFrequency) plan.postingFrequency = v;
+      }
+    });
+  });
 
   if (!plan.dateRange) {
     const rangeMatch = headerText.match(/(\d{1,2}\s+[A-Za-z]+\s*[–\-to]+\s*\d{1,2}\s+[A-Za-z]+\s*\d{4})/);
@@ -602,361 +267,1022 @@ const extractPlanMetadata = (root) => {
       plan.dateRange = rangeMatch[1];
     } else {
       const monthYearMatch = `${titleTagText} ${headerText}`.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})\b/i);
-      if (monthYearMatch) {
-        plan.dateRange = `${monthYearMatch[1]} ${monthYearMatch[2]}`;
-      }
+      if (monthYearMatch) plan.dateRange = `${monthYearMatch[1]} ${monthYearMatch[2]}`;
     }
   }
 
   if (!plan.brandName && titleTagText.includes('·')) {
     plan.brandName = cleanText(titleTagText.split('·')[0]);
   }
-  if (!plan.brandName && header) {
-    const pNode = findFirst(header, (c) => c.tag === 'p');
-    const pTxt = pNode ? getNodeText(pNode) : '';
-    if (pTxt.includes('·')) {
-      plan.brandName = cleanText(pTxt.split('·')[0]);
+  if (!plan.brandName && titleTagText.includes('–')) {
+    plan.brandName = cleanText(titleTagText.split('–')[0]);
+  }
+  if (!plan.brandName && headerText) {
+    const headerP = cleanText($('header p').first().text());
+    if (headerP.includes('·')) {
+      plan.brandName = cleanText(headerP.split('·')[0]);
     }
   }
-
+  if (!plan.brandName && plan.campaignName) {
+    const m = plan.campaignName.match(/content\s*calendar\s*(?:for\s+|[-–:]\s*)?(.+)/i);
+    if (m && m[1]) plan.brandName = cleanText(m[1]);
+  }
   if (!plan.strategyGoals) {
-    const leadNode = findFirst(root, (n) => n.tag === 'p' && (n.attrs.class || '').includes('lead'));
-    if (leadNode) {
-      plan.strategyGoals = getNodeText(leadNode);
-    }
+    const lead = cleanText($('p.lead').first().text());
+    if (lead) plan.strategyGoals = lead;
   }
 
   return plan;
 };
 
-/**
- * Pure static JS literal parser (supports objects, arrays, strings, numbers, booleans, null,
- * and simple identifier lookups in constMap). NEVER executes JavaScript.
- */
-const parseStaticJsLiteral = (src, constMap = {}) => {
-  let i = 0;
-  const len = src.length;
+const NON_CALENDAR_TABLE_HEADER_RE =
+  /^(?:before|after|old|new|change|reason|metric|metrics|kpi|target|current|benchmark|pros|cons|comparison|summary|count|percentage|percent|total|share|ratio|rule|check|crew|kit|cast|wardrobe|time|timestamp|source|reference|plan\s*[ab])$/i;
 
-  const skipWs = () => {
-    while (i < len) {
-      if (/\s/.test(src[i])) {
-        i++;
-      } else if (src[i] === '/' && src[i + 1] === '/') {
-        while (i < len && src[i] !== '\n') i++;
-      } else if (src[i] === '/' && src[i + 1] === '*') {
-        i += 2;
-        while (i < len && !(src[i] === '*' && src[i + 1] === '/')) i++;
-        i += 2;
-      } else {
-        break;
+const extractTableRecordsWithCheerio = ($) => {
+  const records = [];
+  const rawKeySet = new Set();
+
+  $('table').each((_, tbl) => {
+    const $tbl = $(tbl);
+    if ($tbl.closest('nav, header, footer, .technical-treatment').length > 0) return;
+    const rows = $tbl.find('tr').toArray();
+    if (rows.length < 2) return;
+
+    const headerCells = $(rows[0]).children('th, td').toArray();
+    if (headerCells.length < 2) return;
+
+    const headers = headerCells.map((cell, idx) => cleanText($(cell).text()) || `Column ${idx + 1}`);
+    if (headers.length === 2 && /^(field|property|key|metric|overview|platform|format|type|pillar)$/i.test(headers[0])) return;
+
+    const nonCalendarHeaderHits = headers.filter((h) => NON_CALENDAR_TABLE_HEADER_RE.test(h)).length;
+    const hasPostSignalHeader = headers.some((h) =>
+      /date|title|topic|post|headline|caption|copy|description|brief|concept|shot|cta/i.test(h)
+    );
+    const hasCalendarHeader = headers.some((h) =>
+      /date|title|topic|post|headline|caption|copy|format|type|pillar|platform|cta/i.test(h)
+    );
+    if (!hasCalendarHeader && nonCalendarHeaderHits >= 1) return;
+    if (nonCalendarHeaderHits >= 1 && !hasPostSignalHeader) return;
+    if (!hasPostSignalHeader) return;
+
+    let weekLabel = '';
+    let prevHeading = $tbl.prevAll('h1, h2, h3, h4').first();
+    if (!prevHeading.length) {
+      prevHeading = $tbl.parent().prevAll('h1, h2, h3, h4').first();
+    }
+    if (!prevHeading.length) {
+      prevHeading = $tbl.closest('section, article').find('h1, h2, h3, h4').first();
+    }
+    if (prevHeading.length) {
+      const hTxt = cleanText(prevHeading.text());
+      if (/week\s*\d+/i.test(hTxt)) weekLabel = hTxt;
+    }
+
+    for (let r = 1; r < rows.length; r++) {
+      const cells = $(rows[r]).children('td, th').toArray();
+      if (cells.length === 0) continue;
+
+      const rec = {};
+      let nonEmpty = 0;
+      headers.forEach((hdr, idx) => {
+        const val = cells[idx] ? cleanText($(cells[idx]).text()) : '';
+        if (val) nonEmpty++;
+        rec[hdr] = val;
+        rawKeySet.add(hdr);
+      });
+
+      if (nonEmpty === 0) continue;
+      if (weekLabel && !Object.keys(rec).some((k) => /week/i.test(k))) {
+        rec['Week'] = weekLabel;
+        rawKeySet.add('Week');
       }
+      records.push(rec);
     }
+  });
+
+  if (records.length === 0) return null;
+  return {
+    strategy: 'static_table',
+    rawKeys: Array.from(rawKeySet),
+    records,
   };
-
-  const parseString = (quote) => {
-    i++; // skip opening quote
-    let out = '';
-    while (i < len && src[i] !== quote) {
-      if (src[i] === '\\' && i + 1 < len) {
-        const next = src[i + 1];
-        if (next === 'n') out += '\n';
-        else if (next === 't') out += '\t';
-        else if (next === 'r') out += '\r';
-        else out += next;
-        i += 2;
-      } else {
-        out += src[i++];
-      }
-    }
-    if (src[i] === quote) i++;
-    return decodeEntities(out);
-  };
-
-  const parseIdentifier = () => {
-    const start = i;
-    while (i < len && /[a-zA-Z0-9_$]/.test(src[i])) i++;
-    return src.slice(start, i);
-  };
-
-  const parseValue = () => {
-    skipWs();
-    if (i >= len) return undefined;
-    const ch = src[i];
-
-    if (ch === '"' || ch === "'" || ch === '`') return parseString(ch);
-
-    if (ch === '[') {
-      i++;
-      const arr = [];
-      while (i < len) {
-        skipWs();
-        if (src[i] === ']') {
-          i++;
-          return arr;
-        }
-        arr.push(parseValue());
-        skipWs();
-        if (src[i] === ',') i++;
-        else if (src[i] !== ']') break;
-      }
-      if (src[i] === ']') i++;
-      return arr;
-    }
-
-    if (ch === '{') {
-      i++;
-      const obj = {};
-      while (i < len) {
-        skipWs();
-        if (src[i] === '}') {
-          i++;
-          return obj;
-        }
-        let key;
-        if (src[i] === '"' || src[i] === "'") key = parseString(src[i]);
-        else key = parseIdentifier();
-        skipWs();
-        if (src[i] === ':') i++;
-        const val = parseValue();
-        if (key) obj[key] = val;
-        skipWs();
-        if (src[i] === ',') i++;
-        else if (src[i] !== '}') break;
-      }
-      if (src[i] === '}') i++;
-      return obj;
-    }
-
-    if (/[0-9-]/.test(ch)) {
-      const start = i;
-      if (ch === '-') i++;
-      while (i < len && /[0-9.]/.test(src[i])) i++;
-      return Number(src.slice(start, i));
-    }
-
-    const ident = parseIdentifier();
-    if (ident === 'true') return true;
-    if (ident === 'false') return false;
-    if (ident === 'null' || ident === 'undefined') return null;
-    if (Object.prototype.hasOwnProperty.call(constMap, ident)) return constMap[ident];
-    return ident;
-  };
-
-  return parseValue();
 };
 
-const extractBalancedBracket = (str, startIdx) => {
-  let depth = 0;
-  let inStr = null;
-  for (let i = startIdx; i < str.length; i++) {
-    const ch = str[i];
-    if (inStr) {
-      if (ch === '\\') {
-        i++;
-      } else if (ch === inStr) {
-        inStr = null;
+const extractCardRecordsWithCheerio = ($) => {
+  const records = [];
+  const rawKeySet = new Set();
+
+  // 1. Support structured calendar schedule cards (.schedule-card, .cal-row, [data-date])
+  const structuredCards = $('.schedule-card, .cal-row, [data-cal-item], [data-post-id]')
+    .filter((_, el) => $(el).closest('nav, header, footer').length === 0)
+    .toArray();
+
+  if (structuredCards.length > 0) {
+    for (const node of structuredCards) {
+      const $node = $(node);
+      const rec = {};
+      const title = cleanText(
+        $node.find('h2, h3, h4, strong, .title, .cal-title').first().text()
+      );
+      const text = cleanText($node.text());
+      const dateAttr = $node.attr('data-date') || '';
+      const dateMatch =
+        dateAttr ||
+        (text.match(/\b(?:post\s*on\s*)?(\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*|\d{4}-\d{2}-\d{2})\b/i)?.[1] ||
+          '');
+      const formatMatch = text.match(/\b(Reel|Carousel|Static|Story\s*Set|Story|Video)\b/i)?.[1] || '';
+      const weekMatch = text.match(/\b(Week\s*\d+)\b/i)?.[1] || '';
+
+      if (title) {
+        rec['Title'] = title;
+        rawKeySet.add('Title');
       }
-      continue;
+      if (dateMatch) {
+        rec['Date'] = dateMatch;
+        rawKeySet.add('Date');
+      }
+      if (formatMatch) {
+        rec['Format'] = formatMatch;
+        rawKeySet.add('Format');
+      }
+      if (weekMatch) {
+        rec['Week'] = weekMatch;
+        rawKeySet.add('Week');
+      }
+      if (text && !title) {
+        rec['Title'] = text.split('\n')[0].slice(0, 120);
+        rawKeySet.add('Title');
+      }
+
+      const fieldSelectors = [
+        ['Caption', '.caption, .copy, [data-field="caption"]'],
+        ['Description', '.description, .desc, .brief, [data-field="description"]'],
+        ['Platform', '.platform, .platforms, [data-field="platform"]'],
+        ['Pillar', '.pillar, .goal, [data-field="pillar"]'],
+        ['CTA', '.cta, [data-field="cta"]'],
+        ['Hashtags', '.hashtags, [data-field="hashtags"]'],
+        ['Shot List', '.shot-list, .visuals, [data-field="shotList"]'],
+        ['On-Screen Text', '.on-screen-text, .hook, [data-field="onScreenText"]'],
+        ['Notes', '.notes, [data-field="notes"]'],
+      ];
+      for (const [label, sel] of fieldSelectors) {
+        const val = cleanText($node.find(sel).first().text());
+        if (val && !rec[label]) {
+          rec[label] = val;
+          rawKeySet.add(label);
+        }
+      }
+
+      const cardLines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+      for (const line of cardLines) {
+        const kv = line.match(/^([A-Za-z0-9 /\-&]{2,32})\s*[:\-–]\s*(.+)$/);
+        if (kv) {
+          const k = kv[1].trim();
+          const v = kv[2].trim();
+          if (!rec[k]) {
+            rec[k] = v;
+            rawKeySet.add(k);
+          }
+        }
+      }
+
+      if (!rec['Description']) {
+        const pTexts = $node
+          .find('p')
+          .map((__, p) => cleanText($(p).text()))
+          .get()
+          .filter((p) => p && p !== title);
+        if (pTexts.length > 0) {
+          rec['Description'] = pTexts.join('\n');
+          rawKeySet.add('Description');
+        }
+      }
+
+      if (rec['Title'] && (rec['Date'] || rec['Format'] || rec['Week'])) {
+        records.push(rec);
+      }
     }
-    if (ch === '"' || ch === "'" || ch === '`') {
-      inStr = ch;
-    } else if (ch === '[') {
-      depth++;
-    } else if (ch === ']') {
-      depth--;
-      if (depth === 0) return str.slice(startIdx, i + 1);
+    if (records.length > 0) {
+      return {
+        strategy: 'static_cards',
+        rawKeys: Array.from(rawKeySet),
+        records,
+      };
     }
   }
-  return null;
-};
 
-const mapScriptPostObject = (p, constMap = {}, weekLabel = '') => {
-  const tStr = typeof p.t === 'string' ? cleanText(p.t) : '';
-  const nStr = typeof p.n === 'string' ? cleanText(p.n) : '';
-  const tLooksLikeFormat = /^(reel|static|carousel|story|video|image|text)$/i.test(tStr);
+  // 2. Fallback to key:value labeled cards
+  const candidates = $('article, section, li, div').filter((_, el) => {
+    const $el = $(el);
+    if ($el.closest('nav, header, footer').length > 0) return false;
+    if ($el.find('article').length > 0) return false;
+    const txt = cleanText($el.text());
+    if (txt.length < 25 || txt.length > 5000) return false;
 
-  const contentFormat = cleanText(
-    p.format || p.f || p.type || (tLooksLikeFormat ? tStr : '')
+    let hits = 0;
+    if (/(?:caption|copy)\s*:/i.test(txt)) hits++;
+    if (/(?:shot\s*list|visual\s*instructions?|visual)\s*:/i.test(txt)) hits++;
+    if (/(?:cta|call\s*to\s*action)\s*:/i.test(txt)) hits++;
+    if (/(?:hashtags?|tags?)\s*:/i.test(txt)) hits++;
+    if (/(?:pillar|format|type|platform|goal|audience)\s*:/i.test(txt)) hits++;
+    if (/(?:date|day)\s*:/i.test(txt) || $el.attr('data-date')) hits++;
+    return hits >= 2;
+  }).toArray();
+
+  const innermost = candidates.filter(
+    (node) => !candidates.some((other) => other !== node && $.contains(node, other))
   );
-  const title = cleanText(
-    p.title || (tLooksLikeFormat && nStr ? nStr : tStr || nStr)
-  );
-  const rawDate = p.date !== undefined ? p.date : p.d !== undefined ? p.d : p.scheduledDate;
-  const scheduledDate = rawDate !== undefined && rawDate !== null ? String(rawDate).trim() : '';
 
-  const descParts = [cleanText(p.concept || p.c || p.g || p.description || '')];
-  if (p.nt) descParts.push(`Note: ${cleanText(p.nt)}`);
+  for (const node of innermost) {
+    const $node = $(node);
+    const rec = {};
+    const dataDate = $node.attr('data-date');
+    if (dataDate) {
+      rec['Date'] = cleanText(dataDate);
+      rawKeySet.add('Date');
+    }
 
-  const ostVal = p.ost || p.onScreenText || p.h;
-  const onScreenText = Array.isArray(ostVal)
-    ? ostVal.map((item) => cleanText(item)).filter(Boolean).join(' / ')
-    : cleanText(ostVal || '');
+    const heading = cleanText($node.find('h2, h3, h4, h5, h6').first().text());
+    if (heading && !/:$/.test(heading)) {
+      rec['Title'] = heading;
+      rawKeySet.add('Title');
+    }
 
-  const shotVal = p.shotList || p.shots || p.v;
-  const shotList = Array.isArray(shotVal)
-    ? shotVal.map((s) => cleanText(s)).filter(Boolean).join('\n')
-    : cleanText(shotVal || '');
+    const lines = cleanText($node.text()).split('\n').map((l) => l.trim()).filter(Boolean);
+    let currentKey = null;
+    for (const line of lines) {
+      const m = line.match(/^([A-Za-z0-9 /\-&]{2,32})\s*[:\-–]\s*(.*)$/);
+      if (m) {
+        currentKey = m[1].trim();
+        const val = m[2].trim();
+        if (val) {
+          rec[currentKey] = rec[currentKey] ? `${rec[currentKey]}\n${val}` : val;
+        } else if (!rec[currentKey]) {
+          rec[currentKey] = '';
+        }
+        rawKeySet.add(currentKey);
+      } else if (currentKey) {
+        rec[currentKey] = rec[currentKey] ? `${rec[currentKey]}\n${line}` : line;
+      }
+    }
 
-  const ctaRaw = cleanText(p.cta || p.x || constMap.CTA || '');
-  const cta = /^none\.?/i.test(ctaRaw) ? '' : ctaRaw;
+    if (Object.keys(rec).length >= 2) {
+      records.push(rec);
+    }
+  }
 
+  if (records.length === 0) return null;
   return {
-    title,
-    scheduledDate,
-    contentFormat,
-    contentPillar: cleanText(p.pillar || p.pl || p.st || ''),
-    description: descParts.filter(Boolean).join('\n\n'),
-    shotList,
-    onScreenText,
-    caption: cleanText(p.cap || p.caption || p.c || ''),
-    hashtags: Array.isArray(p.tags) ? p.tags.join(' ') : cleanText(p.tags || p.hashtags || ''),
-    cta,
-    platform: cleanText(p.platform || p.platforms || ''),
-    weekLabel: weekLabel || cleanText(p.week || p.weekLabel || ''),
+    strategy: 'static_cards',
+    rawKeys: Array.from(rawKeySet),
+    records,
   };
 };
 
-/**
- * Safely extract static post/week data literals embedded inside <script> tags
- * without executing any JavaScript.
- */
-const extractPostsFromScriptData = (rawHtml = '') => {
+// ============================================================================
+// STRATEGY B: JavaScript-generated HTML via Acorn AST (Zero Execution)
+// ============================================================================
+
+const evalAstNode = (node, env) => {
+  if (!node) return undefined;
+  switch (node.type) {
+    case 'Literal':
+      return node.value;
+    case 'TemplateLiteral': {
+      let out = '';
+      for (let i = 0; i < node.quasis.length; i++) {
+        out += node.quasis[i].value.cooked ?? node.quasis[i].value.raw ?? '';
+        if (i < node.expressions.length) {
+          const exprVal = evalAstNode(node.expressions[i], env);
+          out += exprVal !== undefined && exprVal !== null ? String(exprVal) : '';
+        }
+      }
+      return out;
+    }
+    case 'Identifier':
+      return Object.prototype.hasOwnProperty.call(env, node.name) ? env[node.name] : undefined;
+    case 'UnaryExpression': {
+      const arg = evalAstNode(node.argument, env);
+      if (node.operator === '-') return -Number(arg);
+      if (node.operator === '+') return +Number(arg);
+      if (node.operator === '!') return !arg;
+      return undefined;
+    }
+    case 'BinaryExpression': {
+      const left = evalAstNode(node.left, env);
+      const right = evalAstNode(node.right, env);
+      if (node.operator === '+') {
+        if (typeof left === 'number' && typeof right === 'number') return left + right;
+        return `${left ?? ''}${right ?? ''}`;
+      }
+      return undefined;
+    }
+    case 'ArrayExpression':
+      return node.elements.map((el) => (el ? evalAstNode(el, env) : null));
+    case 'ObjectExpression': {
+      const obj = {};
+      for (const prop of node.properties) {
+        if (prop.type !== 'Property') continue;
+        let key;
+        if (prop.computed) {
+          key = String(evalAstNode(prop.key, env) ?? '');
+        } else if (prop.key.type === 'Identifier') {
+          key = prop.key.name;
+        } else if (prop.key.type === 'Literal') {
+          key = String(prop.key.value);
+        }
+        if (key) {
+          obj[key] = evalAstNode(prop.value, env);
+        }
+      }
+      return obj;
+    }
+    case 'MemberExpression': {
+      const obj = evalAstNode(node.object, env);
+      if (!obj || typeof obj !== 'object') return undefined;
+      const propKey = node.computed
+        ? evalAstNode(node.property, env)
+        : node.property?.name;
+      return propKey !== undefined ? obj[propKey] : undefined;
+    }
+    default:
+      return undefined;
+  }
+};
+
+const flattenValueToString = (val) => {
+  if (val === undefined || val === null) return '';
+  if (Array.isArray(val)) return val.map((v) => cleanText(String(v ?? ''))).filter(Boolean).join('\n');
+  if (typeof val === 'object') return JSON.stringify(val);
+  return cleanText(String(val));
+};
+
+const extractScriptRecordsWithAcorn = (rawHtml = '') => {
   const scriptRe = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
-  const constMap = {};
-  const posts = [];
+  const env = {};
+  const records = [];
+  const rawKeySet = new Set();
   const weeklyThemes = [];
   let match;
 
   while ((match = scriptRe.exec(rawHtml)) !== null) {
-    const scriptBody = match[1] || '';
+    const body = (match[1] || '').trim();
+    if (!body) continue;
 
-    // Collect simple string constants like: const CTA = "...";
-    const constStrRe = /(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(["'`])((?:\\.|(?!\2)[\s\S])*)\2/g;
-    let cm;
-    while ((cm = constStrRe.exec(scriptBody)) !== null) {
-      constMap[cm[1]] = decodeEntities(cm[3]);
+    let ast;
+    try {
+      ast = acorn.parse(body, { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true });
+    } catch {
+      try {
+        ast = acorn.parse(body, { ecmaVersion: 'latest', sourceType: 'module' });
+      } catch {
+        continue;
+      }
     }
 
-    // Look for array assignments like: const weeks = [...] or const P = [...]
-    const arrAssignRe = /(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*\[/g;
-    let am;
-    while ((am = arrAssignRe.exec(scriptBody)) !== null) {
-      const bracketStart = am.index + am[0].length - 1;
-      const literal = extractBalancedBracket(scriptBody, bracketStart);
-      if (!literal) continue;
-
-      const parsed = parseStaticJsLiteral(literal, constMap);
-      if (!Array.isArray(parsed)) continue;
-
-      for (const item of parsed) {
-        if (!item || typeof item !== 'object') continue;
-
-        // Case 1: Week group object { h, p, posts: [...] }
-        if (Array.isArray(item.posts)) {
-          const weekLabel = cleanText(item.h || item.week || '');
-          const weekTheme = cleanText((item.p || item.theme || '').replace(/^theme\s*:\s*/i, ''));
-          if (weekLabel) {
-            weeklyThemes.push({ week: weekLabel, theme: weekTheme, focus: '' });
+    for (const stmt of ast.body || []) {
+      if (stmt.type === 'VariableDeclaration') {
+        for (const decl of stmt.declarations) {
+          if (decl.id?.type === 'Identifier' && decl.init) {
+            const val = evalAstNode(decl.init, env);
+            if (val !== undefined) {
+              env[decl.id.name] = val;
+            }
           }
-          for (const p of item.posts) {
-            if (!p || typeof p !== 'object') continue;
-            posts.push(mapScriptPostObject(p, constMap, weekLabel));
-          }
-        } else if (
-          item.title ||
-          item.t ||
-          item.n ||
-          item.caption ||
-          item.cap ||
-          item.d !== undefined ||
-          item.date
-        ) {
-          // Case 2: Flat post object (e.g. Hari Vilaas flat or RSB Wellness const P = [...])
-          posts.push(mapScriptPostObject(item, constMap, ''));
         }
       }
     }
   }
 
-  return { posts, weeklyThemes };
+  const detailIndex = new Map();
+  const tupleDetailIndex = new Map();
+  const labelLookup = new Map();
+  const weekById = new Map();
+  const detailSourceArrays = new Set();
+
+  // 1. Build lookup maps for object dictionaries (e.g. bucket/pillar maps like B={intro:["Brand Introduction",...]})
+  for (const val of Object.values(env)) {
+    if (val && typeof val === 'object' && !Array.isArray(val)) {
+      for (const [k, v] of Object.entries(val)) {
+        if (Array.isArray(v) && v.length > 0 && typeof v[0] === 'string') {
+          labelLookup.set(String(k), cleanText(v[0]));
+        } else if (v && typeof v === 'object' && !Array.isArray(v)) {
+          detailIndex.set(String(k), v);
+        }
+      }
+    }
+  }
+
+  // 2. Build week groupings from tuple arrays like WK=[["Week 1: Introduce","R1,R2,R3,R4"]]
+  for (const val of Object.values(env)) {
+    if (!Array.isArray(val) || val.length === 0) continue;
+    const looksLikeWeekArray = val.every(
+      (item) =>
+        Array.isArray(item) &&
+        item.length >= 2 &&
+        typeof item[0] === 'string' &&
+        /week\s*\d+/i.test(item[0]) &&
+        typeof item[1] === 'string'
+    );
+    if (looksLikeWeekArray) {
+      detailSourceArrays.add(val);
+      for (const item of val) {
+        const weekStr = cleanText(item[0]);
+        const parts = weekStr.split(/\s*[:\-–]\s*/);
+        weeklyThemes.push({
+          week: parts[0]?.trim() || weekStr,
+          theme: parts.slice(1).join(' · ').trim() || '',
+          focus: '',
+        });
+        const ids = item[1].split(',').map((s) => s.trim()).filter(Boolean);
+        for (const id of ids) {
+          weekById.set(id, weekStr);
+        }
+      }
+    }
+  }
+
+  // Helper to convert a positional tuple array (e.g. ["R1","intro","Title","Hook","Concept","Shoot"]) into a semantic object
+  const convertTupleToObject = (tuple) => {
+    const obj = {};
+    const remaining = [];
+    const formatRe = /^(?:reel|static|carousel|static\s*\/\s*carousel|story|stories|video|image|graphic|post|text)$/i;
+
+    tuple.forEach((cell, idx) => {
+      const str = flattenValueToString(cell);
+      if (!str) return;
+      if (idx === 0 && /^[A-Za-z]{1,4}\d{1,4}$/.test(str)) {
+        obj.id = str;
+        return;
+      }
+      if (!obj.format && formatRe.test(str)) {
+        obj.format = str;
+        return;
+      }
+      if (!obj.bucket && labelLookup.has(str)) {
+        obj.bucket = labelLookup.get(str);
+        return;
+      }
+      remaining.push(str);
+    });
+
+    if (remaining.length >= 1) obj.title = remaining[0];
+    if (remaining.length === 2) {
+      obj.description = remaining[1];
+    } else if (remaining.length === 3) {
+      obj.onScreenText = remaining[1];
+      obj.description = remaining[2];
+    } else if (remaining.length >= 4) {
+      obj.onScreenText = remaining[1];
+      obj.description = remaining[2];
+      obj.shotList = remaining.slice(3).join('\n');
+    }
+
+    if (!obj.format && obj.id && /^R\d+$/i.test(obj.id)) {
+      obj.format = 'Reel';
+    }
+    return obj;
+  };
+
+  // 3. Index object detail items AND tuple detail items
+  for (const val of Object.values(env)) {
+    if (!Array.isArray(val)) continue;
+    for (const item of val) {
+      if (Array.isArray(item) && item.length >= 3 && typeof item[0] === 'string' && /^[A-Za-z0-9_-]{1,16}$/.test(item[0])) {
+        const converted = convertTupleToObject(item);
+        if (converted.id && converted.title) {
+          tupleDetailIndex.set(String(converted.id), converted);
+        }
+      } else if (item && typeof item === 'object' && !Array.isArray(item) && !Array.isArray(item.posts)) {
+        const idKey = item.id ?? item.postId ?? item.slug;
+        if (idKey !== undefined && (item.title || item.t || item.n || item.caption || item.cap || item.concept || item.c || item.g)) {
+          detailIndex.set(String(idKey), item);
+        }
+      }
+    }
+  }
+
+  // Track which arrays are purely referenced as detail tables by another calendar array
+  for (const val of Object.values(env)) {
+    if (!Array.isArray(val)) continue;
+    const hasObjectRefs = val.some(
+      (item) =>
+        (item && typeof item === 'object' && !Array.isArray(item) && (item.postId !== undefined || item.refId !== undefined)) ||
+        (item && typeof item === 'object' && !Array.isArray(item) && Array.isArray(item.posts) && item.posts.some((p) => typeof p === 'string' || typeof p === 'number'))
+    );
+    const hasTupleRefs = val.some(
+      (item) =>
+        Array.isArray(item) &&
+        item.length >= 2 &&
+        item.length <= 4 &&
+        item.some((cell) => typeof cell === 'string' && (tupleDetailIndex.has(cell) || detailIndex.has(cell)))
+    );
+    if (hasObjectRefs || hasTupleRefs) {
+      for (const otherVal of Object.values(env)) {
+        if (otherVal === val || !Array.isArray(otherVal)) continue;
+        if (
+          otherVal.some((o) => o && typeof o === 'object' && !Array.isArray(o) && o.id !== undefined && o.date === undefined && o.d === undefined) ||
+          otherVal.some((o) => Array.isArray(o) && o.length >= 3 && typeof o[0] === 'string' && tupleDetailIndex.has(o[0]))
+        ) {
+          detailSourceArrays.add(otherVal);
+        }
+      }
+    }
+  }
+
+  const pushRawObject = (obj, weekLabel = '') => {
+    let merged = { ...obj };
+    const refId = merged.postId ?? merged.refId;
+    if (refId !== undefined) {
+      if (detailIndex.has(String(refId))) {
+        merged = { ...detailIndex.get(String(refId)), ...merged };
+      } else if (tupleDetailIndex.has(String(refId))) {
+        merged = { ...tupleDetailIndex.get(String(refId)), ...merged };
+      }
+    }
+
+    const rec = {};
+    for (const [k, v] of Object.entries(merged)) {
+      const strVal = flattenValueToString(v);
+      rec[k] = strVal;
+      rawKeySet.add(k);
+    }
+    if (weekLabel && !rec.week && !rec.weekLabel) {
+      rec.weekLabel = weekLabel;
+      rawKeySet.add('weekLabel');
+    }
+    if (env.CTA && !rec.cta && !rec.x) {
+      rec.cta = String(env.CTA);
+      rawKeySet.add('cta');
+    }
+    records.push(rec);
+  };
+
+  for (const val of Object.values(env)) {
+    if (!Array.isArray(val) || val.length === 0 || detailSourceArrays.has(val)) continue;
+
+    for (const item of val) {
+      if (Array.isArray(item) && item.length >= 2) {
+        // Tuple schedule row, e.g. [1, "R1"] or ["2026-12-01", "R1"]
+        const refCell = item.find((c) => typeof c === 'string' && (tupleDetailIndex.has(c) || detailIndex.has(c)));
+        if (refCell) {
+          const otherCells = item.filter((c) => c !== refCell);
+          const dateCandidate = otherCells.find(
+            (c) => typeof c === 'number' || (typeof c === 'string' && (/^\d{1,2}$/.test(c.trim()) || /\d{4}-\d{2}-\d{2}/.test(c)))
+          );
+          const detailObj = tupleDetailIndex.get(refCell) || detailIndex.get(refCell) || {};
+          const mergedObj = {
+            ...detailObj,
+            ...(dateCandidate !== undefined ? { date: String(dateCandidate) } : {}),
+          };
+          pushRawObject(mergedObj, weekById.get(refCell) || '');
+        } else if (item.length >= 3) {
+          // Standalone tuple array row (no separate schedule array)
+          const converted = convertTupleToObject(item);
+          if (converted.title) {
+            pushRawObject(converted, converted.id ? (weekById.get(converted.id) || '') : '');
+          }
+        }
+      } else if (item && typeof item === 'object' && Array.isArray(item.posts)) {
+        const weekLabel = cleanText(item.h || item.week || '');
+        const weekTheme = cleanText((item.p || item.theme || '').replace(/^theme\s*:\s*/i, ''));
+        if (weekLabel) weeklyThemes.push({ week: weekLabel, theme: weekTheme, focus: '' });
+
+        for (const p of item.posts) {
+          if (p && typeof p === 'object') {
+            pushRawObject(p, weekLabel);
+          } else if ((typeof p === 'string' || typeof p === 'number') && detailIndex.has(String(p))) {
+            pushRawObject(detailIndex.get(String(p)), weekLabel);
+          } else if ((typeof p === 'string' || typeof p === 'number') && tupleDetailIndex.has(String(p))) {
+            pushRawObject(tupleDetailIndex.get(String(p)), weekLabel);
+          }
+        }
+      } else if (
+        item &&
+        typeof item === 'object' &&
+        (item.title || item.t || item.n || item.d !== undefined || item.date || item.caption || item.cap || item.postId !== undefined)
+      ) {
+        pushRawObject(item);
+      }
+    }
+  }
+
+  if (records.length === 0) return null;
+  return {
+    strategy: 'script_ast',
+    rawKeys: Array.from(rawKeySet),
+    records,
+    weeklyThemes,
+  };
 };
 
-/**
- * Parse an uploaded HTML content calendar into structured plan + post previews.
- * Never executes uploaded HTML JavaScript and never invents missing fields.
- */
-const parseHtmlContentCalendar = (htmlBufferOrString, fileName = 'calendar.html') => {
+// ============================================================================
+// AUTOMATIC FIELD MAPPING + PROFILE SIGNATURE
+// ============================================================================
+
+const SYNONYM_RULES = [
+  { target: 'scheduledDate', re: /^(?:date|start\s*date|scheduled\s*date|publish(?:ing)?\s*date|post\s*date|go\s*live(?:\s*date)?|day|d)$/i },
+  { target: 'scheduledEndDate', re: /^(?:end\s*date|ending\s*date|endDate|scheduled\s*end\s*date|to\s*date)$/i },
+  { target: 'title', re: /^(?:title|topic|post\s*title|post\s*idea|creative\s*topic|content\s*plan|subject|headline|hook\s*title)$/i },
+  { target: 'contentFormat', re: /^(?:type|format|content\s*type|content\s*format|post\s*type|media\s*type|deliverable|f)$/i },
+  { target: 'contentPillar', re: /^(?:pillar|content\s*pillar|contentPillar|content\s*goal|contentGoal|goal|category|bucket|st|pl)$/i },
+  { target: 'contentPillarSubtype', re: /^(?:target\s*audience|audience|tg|subtype|pillar\s*subtype|segment)$/i },
+  { target: 'description', re: /^(?:concept|description|brief|summary|details|visual\s*concept|idea\s*description|g)$/i },
+  { target: 'shotList', re: /^(?:shot\s*list|shotList|shots|visual\s*instructions?|visual\s*direction|visuals?|scenes?|b-?roll|slide\s*plan|v)$/i },
+  { target: 'onScreenText', re: /^(?:on[-\s]*screen\s*text|onScreenText|text\s*overlay|screen\s*text|opening\s*line(?:\s*options)?|ost|h)$/i },
+  { target: 'cta', re: /^(?:cta|call\s*to\s*action|x)$/i },
+  { target: 'platforms', re: /^(?:platform|platforms|target\s*platforms?|channel|channels|social\s*network|network)$/i },
+  { target: 'weekLabel', re: /^(?:week|week\s*label|weekLabel|week\s*no)$/i },
+  { target: 'stage', re: /^(?:stage|workflow\s*stage|status)$/i },
+  { target: 'notes', re: /^(?:notes?|remarks?|nt)$/i },
+  { target: 'hashtags', re: /^(?:hashtags?|tags)$/i },
+  { target: 'caption', re: /^(?:caption|copy|content\s*copy|post\s*copy|cap|caption\s*direction)$/i },
+];
+
+const suggestFieldMappings = (rawKeys = [], records = []) => {
+  const mappings = {};
+  const unrecognizedKeys = [];
+
+  const sampleValues = (key) =>
+    records.slice(0, 10).map((r) => String(r[key] ?? '').trim()).filter(Boolean);
+
+  for (const key of rawKeys) {
+    const cleanKey = cleanText(key).replace(/[:*]/g, '');
+
+    if (cleanKey === 't') {
+      const vals = sampleValues(key);
+      const looksLikeFormat = vals.length > 0 && vals.every((v) => /^(reel|static|carousel|story|video|image|text)$/i.test(v));
+      mappings[key] = looksLikeFormat ? 'contentFormat' : 'title';
+      continue;
+    }
+    if (cleanKey === 'n') {
+      const vals = sampleValues(key);
+      const allNumeric = vals.length > 0 && vals.every((v) => /^\d+$/.test(v));
+      mappings[key] = allNumeric ? 'ignore' : 'title';
+      continue;
+    }
+    if (cleanKey === 'c') {
+      const hasGoalOrDesc = rawKeys.some((k) => /^(?:g|goal|description|concept)$/i.test(k));
+      mappings[key] = hasGoalOrDesc ? 'caption' : 'description';
+      continue;
+    }
+    if (/^(?:s|postId|id|no|sr|s\.no|#)$/i.test(cleanKey)) {
+      mappings[key] = 'ignore';
+      continue;
+    }
+
+    let matched = null;
+    for (const rule of SYNONYM_RULES) {
+      if (rule.re.test(cleanKey)) {
+        matched = rule.target;
+        break;
+      }
+    }
+
+    if (!matched) {
+      const lower = cleanKey.toLowerCase();
+      if (lower.includes('date')) matched = 'scheduledDate';
+      else if (lower.includes('title') || lower.includes('topic') || lower.includes('idea')) matched = 'title';
+      else if (lower.includes('format') || lower.includes('type')) matched = 'contentFormat';
+      else if (lower.includes('goal') || lower.includes('pillar')) matched = 'contentPillar';
+      else if (lower.includes('audience')) matched = 'contentPillarSubtype';
+      else if (lower.includes('shot') || lower.includes('visual')) matched = 'shotList';
+      else if (lower.includes('screen') || lower.includes('overlay') || lower.includes('hook')) matched = 'onScreenText';
+      else if (lower.includes('cta') || lower.includes('action')) matched = 'cta';
+      else if (lower.includes('platform') || lower.includes('channel')) matched = 'platforms';
+      else if (lower.includes('caption') || lower.includes('copy')) matched = 'caption';
+      else if (lower.includes('hashtag')) matched = 'hashtags';
+      else if (lower.includes('week')) matched = 'weekLabel';
+      else if (lower.includes('note') || lower.includes('remark')) matched = 'notes';
+      else if (lower.includes('desc') || lower.includes('concept') || lower.includes('brief')) matched = 'description';
+    }
+
+    if (matched) {
+      mappings[key] = matched;
+    } else {
+      mappings[key] = 'unmapped';
+      unrecognizedKeys.push(key);
+    }
+  }
+
+  return { mappings, unrecognizedKeys };
+};
+
+const computeStructureSignature = (strategy, rawKeys = []) => {
+  const normalized = [...rawKeys].map((k) => cleanText(k).toLowerCase()).sort().join('|');
+  return crypto.createHash('sha256').update(`${strategy}::${normalized}`).digest('hex');
+};
+
+const applyMappingToRecords = (
+  records = [],
+  fieldMappings = {},
+  { defaultYear, defaultMonth, defaultPlatforms = [] }
+) => {
+  return records.map((rec, index) => {
+    const mapped = {};
+    const unmappedFields = {};
+
+    for (const [rawKey, rawVal] of Object.entries(rec)) {
+      const val = cleanText(rawVal);
+      if (!val) continue;
+      const target = fieldMappings[rawKey];
+      if (!target || target === 'ignore' || target === 'unmapped') {
+        if (target === 'unmapped') {
+          unmappedFields[rawKey] = val;
+        }
+        continue;
+      }
+      mapped[target] = mapped[target] ? `${mapped[target]}\n${val}` : val;
+    }
+
+    const parsedDate = parseFlexibleDate(mapped.scheduledDate || '', defaultYear, defaultMonth);
+    const parsedEndDate = parseFlexibleDate(mapped.scheduledEndDate || '', defaultYear, defaultMonth);
+    const contentFormat = cleanText(mapped.contentFormat || '');
+    const postType = normalizePostType(contentFormat);
+    const rowPlatforms = normalizePlatforms(mapped.platforms || mapped.platform || '');
+    const platforms = rowPlatforms.length > 0 ? rowPlatforms : defaultPlatforms;
+    const caption = cleanText(mapped.caption || '');
+    const hashtags = Array.from(
+      new Set([...extractHashtags(mapped.hashtags || ''), ...extractHashtags(caption)])
+    );
+    const ctaRaw = cleanText(mapped.cta || '');
+    const cta = /^none\.?$/i.test(ctaRaw) ? '' : ctaRaw;
+
+    const missingFields = [];
+    if (!mapped.title) missingFields.push('title');
+    if (!parsedDate) missingFields.push('scheduledDate');
+
+    return {
+      tempId: `import-${index + 1}`,
+      title: cleanText(mapped.title || '') || `Imported Post #${index + 1}`,
+      scheduledDate: parsedDate,
+      scheduledEndDate: parsedEndDate,
+      rawDate: cleanText(mapped.scheduledDate || ''),
+      postType,
+      contentFormat,
+      contentPillar: cleanText(mapped.contentPillar || ''),
+      contentPillarSubtype: cleanText(mapped.contentPillarSubtype || ''),
+      description: cleanText(mapped.description || ''),
+      shotList: cleanText(mapped.shotList || ''),
+      onScreenText: cleanText(mapped.onScreenText || ''),
+      caption,
+      hashtags,
+      cta,
+      platforms,
+      weekLabel: cleanText(mapped.weekLabel || ''),
+      stage: cleanText(mapped.stage || ''),
+      notes: cleanText(mapped.notes || ''),
+      unmappedFields,
+      priority: 'medium',
+      missingFields,
+      needsReview: missingFields.length > 0,
+    };
+  });
+};
+
+// ============================================================================
+// VALIDATION & SECTION-AWARE CHUNKING FOR AI FALLBACK
+// ============================================================================
+
+const validateExtractedCalendar = (extracted, savedFieldMappings, defaultContext) => {
+  if (!extracted || !Array.isArray(extracted.records) || extracted.records.length === 0) {
+    return false;
+  }
+
+  const autoMap = suggestFieldMappings(extracted.rawKeys || [], extracted.records);
+  const effectiveMappings = savedFieldMappings
+    ? { ...autoMap.mappings, ...savedFieldMappings }
+    : autoMap.mappings;
+
+  const mappedTargets = new Set(Object.values(effectiveMappings));
+  const hasCoreField =
+    mappedTargets.has('title') ||
+    mappedTargets.has('caption') ||
+    mappedTargets.has('description');
+  if (!hasCoreField) return false;
+
+  const mappedPosts = applyMappingToRecords(
+    extracted.records,
+    effectiveMappings,
+    defaultContext
+  );
+
+  const validPostCount = mappedPosts.filter((p) => {
+    const hasRealTitle = p.title && !/^Imported Post #\d+$/i.test(p.title);
+    const hasPostSignal = Boolean(
+      p.scheduledDate ||
+        p.contentFormat ||
+        p.description ||
+        p.caption ||
+        p.contentPillar ||
+        p.shotList ||
+        p.cta ||
+        (p.platforms && p.platforms.length > 0)
+    );
+    return hasRealTitle && hasPostSignal;
+  }).length;
+
+  return validPostCount >= 1 && validPostCount / mappedPosts.length >= 0.4;
+};
+
+const prepareAiChunks = (rawHtml = '', maxChunkSize = Number(process.env.AI_CHUNK_SIZE) || DEFAULT_CHUNK_SIZE) => {
+  const $doc = cheerio.load(String(rawHtml || ''));
+
+  const inlineScripts = [];
+  $doc('script').each((idx, el) => {
+    if ($doc(el).attr('src')) return;
+    const code = ($doc(el).html() || '').trim();
+    if (code.length > 30) {
+      inlineScripts.push(`[Script Block #${idx + 1}]\n${code}`);
+    }
+  });
+
+  // Remove non-content elements before extracting DOM sections
+  $doc('script, style, noscript, iframe, svg, object, embed, link, meta, nav, footer').remove();
+
+  const blocks = [];
+  const sectionNodes = $doc('section, main > div[id], body > div[id], article').toArray();
+  const topSections = sectionNodes.filter(
+    (node) => !sectionNodes.some((other) => other !== node && $doc.contains(other, node))
+  );
+
+  if (topSections.length > 0) {
+    for (const sec of topSections) {
+      const $sec = $doc(sec);
+      const id = $sec.attr('id') ? `#${$sec.attr('id')}` : '';
+      const heading = cleanText($sec.find('h1, h2, h3').first().text());
+      const headerTag = [id, heading].filter(Boolean).join(' - ');
+      const text = cleanText($sec.text());
+      if (text.length > 20) {
+        blocks.push(headerTag ? `[Section: ${headerTag}]\n${text}` : text);
+      }
+    }
+  } else {
+    const bodyText = cleanText($doc('body').text());
+    if (bodyText) blocks.push(`[Page Content]\n${bodyText}`);
+  }
+
+  for (const scriptBlock of inlineScripts) {
+    blocks.push(scriptBlock);
+  }
+
+  if (blocks.length === 0) return [];
+
+  const chunks = [];
+  let current = '';
+
+  for (const block of blocks) {
+    if (block.length > maxChunkSize) {
+      if (current.trim()) {
+        chunks.push(current.trim());
+        current = '';
+      }
+      // Split oversized block cleanly at line boundaries with controlled overlap
+      let start = 0;
+      const overlap = 500;
+      while (start < block.length) {
+        let end = Math.min(block.length, start + maxChunkSize);
+        if (end < block.length) {
+          const nl = block.lastIndexOf('\n', end);
+          if (nl > start + Math.floor(maxChunkSize * 0.6)) end = nl;
+        }
+        chunks.push(block.slice(start, end).trim());
+        if (end >= block.length) break;
+        start = Math.max(start + 1, end - overlap);
+      }
+      continue;
+    }
+
+    const candidate = current ? `${current}\n\n${block}` : block;
+    if (candidate.length > maxChunkSize) {
+      chunks.push(current.trim());
+      current = block;
+    } else {
+      current = candidate;
+    }
+  }
+
+  if (current.trim()) chunks.push(current.trim());
+  return chunks;
+};
+
+// ============================================================================
+// MAIN ADAPTIVE ENTRYPOINT
+// ============================================================================
+
+const parseHtmlContentCalendar = async (
+  htmlBufferOrString,
+  fileName = 'calendar.html',
+  options = {}
+) => {
   const rawHtml = Buffer.isBuffer(htmlBufferOrString)
     ? htmlBufferOrString.toString('utf8')
     : String(htmlBufferOrString || '');
 
   const fileHash = crypto.createHash('sha256').update(rawHtml).digest('hex');
-  const root = parseHtmlToTree(rawHtml);
+  const sanitizedHtml = sanitizeHtmlForDom(rawHtml);
+  const $ = cheerio.load(sanitizedHtml);
 
-  const plan = extractPlanMetadata(root);
-  let rawPosts = extractPostsFromTables(root);
-  if (rawPosts.length === 0) {
-    rawPosts = extractPostsFromCards(root);
-  }
-  if (rawPosts.length === 0) {
-    const scriptData = extractPostsFromScriptData(rawHtml);
-    rawPosts = scriptData.posts;
-    if (plan.weeklyThemes.length === 0 && scriptData.weeklyThemes.length > 0) {
-      plan.weeklyThemes = scriptData.weeklyThemes;
-    }
-  }
+  const plan = extractMetadataWithCheerio($);
 
   const yearMatch = (plan.dateRange || plan.campaignName || '').match(/\b(20\d{2})\b/);
   const defaultYear = yearMatch ? Number(yearMatch[1]) : new Date().getUTCFullYear();
   const monthMatch = (plan.dateRange || plan.campaignName || '').match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/i);
   const defaultMonth = monthMatch ? MONTH_MAP[monthMatch[1].toLowerCase()] : null;
+  const defaultPlatforms = normalizePlatforms(`${$('title').first().text()} ${$('header').first().text()}`);
+  const validationContext = { defaultYear, defaultMonth, defaultPlatforms };
 
-  const warnings = [];
-  if (rawPosts.length === 0) {
-    warnings.push('No structured posts could be automatically detected in this HTML file. Please review the HTML layout or add posts manually.');
+  let extracted = null;
+
+  const tableResult = extractTableRecordsWithCheerio($);
+  if (validateExtractedCalendar(tableResult, options.savedFieldMappings, validationContext)) {
+    extracted = tableResult;
   }
 
-  const posts = rawPosts.map((raw, index) => {
-    const parsedDate = parseFlexibleDate(raw.scheduledDate || '', defaultYear, defaultMonth);
-    const contentFormat = cleanText(raw.contentFormat || '');
-    const postType = normalizePostType(contentFormat);
-    const platforms = normalizePlatforms(raw.platform || '');
-    const caption = cleanText(raw.caption || '');
-    const hashtagsFromField = extractHashtags(raw.hashtags || '');
-    const hashtagsFromCaption = extractHashtags(caption);
-    const hashtags = Array.from(new Set([...hashtagsFromField, ...hashtagsFromCaption]));
-    const priorityRaw = String(raw.priority || '').toLowerCase();
-    const priority = ['low', 'medium', 'high', 'urgent'].includes(priorityRaw) ? priorityRaw : 'medium';
+  if (!extracted) {
+    const scriptResult = extractScriptRecordsWithAcorn(rawHtml);
+    if (validateExtractedCalendar(scriptResult, options.savedFieldMappings, validationContext)) {
+      extracted = scriptResult;
+      if (plan.weeklyThemes.length === 0 && scriptResult.weeklyThemes.length > 0) {
+        plan.weeklyThemes = scriptResult.weeklyThemes;
+      }
+    }
+  }
 
-    const missingFields = [];
-    if (!raw.title) missingFields.push('title');
-    if (!parsedDate) missingFields.push('scheduledDate');
-    if (!caption) missingFields.push('caption');
-    if (platforms.length === 0) missingFields.push('platforms');
+  if (!extracted) {
+    const cardResult = extractCardRecordsWithCheerio($);
+    if (validateExtractedCalendar(cardResult, options.savedFieldMappings, validationContext)) {
+      extracted = cardResult;
+    }
+  }
 
-    return {
-      tempId: `import-${index + 1}`,
-      title: cleanText(raw.title || '') || `Imported Post #${index + 1}`,
-      scheduledDate: parsedDate,
-      rawDate: cleanText(raw.scheduledDate || ''),
-      postType,
-      contentFormat,
-      contentPillar: cleanText(raw.contentPillar || ''),
-      description: cleanText(raw.description || ''),
-      shotList: cleanText(raw.shotList || ''),
-      onScreenText: cleanText(raw.onScreenText || ''),
-      caption,
-      hashtags,
-      cta: cleanText(raw.cta || ''),
-      platforms,
-      weekLabel: cleanText(raw.weekLabel || ''),
-      priority,
-      missingFields,
-      needsReview: missingFields.length > 0,
+  let aiInfo = { used: false, configured: false, error: null, chunksProcessed: 0, warnings: [] };
+  if (!extracted) {
+    const chunks = prepareAiChunks(rawHtml);
+    const aiRes = await extractCalendarWithAI(chunks.length > 0 ? chunks : cleanText($('body').text()));
+    aiInfo = {
+      used: aiRes.used,
+      configured: aiRes.configured,
+      error: aiRes.error,
+      chunksProcessed: aiRes.chunksProcessed || 0,
+      warnings: aiRes.warnings || [],
     };
-  });
+    if (aiRes.records.length > 0) {
+      const keySet = new Set();
+      for (const rec of aiRes.records) {
+        Object.keys(rec).forEach((k) => keySet.add(k));
+      }
+      extracted = {
+        strategy: 'ai_fallback',
+        rawKeys: Array.from(keySet),
+        records: aiRes.records,
+      };
+      if (aiRes.plan) {
+        if (!plan.brandName && aiRes.plan.brandName) plan.brandName = aiRes.plan.brandName;
+        if (!plan.campaignName && aiRes.plan.campaignName) plan.campaignName = aiRes.plan.campaignName;
+        if (!plan.dateRange && aiRes.plan.dateRange) plan.dateRange = aiRes.plan.dateRange;
+        if (!plan.strategyGoals && aiRes.plan.strategyGoals) plan.strategyGoals = aiRes.plan.strategyGoals;
+      }
+    }
+  }
 
-  // Compute content type breakdown & derive pillars/dateRange if not explicitly in header
+  const strategy = extracted
+    ? extracted.strategy
+    : aiInfo.used
+      ? 'ai_fallback'
+      : 'static_table';
+  const rawKeys = extracted ? extracted.rawKeys : [];
+  const rawRecords = extracted ? extracted.records : [];
+  const structureSignature = computeStructureSignature(strategy, rawKeys);
+
+  const autoMap = suggestFieldMappings(rawKeys, rawRecords);
+  const effectiveMappings = options.savedFieldMappings
+    ? { ...autoMap.mappings, ...options.savedFieldMappings }
+    : autoMap.mappings;
+
+  const unrecognizedKeys = rawKeys.filter(
+    (k) => !effectiveMappings[k] || effectiveMappings[k] === 'unmapped'
+  );
+
+  const posts = applyMappingToRecords(rawRecords, effectiveMappings, validationContext);
+
+  const warnings = [];
+  if (rawRecords.length === 0) {
+    warnings.push(
+      aiInfo.error
+        ? `No structured posts detected. ${aiInfo.error}`
+        : 'No structured posts could be automatically detected in this HTML file.'
+    );
+  }
+  if (Array.isArray(aiInfo.warnings) && aiInfo.warnings.length > 0) {
+    warnings.push(...aiInfo.warnings);
+  }
+  if (unrecognizedKeys.length > 0) {
+    warnings.push(
+      `Unrecognized column(s)/key(s) detected: ${unrecognizedKeys.join(', ')}. You can map them manually below and save as a reusable profile.`
+    );
+  }
+
   const contentTypeBreakdown = {};
   const derivedPillars = new Set(plan.contentPillars);
   const validDates = [];
@@ -971,9 +1297,7 @@ const parseHtmlContentCalendar = (htmlBufferOrString, fileName = 'calendar.html'
   plan.contentPillars = Array.from(derivedPillars);
   if (!plan.dateRange && validDates.length > 0) {
     validDates.sort();
-    plan.dateRange = validDates.length === 1
-      ? validDates[0]
-      : `${validDates[0]} to ${validDates[validDates.length - 1]}`;
+    plan.dateRange = validDates.length === 1 ? validDates[0] : `${validDates[0]} to ${validDates[validDates.length - 1]}`;
   }
   if (plan.contentMix.length === 0 && Object.keys(contentTypeBreakdown).length > 0) {
     plan.contentMix = Object.entries(contentTypeBreakdown).map(([k, v]) => `${k} (${v})`);
@@ -981,17 +1305,27 @@ const parseHtmlContentCalendar = (htmlBufferOrString, fileName = 'calendar.html'
 
   const postsNeedingReview = posts.filter((p) => p.needsReview).length;
   if (postsNeedingReview > 0) {
-    warnings.push(`${postsNeedingReview} post(s) have missing or uncertain fields (date, platform, title, or caption) and need review.`);
+    warnings.push(`${postsNeedingReview} post(s) have missing title or date and need review.`);
   }
   if (!plan.brandName) {
-    warnings.push('Brand/company name was not found in the HTML header. Please select the target client.');
+    warnings.push('Company/brand name was not found in the HTML header. Please select the target client.');
   }
 
   return {
     fileName,
     fileHash,
+    strategy,
+    structureSignature,
+    rawKeys,
+    rawRecords,
+    fieldMappings: effectiveMappings,
+    unrecognizedKeys,
+    canonicalFields: CANONICAL_FIELDS,
+    aiFallback: aiInfo,
     plan,
     totalPosts: posts.length,
+    mappedPostsCount: posts.length - postsNeedingReview,
+    postsNeedingReview,
     contentTypeBreakdown,
     posts,
     warnings,
@@ -1003,4 +1337,9 @@ module.exports = {
   parseFlexibleDate,
   normalizePostType,
   normalizePlatforms,
+  suggestFieldMappings,
+  applyMappingToRecords,
+  computeStructureSignature,
+  prepareAiChunks,
+  validateExtractedCalendar,
 };

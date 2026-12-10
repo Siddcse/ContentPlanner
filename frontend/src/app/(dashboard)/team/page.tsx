@@ -2,49 +2,34 @@
 
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { format, parseISO } from 'date-fns';
 import toast from 'react-hot-toast';
 import {
   Briefcase,
   CheckCircle2,
-  ClipboardList,
   Clock,
   Loader2,
-  Pencil,
-  Plus,
   Save,
   Search,
   ShieldCheck,
-  Trash2,
-  UserCheck,
-  UserMinus,
   UserPlus,
   Users,
   XCircle,
 } from 'lucide-react';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import api from '@/lib/axios';
 import { useAuthStore } from '@/store/authStore';
-import type { User, UserRole, UserStatus } from '@/types';
+import type { UserRole } from '@/types';
 import { InviteTeamDialog } from '@/components/team/InviteTeamDialog';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import {
+  AssignWorkDialog,
+  EditCurrentWorkDialog,
+  RemoveMemberDialog,
+} from '@/components/team/TeamDialogs';
+import { TeamMemberCard } from '@/components/team/TeamMemberCard';
+import {
+  ROLE_LABELS,
+  type TeamMember,
+  formatJoinedDate,
+} from '@/components/team/teamHelpers';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -57,73 +42,19 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/utils/cn';
-
-interface AssignedClientSummary {
-  _id: string;
-  name: string;
-  companyName?: string;
-}
-
-interface TeamMember extends User {
-  assignedClients?: AssignedClientSummary[];
-}
-
-function getInitials(name: string): string {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
-}
-
-function formatJoinedDate(dateStr?: string): string {
-  if (!dateStr) return '—';
-  try {
-    return format(parseISO(dateStr), 'MMM d, yyyy');
-  } catch {
-    return '—';
-  }
-}
-
-const ROLE_LABELS: Record<UserRole, string> = {
-  agency_admin: 'Admin / Manager',
-  team_member: 'Team Member',
-  client: 'Client',
-};
-
-const STATUS_CONFIG: Record<
-  UserStatus,
-  { label: string; badgeClass: string; dotClass: string }
-> = {
-  active: {
-    label: 'Active',
-    badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-    dotClass: 'bg-emerald-500',
-  },
-  invited: {
-    label: 'Invited',
-    badgeClass: 'border-amber-200 bg-amber-50 text-amber-700',
-    dotClass: 'bg-amber-500',
-  },
-  inactive: {
-    label: 'Inactive',
-    badgeClass: 'border-slate-200 bg-slate-100 text-slate-600',
-    dotClass: 'bg-slate-400',
-  },
-};
 
 export default function TeamPage() {
   const currentUser = useAuthStore((state) => state.user);
-  const isAgencyAdmin = currentUser?.role === 'agency_admin';
+  const isSuperAdmin = currentUser?.role === 'super_admin';
+  const isAgencyAdmin =
+    isSuperAdmin || currentUser?.role === 'agency_admin';
   const queryClient = useQueryClient();
 
   const [inviteOpen, setInviteOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [changingRoleId, setChangingRoleId] = useState<string | null>(null);
   const [memberToRemove, setMemberToRemove] = useState<TeamMember | null>(null);
   const [myWorkDraft, setMyWorkDraft] = useState<string | null>(null);
   const [editingWorkMember, setEditingWorkMember] = useState<TeamMember | null>(null);
@@ -185,6 +116,41 @@ export default function TeamPage() {
     },
     onSettled: () => {
       setTogglingId(null);
+    },
+  });
+
+  const updateRoleMutation = useMutation({
+    mutationFn: async ({
+      member,
+      role,
+    }: {
+      member: TeamMember;
+      role: UserRole;
+    }) => {
+      const res = await api.patch(`/team/${member._id}`, { role });
+      return res.data;
+    },
+    onMutate: ({ member }) => {
+      setChangingRoleId(member._id);
+    },
+    onSuccess: (_data, { member, role }) => {
+      queryClient.invalidateQueries({ queryKey: ['team'] });
+      toast.success(`${member.name}'s role updated to ${ROLE_LABELS[role] ?? role}`);
+    },
+    onError: (error: unknown) => {
+      const err = error as {
+        response?: { data?: { error?: string; message?: string } };
+        message?: string;
+      };
+      toast.error(
+        err?.response?.data?.error ||
+          err?.response?.data?.message ||
+          err?.message ||
+          'Failed to update team member role'
+      );
+    },
+    onSettled: () => {
+      setChangingRoleId(null);
     },
   });
 
@@ -279,8 +245,13 @@ export default function TeamPage() {
   });
 
   const members = useMemo(
-    () => (teamQuery.data ?? []).filter((m) => m.role !== 'agency_admin'),
-    [teamQuery.data]
+    () =>
+      (teamQuery.data ?? []).filter((m) =>
+        currentUser?.role === 'super_admin'
+          ? m.role !== 'super_admin'
+          : m.role !== 'super_admin' && m.role !== 'agency_admin'
+      ),
+    [teamQuery.data, currentUser?.role]
   );
 
   const selfMember = useMemo(
@@ -605,270 +576,42 @@ export default function TeamPage() {
         ) : (
           <div className="divide-y divide-slate-100">
             {filteredMembers.map((member) => {
-              const statusInfo = STATUS_CONFIG[member.status] ?? STATUS_CONFIG.active;
-              const assignedClients = member.assignedClients ?? [];
               const isSelf = currentUser?._id === member._id;
-              const canToggle =
-                isAgencyAdmin && member.role === 'team_member' && !isSelf;
-              const isBusy = togglingId === member._id;
-              const nextStatus = member.status === 'inactive' ? 'active' : 'inactive';
-              const isExpanded = Boolean(expandedMembers[member._id]);
+              const canManageMember =
+                !isSelf &&
+                member.role !== 'super_admin' &&
+                (isSuperAdmin ||
+                  (currentUser?.role === 'agency_admin' &&
+                    member.role !== 'agency_admin'));
 
               return (
-                <div key={member._id} className="bg-white transition-colors">
-                  {/* Clickable Card Header (No horizontal scroll) */}
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => toggleExpandMember(member._id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        toggleExpandMember(member._id);
-                      }
-                    }}
-                    className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50/70 sm:px-5"
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                      <Avatar className="h-10 w-10 shrink-0 border border-slate-200">
-                        {member.avatar && (
-                          <AvatarImage src={member.avatar} alt={member.name} />
-                        )}
-                        <AvatarFallback className="bg-blue-50 text-xs font-semibold text-blue-700">
-                          {getInitials(member.name)}
-                        </AvatarFallback>
-                      </Avatar>
-
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="truncate text-sm font-semibold text-slate-900">
-                            {member.name}
-                          </p>
-                          {isSelf && (
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                              You
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {member.profession && (
-                            <Badge
-                              variant="outline"
-                              className="border-indigo-200 bg-indigo-50 px-2 py-0 text-[11px] font-medium text-indigo-700"
-                            >
-                              {member.profession}
-                            </Badge>
-                          )}
-                          <Badge
-                            variant="outline"
-                            className="border-slate-200 bg-slate-50 px-2 py-0 text-[11px] font-medium text-slate-700"
-                          >
-                            {ROLE_LABELS[member.role] ?? member.role}
-                          </Badge>
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              'px-2 py-0 text-[11px] font-medium',
-                              statusInfo.badgeClass
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                'mr-1.5 h-1.5 w-1.5 rounded-full',
-                                statusInfo.dotClass
-                              )}
-                            />
-                            {statusInfo.label}
-                          </Badge>
-                          {member.currentWork && (
-                            <span className="truncate max-w-[260px] text-xs font-medium text-emerald-700">
-                              • Working on: {member.currentWork}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <span
-                      className={cn(
-                        'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-blue-600 transition-transform duration-200 hover:bg-blue-50',
-                        isExpanded && 'rotate-45 text-slate-500'
-                      )}
-                    >
-                      <Plus className="h-5 w-5" />
-                    </span>
-                  </div>
-
-                  {/* Expanded Details Panel */}
-                  {isExpanded && (
-                    <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-4 sm:px-5">
-                      <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-                        <div className="space-y-3 md:col-span-8">
-                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            {/* Assigned Work by Admin */}
-                            <div className="rounded-lg border border-slate-200/80 bg-white p-3">
-                              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                                Assigned Work (By Admin)
-                              </p>
-                              {member.assignedWork ? (
-                                <div className="mt-1 space-y-0.5">
-                                  <p className="text-xs font-medium text-slate-800 whitespace-normal break-words">
-                                    {member.assignedWork}
-                                  </p>
-                                  {member.assignedWorkAt && (
-                                    <p className="text-[11px] text-slate-400">
-                                      Assigned {formatJoinedDate(member.assignedWorkAt)}
-                                    </p>
-                                  )}
-                                </div>
-                              ) : (
-                                <p className="mt-1 text-xs text-slate-400">
-                                  No work assigned
-                                </p>
-                              )}
-                            </div>
-
-                            {/* Current Work by Member */}
-                            <div className="rounded-lg border border-slate-200/80 bg-white p-3">
-                              <div className="flex items-center justify-between gap-2">
-                                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                                  Current Work (By Member)
-                                </p>
-                                {isSelf && (
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => {
-                                      setEditingWorkMember(member);
-                                      setDialogWorkInput(member.currentWork ?? '');
-                                    }}
-                                    className="h-6 border-slate-200 px-2 text-[11px] font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700"
-                                  >
-                                    <Pencil className="mr-1 h-3 w-3" />
-                                    Edit
-                                  </Button>
-                                )}
-                              </div>
-                              {member.currentWork ? (
-                                <div className="mt-1 space-y-0.5">
-                                  <p className="text-xs font-medium text-slate-800 whitespace-normal break-words">
-                                    {member.currentWork}
-                                  </p>
-                                  {member.currentWorkUpdatedAt && (
-                                    <p className="text-[11px] text-slate-400">
-                                      Updated {formatJoinedDate(member.currentWorkUpdatedAt)}
-                                    </p>
-                                  )}
-                                </div>
-                              ) : (
-                                <p className="mt-1 text-xs text-slate-400">
-                                  Not updated yet
-                                </p>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Assigned Clients */}
-                          <div className="rounded-lg border border-slate-200/80 bg-white p-3">
-                            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                              Assigned Clients
-                            </p>
-                            {assignedClients.length === 0 ? (
-                              <p className="mt-1 text-xs text-slate-400">
-                                No clients assigned
-                              </p>
-                            ) : (
-                              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                {assignedClients.map((client) => (
-                                  <Badge
-                                    key={client._id}
-                                    variant="secondary"
-                                    className="bg-slate-100 text-slate-700 font-normal"
-                                  >
-                                    {client.name}
-                                  </Badge>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Meta & Admin Actions */}
-                        <div className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200/80 bg-white p-3.5 md:col-span-4">
-                          <div className="space-y-1.5 text-xs">
-                            <div>
-                              <span className="text-slate-400">Joined:</span>{' '}
-                              <span className="font-semibold text-slate-800">
-                                {formatJoinedDate(member.createdAt)}
-                              </span>
-                            </div>
-                            <div>
-                              <span className="text-slate-400">Profession:</span>{' '}
-                              <span className="font-semibold text-slate-800">
-                                {member.profession || 'Not specified'}
-                              </span>
-                            </div>
-                          </div>
-
-                          {canToggle && (
-                            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-2.5">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  setAssigningWorkMember(member);
-                                  setAssignWorkInput(member.assignedWork ?? '');
-                                }}
-                                className="h-8 border-blue-200 text-xs font-medium text-blue-700 hover:bg-blue-50"
-                              >
-                                <ClipboardList className="mr-1.5 h-3.5 w-3.5" />
-                                Assign Work
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                disabled={isBusy}
-                                onClick={() =>
-                                  toggleStatusMutation.mutate({ member, nextStatus })
-                                }
-                                className={cn(
-                                  'h-8 text-xs font-medium',
-                                  nextStatus === 'active'
-                                    ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
-                                    : 'border-slate-200 text-slate-700 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-200'
-                                )}
-                              >
-                                {isBusy ? (
-                                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                                ) : nextStatus === 'active' ? (
-                                  <UserCheck className="mr-1.5 h-3.5 w-3.5" />
-                                ) : (
-                                  <UserMinus className="mr-1.5 h-3.5 w-3.5" />
-                                )}
-                                {nextStatus === 'active' ? 'Activate' : 'Deactivate'}
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                disabled={removeMutation.isPending}
-                                onClick={() => setMemberToRemove(member)}
-                                className="h-8 border-rose-200 text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                              >
-                                <Trash2 className="mr-1 h-3.5 w-3.5" />
-                                Remove
-                              </Button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                <TeamMemberCard
+                  key={member._id}
+                  member={member}
+                  isSelf={isSelf}
+                  isSuperAdmin={isSuperAdmin}
+                  canManageMember={canManageMember}
+                  isExpanded={Boolean(expandedMembers[member._id])}
+                  isBusy={togglingId === member._id}
+                  isRoleBusy={changingRoleId === member._id}
+                  isRemoving={removeMutation.isPending}
+                  onToggleExpand={() => toggleExpandMember(member._id)}
+                  onEditCurrentWork={() => {
+                    setEditingWorkMember(member);
+                    setDialogWorkInput(member.currentWork ?? '');
+                  }}
+                  onAssignWork={() => {
+                    setAssigningWorkMember(member);
+                    setAssignWorkInput(member.assignedWork ?? '');
+                  }}
+                  onChangeRole={(role) =>
+                    updateRoleMutation.mutate({ member, role })
+                  }
+                  onToggleStatus={(nextStatus) =>
+                    toggleStatusMutation.mutate({ member, nextStatus })
+                  }
+                  onRequestRemove={() => setMemberToRemove(member)}
+                />
               );
             })}
           </div>
@@ -877,151 +620,34 @@ export default function TeamPage() {
 
       <InviteTeamDialog open={inviteOpen} onOpenChange={setInviteOpen} />
 
-      <Dialog
-        open={!!assigningWorkMember}
-        onOpenChange={(open) => {
-          if (!open) setAssigningWorkMember(null);
-        }}
-      >
-        <DialogContent className="sm:max-w-md border-slate-200 bg-white">
-          <DialogHeader>
-            <DialogTitle className="text-base font-semibold text-slate-900">
-              Assign Work to {assigningWorkMember?.name}
-            </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              Assign a task or work instruction for this team member (e.g. &quot;Edit 2 reels for Jho&quot;).
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!assigningWorkMember) return;
-              assignWorkMutation.mutate({
-                memberId: assigningWorkMember._id,
-                assignedWork: assignWorkInput,
-              });
-            }}
-            className="space-y-4"
-          >
-            <Input
-              value={assignWorkInput}
-              onChange={(e) => setAssignWorkInput(e.target.value)}
-              placeholder="e.g. Jho company ki reel video edit karni hai"
-              disabled={assignWorkMutation.isPending}
-              className="border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
-            />
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setAssigningWorkMember(null)}
-                disabled={assignWorkMutation.isPending}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={assignWorkMutation.isPending}
-                className="bg-blue-600 text-white hover:bg-blue-700"
-              >
-                {assignWorkMutation.isPending ? 'Assigning...' : 'Assign Work'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <AssignWorkDialog
+        member={assigningWorkMember}
+        value={assignWorkInput}
+        isPending={assignWorkMutation.isPending}
+        onChange={setAssignWorkInput}
+        onClose={() => setAssigningWorkMember(null)}
+        onSubmit={(memberId, assignedWork) =>
+          assignWorkMutation.mutate({ memberId, assignedWork })
+        }
+      />
 
-      <Dialog
-        open={!!editingWorkMember}
-        onOpenChange={(open) => {
-          if (!open) setEditingWorkMember(null);
-        }}
-      >
-        <DialogContent className="sm:max-w-md border-slate-200 bg-white">
-          <DialogHeader>
-            <DialogTitle className="text-base font-semibold text-slate-900">
-              Update Current Work
-            </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              Write what you are currently working on so your admin can see your progress.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!editingWorkMember) return;
-              updateWorkMutation.mutate({
-                memberId: editingWorkMember._id,
-                currentWork: dialogWorkInput,
-              });
-            }}
-            className="space-y-4"
-          >
-            <Input
-              value={dialogWorkInput}
-              onChange={(e) => setDialogWorkInput(e.target.value)}
-              placeholder="e.g. Video edit kar raha hu for Jho"
-              disabled={updateWorkMutation.isPending}
-              className="border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
-            />
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setEditingWorkMember(null)}
-                disabled={updateWorkMutation.isPending}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={updateWorkMutation.isPending}
-                className="bg-blue-600 text-white hover:bg-blue-700"
-              >
-                {updateWorkMutation.isPending ? 'Saving...' : 'Save'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <EditCurrentWorkDialog
+        member={editingWorkMember}
+        value={dialogWorkInput}
+        isPending={updateWorkMutation.isPending}
+        onChange={setDialogWorkInput}
+        onClose={() => setEditingWorkMember(null)}
+        onSubmit={(memberId, currentWork) =>
+          updateWorkMutation.mutate({ memberId, currentWork })
+        }
+      />
 
-      <AlertDialog
-        open={!!memberToRemove}
-        onOpenChange={(open) => {
-          if (!open) setMemberToRemove(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove team member?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently remove{' '}
-              <span className="font-semibold text-slate-900">
-                {memberToRemove?.name}
-              </span>{' '}
-              from your agency and unassign them from all clients. This action
-              cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={removeMutation.isPending}>
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={removeMutation.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                if (memberToRemove) {
-                  removeMutation.mutate(memberToRemove);
-                }
-              }}
-              className="bg-rose-600 text-white hover:bg-rose-700"
-            >
-              {removeMutation.isPending ? 'Removing...' : 'Remove Member'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <RemoveMemberDialog
+        member={memberToRemove}
+        isPending={removeMutation.isPending}
+        onClose={() => setMemberToRemove(null)}
+        onConfirm={(member) => removeMutation.mutate(member)}
+      />
     </div>
   );
 }

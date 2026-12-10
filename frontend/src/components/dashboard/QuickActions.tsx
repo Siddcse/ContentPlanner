@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { BarChart3, Calendar, PenSquare, Share2 } from 'lucide-react';
+import { useAuthStore } from '@/store/authStore';
+import { isManager } from '@/utils/permissions';
 import { cn } from '@/utils/cn';
 
 const ACTIONS = [
@@ -22,6 +24,7 @@ const ACTIONS = [
     href: '/platforms',
     icon: Share2,
     primary: false,
+    hideForManager: true,
   },
   {
     label: 'Reports & Analytics',
@@ -32,9 +35,14 @@ const ACTIONS = [
 ];
 
 export function QuickActions() {
+  const userRole = useAuthStore((state) => state.user?.role);
+  const visibleActions = ACTIONS.filter(
+    (action) => !(action.hideForManager && isManager(userRole))
+  );
+
   return (
     <div className="flex flex-wrap items-center gap-2.5">
-      {ACTIONS.map((action) => {
+      {visibleActions.map((action) => {
         const Icon = action.icon;
         return (
           <Link

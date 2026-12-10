@@ -1,5 +1,6 @@
 const { SocialAccount, Client } = require('../models');
 const ApiError = require('../utils/ApiError');
+const { isAdminRole } = require('../constants/roles');
 
 /**
  * Get social accounts for an agency, optionally filtered by clientId.
@@ -7,7 +8,7 @@ const ApiError = require('../utils/ApiError');
 const getSocialAccounts = async (agencyId, clientId, user = null) => {
   const query = { agencyId };
 
-  if (user?.role === 'team_member') {
+  if (user && !isAdminRole(user.role)) {
     const assignedClients = await Client.find({
       agencyId,
       assignedMembers: user._id,

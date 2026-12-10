@@ -3,6 +3,47 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
 let io = null;
+// Map<agencyId, Map<userId, connectionCount>>
+const agencyOnlineUsers = new Map();
+
+const getOnlineUserIds = (agencyId) => {
+  if (!agencyId) return [];
+  const agencyMap = agencyOnlineUsers.get(agencyId.toString());
+  if (!agencyMap) return [];
+  return Array.from(agencyMap.keys());
+};
+
+const addOnlineUser = (agencyId, userId) => {
+  if (!agencyId || !userId) return false;
+  const aKey = agencyId.toString();
+  const uKey = userId.toString();
+  let agencyMap = agencyOnlineUsers.get(aKey);
+  if (!agencyMap) {
+    agencyMap = new Map();
+    agencyOnlineUsers.set(aKey, agencyMap);
+  }
+  const prev = agencyMap.get(uKey) || 0;
+  agencyMap.set(uKey, prev + 1);
+  return prev === 0;
+};
+
+const removeOnlineUser = (agencyId, userId) => {
+  if (!agencyId || !userId) return false;
+  const aKey = agencyId.toString();
+  const uKey = userId.toString();
+  const agencyMap = agencyOnlineUsers.get(aKey);
+  if (!agencyMap) return false;
+  const prev = agencyMap.get(uKey) || 0;
+  if (prev <= 1) {
+    agencyMap.delete(uKey);
+    if (agencyMap.size === 0) {
+      agencyOnlineUsers.delete(aKey);
+    }
+    return true;
+  }
+  agencyMap.set(uKey, prev - 1);
+  return false;
+};
 
 /**
  * Parse a specific cookie value from a raw Cookie header string.
@@ -61,7 +102,24 @@ const initSocket = (httpServer) => {
     }
     if (socket.agencyId) {
       socket.join(`agency:${socket.agencyId}`);
+      const becameOnline = addOnlineUser(socket.agencyId, socket.userId);
+      if (becameOnline) {
+        emitToAgency(socket.agencyId, 'presence:update', {
+          onlineUserIds: getOnlineUserIds(socket.agencyId),
+        });
+      }
     }
+
+    socket.on('disconnect', () => {
+      if (socket.agencyId && socket.userId) {
+        const wentOffline = removeOnlineUser(socket.agencyId, socket.userId);
+        if (wentOffline) {
+          emitToAgency(socket.agencyId, 'presence:update', {
+            onlineUserIds: getOnlineUserIds(socket.agencyId),
+          });
+        }
+      }
+    });
   });
 
   return io;
@@ -98,4 +156,5 @@ module.exports = {
   getIO,
   emitToUser,
   emitToAgency,
+  getOnlineUserIds,
 };

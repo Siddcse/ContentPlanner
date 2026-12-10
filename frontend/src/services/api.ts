@@ -125,6 +125,14 @@ export const postsApi = {
     const res = await api.post('/posts/permanent-delete', { ids });
     return res.data;
   },
+  bulkReassignPosts: async (payload: {
+    ids?: string[];
+    fromUserId?: string;
+    toUserId: string;
+  }) => {
+    const res = await api.post('/posts/bulk-reassign', payload);
+    return res.data;
+  },
   updatePostStatus: async (id: string, status: string) => {
     const res = await api.patch(`/posts/${id}/status`, { status });
     return res.data;
@@ -340,6 +348,14 @@ export const importsApi = {
     const res = await api.get('/imports/batches', { params });
     return res.data;
   },
+  getProfiles: async () => {
+    const res = await api.get('/imports/profiles');
+    return res.data;
+  },
+  deleteProfile: async (id: string) => {
+    const res = await api.delete(`/imports/profiles/${id}`);
+    return res.data;
+  },
 };
 
 // Employee Workspace & Admin Work Monitoring
@@ -354,6 +370,17 @@ export const workApi = {
   },
   submitTask: async (postId: string, data: Record<string, unknown>) => {
     const res = await api.post(`/work/tasks/${postId}/submit`, data);
+    return res.data;
+  },
+  controlTimer: async (
+    postId: string,
+    action: 'start' | 'pause' | 'resume' | 'stop'
+  ) => {
+    const res = await api.post(`/work/tasks/${postId}/timer`, { action });
+    return res.data;
+  },
+  getLiveFeed: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/work/live-feed', { params });
     return res.data;
   },
   getMonitoring: async (params?: Record<string, unknown>) => {

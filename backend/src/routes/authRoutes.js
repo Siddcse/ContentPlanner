@@ -33,8 +33,10 @@ router.get('/me', protect, getMe);
 router.put('/profile', protect, updateProfile);
 router.put('/password', protect, changePassword);
 
-// Agency admin only
-router.post('/invite-team', protect, authorize('agency_admin'), inviteTeamMember);
-router.post('/invite-client', protect, authorize('agency_admin'), inviteClient);
+const { ADMIN_ROLES } = require('../constants/roles');
+
+// Agency admin / super admin only
+router.post('/invite-team', protect, authorize(...ADMIN_ROLES), inviteTeamMember);
+router.post('/invite-client', protect, authorize(...ADMIN_ROLES), inviteClient);
 
 module.exports = router;

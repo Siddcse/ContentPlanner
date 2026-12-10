@@ -4,7 +4,8 @@ const catchAsync = require('../utils/catchAsync');
 const getComments = catchAsync(async (req, res) => {
   const comments = await commentService.getComments(
     req.params.postId,
-    req.user.agencyId
+    req.user.agencyId,
+    req.user
   );
 
   res.status(200).json({
@@ -18,7 +19,8 @@ const createComment = catchAsync(async (req, res) => {
     req.body,
     req.params.postId,
     req.user._id,
-    req.user.agencyId
+    req.user.agencyId,
+    req.user
   );
 
   res.status(201).json({

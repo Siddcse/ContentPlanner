@@ -103,7 +103,8 @@ const resetPassword = catchAsync(async (req, res, next) => {
 const inviteTeamMember = catchAsync(async (req, res, next) => {
   const user = await authService.inviteTeamMember(
     req.body,
-    req.user.agencyId
+    req.user.agencyId,
+    req.user
   );
 
   res.status(201).json({

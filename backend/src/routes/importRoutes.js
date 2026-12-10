@@ -25,25 +25,39 @@ const htmlUpload = multer({
   },
 });
 
+const { MANAGEMENT_ROLES, AGENCY_ROLES } = require('../constants/roles');
+
 router.use(protect, ensureAgencyAccess);
 
 router.post(
   '/parse',
-  authorize('agency_admin'),
+  authorize(...MANAGEMENT_ROLES),
   htmlUpload.single('file'),
   importController.parseHtml
 );
 
 router.post(
   '/confirm',
-  authorize('agency_admin'),
+  authorize(...MANAGEMENT_ROLES),
   importController.confirmImport
 );
 
 router.get(
   '/batches',
-  authorize('agency_admin', 'team_member'),
+  authorize(...AGENCY_ROLES),
   importController.getBatches
+);
+
+router.get(
+  '/profiles',
+  authorize(...MANAGEMENT_ROLES),
+  importController.getProfiles
+);
+
+router.delete(
+  '/profiles/:id',
+  authorize(...MANAGEMENT_ROLES),
+  importController.deleteProfile
 );
 
 module.exports = router;

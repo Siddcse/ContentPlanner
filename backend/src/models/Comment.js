@@ -21,6 +21,10 @@ const CommentSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    isInternal: {
+      type: Boolean,
+      default: false,
+    },
     parentCommentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Comment',

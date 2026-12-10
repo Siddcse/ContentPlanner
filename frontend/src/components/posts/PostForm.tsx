@@ -42,7 +42,15 @@ import { CONTENT_CATEGORIES, PLATFORMS, POST_STATUSES, STAGE_OPTIONS } from '@/u
 import { cn } from '@/utils/cn';
 import { extractErrorMessage } from '@/components/posts/postHelpers';
 
-const PLATFORM_VALUES = ['instagram', 'facebook', 'linkedin', 'twitter', 'youtube'] as const;
+const PLATFORM_VALUES = [
+  'instagram',
+  'facebook',
+  'linkedin',
+  'twitter',
+  'pinterest',
+  'youtube',
+  'other',
+] as const;
 const STATUS_VALUES = [
   'idea',
   'planned',
@@ -122,8 +130,10 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
   const router = useRouter();
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((state) => state.user);
-  const isTeamMember = currentUser?.role === 'team_member';
+  const isTeamMember =
+    currentUser?.role === 'editor_designer' || currentUser?.role === 'team_member';
   const isEditing = Boolean(initialData?._id);
+  const isWorkerEditing = isTeamMember && isEditing;
 
   const clientsQuery = useQuery<ApiResponse<Client[]>>({
     queryKey: ['clients', 'plan-options'],
@@ -157,7 +167,7 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
           initialData?.platforms?.filter((p): p is (typeof PLATFORM_VALUES)[number] =>
             PLATFORM_VALUES.includes(p as (typeof PLATFORM_VALUES)[number])
           ) ?? [];
-        return filtered.length > 0 ? filtered : ['instagram'];
+        return filtered;
       })(),
       category: initialData?.category || 'General',
       contentPillar: initialData?.contentPillar ?? '',
@@ -187,7 +197,7 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
             initialData.platforms?.filter((p): p is (typeof PLATFORM_VALUES)[number] =>
               PLATFORM_VALUES.includes(p as (typeof PLATFORM_VALUES)[number])
             ) ?? [];
-          return filtered.length > 0 ? filtered : ['instagram'];
+          return filtered;
         })(),
         category: initialData.category || 'General',
         contentPillar: initialData.contentPillar ?? '',
@@ -284,45 +294,53 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
     const current = selectedPlatforms ?? [];
     const exists = current.includes(platform);
     if (exists) {
-      if (current.length === 1) {
-        toast.error('At least one platform must be selected');
-        return;
-      }
       setValue(
         'platforms',
         current.filter((p) => p !== platform),
-        { shouldValidate: true }
+        { shouldValidate: true, shouldDirty: true }
       );
     } else {
-      setValue('platforms', [...current, platform], { shouldValidate: true });
+      setValue('platforms', [...current, platform], {
+        shouldValidate: true,
+        shouldDirty: true,
+      });
     }
+  };
+
+  const clearPlatforms = () => {
+    setValue('platforms', [], { shouldValidate: true, shouldDirty: true });
   };
 
   const onSubmit = async (values: ContentPlanFormValues) => {
     try {
-      const payload: Record<string, unknown> = {
-        title: values.title.trim(),
-        clientId: values.clientId || null,
-        description: values.description?.trim() ?? '',
-        platforms:
-          values.platforms && values.platforms.length > 0
-            ? values.platforms
-            : ['instagram'],
-        category: values.category,
-        contentPillar: values.contentPillar?.trim() ?? '',
-        contentPillarSubtype: values.contentPillarSubtype?.trim() ?? '',
-        contentFormat: values.contentFormat?.trim() ?? '',
-        contentCopy: values.contentCopy?.trim() ?? '',
-        deptLead: values.deptLead?.trim() ?? '',
-        stage: values.stage?.trim() ?? '',
-        liveUrl: values.liveUrl?.trim() ?? '',
-        status: values.status as PostStatus,
-        notes: values.notes?.trim() ?? '',
-        scheduledDate: values.scheduledDate || null,
-        scheduledEndDate: values.scheduledEndDate || null,
-        goLiveDate: values.goLiveDate || null,
-        assignedTo: values.assignedTo || null,
-      };
+      const payload: Record<string, unknown> =
+        isTeamMember && isEditing
+          ? {
+              contentCopy: values.contentCopy?.trim() ?? '',
+              stage: values.stage?.trim() ?? '',
+              liveUrl: values.liveUrl?.trim() ?? '',
+              notes: values.notes?.trim() ?? '',
+            }
+          : {
+              title: values.title.trim(),
+              clientId: values.clientId || null,
+              description: values.description?.trim() ?? '',
+              platforms: values.platforms ?? [],
+              category: values.category,
+              contentPillar: values.contentPillar?.trim() ?? '',
+              contentPillarSubtype: values.contentPillarSubtype?.trim() ?? '',
+              contentFormat: values.contentFormat?.trim() ?? '',
+              contentCopy: values.contentCopy?.trim() ?? '',
+              deptLead: values.deptLead?.trim() ?? '',
+              stage: values.stage?.trim() ?? '',
+              liveUrl: values.liveUrl?.trim() ?? '',
+              status: values.status as PostStatus,
+              notes: values.notes?.trim() ?? '',
+              scheduledDate: values.scheduledDate || null,
+              scheduledEndDate: values.scheduledEndDate || null,
+              goLiveDate: values.goLiveDate || null,
+              assignedTo: values.assignedTo || null,
+            };
 
       if (isEditing && initialData?._id) {
         await postsApi.updatePost(initialData._id, payload);
@@ -351,6 +369,13 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
 
   return (
     <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6">
+      {isWorkerEditing && (
+        <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs text-blue-800">
+          You can update <strong>Stage</strong>, <strong>Content Copy</strong>,{' '}
+          <strong>Live URL</strong>, and <strong>Remarks / Notes</strong>. Plan details,
+          schedule dates, platforms, and status are managed by Managers/Admins.
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left Column: Core Content Plan Details */}
         <div className="space-y-6 lg:col-span-8">
@@ -373,6 +398,7 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                 <Input
                   id="title"
                   placeholder="e.g., Medical Day — Ending AIDS starts with access"
+                  disabled={isWorkerEditing}
                   {...register('title')}
                   className={cn(errors.title && 'border-rose-400 focus-visible:ring-rose-400')}
                 />
@@ -381,28 +407,17 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                 )}
               </div>
 
-              {/* C & D: Content Goal & Target Audience */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="contentPillar" className="text-sm font-medium text-slate-700">
-                    Content Goal
-                  </Label>
-                  <Input
-                    id="contentPillar"
-                    placeholder="e.g., Awareness, Engagement, Leads & Bookings"
-                    {...register('contentPillar')}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="contentPillarSubtype" className="text-sm font-medium text-slate-700">
-                    Target Audience
-                  </Label>
-                  <Input
-                    id="contentPillarSubtype"
-                    placeholder="e.g., Brides & Wedding Planners, Ages 25-40"
-                    {...register('contentPillarSubtype')}
-                  />
-                </div>
+              {/* C: Content Goal */}
+              <div className="space-y-1.5">
+                <Label htmlFor="contentPillar" className="text-sm font-medium text-slate-700">
+                  Content Goal
+                </Label>
+                <Input
+                  id="contentPillar"
+                  placeholder="e.g., Awareness, Engagement, Leads & Bookings"
+                  disabled={isWorkerEditing}
+                  {...register('contentPillar')}
+                />
               </div>
 
               {/* E & H: Content Type / Format & Stage */}
@@ -414,6 +429,7 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                   <Input
                     id="contentFormat"
                     placeholder="e.g., Static 1080×1440, Reel 9:16, Carousel"
+                    disabled={isWorkerEditing}
                     {...register('contentFormat')}
                   />
                 </div>
@@ -441,6 +457,52 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                 </div>
               </div>
 
+              {/* Target Platforms (Multi-select + None + Other) */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="text-sm font-medium text-slate-700">
+                    Target Platforms
+                  </Label>
+                  <span className="text-[11px] text-slate-400">
+                    Select one, multiple, Other, or None
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={isWorkerEditing}
+                    onClick={clearPlatforms}
+                    className={cn(
+                      'inline-flex h-8 items-center rounded-lg border px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+                      (selectedPlatforms ?? []).length === 0
+                        ? 'border-slate-900 bg-slate-900 text-white shadow-2xs'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    )}
+                  >
+                    None (No Platform)
+                  </button>
+                  {PLATFORMS.map((platform) => {
+                    const active = (selectedPlatforms ?? []).includes(platform.value);
+                    return (
+                      <button
+                        key={platform.value}
+                        type="button"
+                        disabled={isWorkerEditing}
+                        onClick={() => togglePlatform(platform.value)}
+                        className={cn(
+                          'inline-flex h-8 items-center rounded-lg border px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+                          active
+                            ? 'border-blue-600 bg-blue-600 text-white shadow-2xs'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        )}
+                      >
+                        {platform.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Description / Topic */}
               <div className="space-y-1.5">
                 <Label htmlFor="description" className="text-sm font-medium text-slate-700">
@@ -449,6 +511,7 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                 <Textarea
                   id="description"
                   rows={3}
+                  disabled={isWorkerEditing}
                   placeholder="Outline the key message, talking points, or campaign goal..."
                   {...register('description')}
                 />
@@ -519,6 +582,7 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                   render={({ field }) => (
                     <Select
                       value={field.value || 'none'}
+                      disabled={isWorkerEditing}
                       onValueChange={(val) => field.onChange(val === 'none' ? '' : val)}
                     >
                       <SelectTrigger className="w-full">
@@ -568,7 +632,7 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                   name="status"
                   control={control}
                   render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
+                    <Select value={field.value} disabled={isTeamMember} onValueChange={field.onChange}>
                       <SelectTrigger className="w-full">
                         <SelectValue>{selectedStatusLabel}</SelectValue>
                       </SelectTrigger>
@@ -594,7 +658,7 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                   name="category"
                   control={control}
                   render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
+                    <Select value={field.value} disabled={isWorkerEditing} onValueChange={field.onChange}>
                       <SelectTrigger>
                         <SelectValue placeholder="Select category" />
                       </SelectTrigger>
@@ -615,7 +679,7 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                 <Label htmlFor="scheduledDate" className="text-sm font-medium text-slate-700">
                   Start Date
                 </Label>
-                <Input id="scheduledDate" type="date" {...register('scheduledDate')} />
+                <Input id="scheduledDate" type="date" disabled={isWorkerEditing} {...register('scheduledDate')} />
               </div>
 
               {/* Ending Date */}
@@ -626,6 +690,7 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                 <Input
                   id="scheduledEndDate"
                   type="date"
+                  disabled={isWorkerEditing}
                   min={watch('scheduledDate') || undefined}
                   {...register('scheduledEndDate')}
                 />
@@ -649,7 +714,7 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                     </span>
                   )}
                 </div>
-                <Input id="goLiveDate" type="date" {...register('goLiveDate')} />
+                <Input id="goLiveDate" type="date" disabled={isWorkerEditing} {...register('goLiveDate')} />
               </div>
 
               {/* Assigned Team Member */}
@@ -664,13 +729,16 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                   render={({ field }) => (
                     <Select
                       value={field.value || 'unassigned'}
+                      disabled={isTeamMember}
                       onValueChange={(val) => field.onChange(val === 'unassigned' ? '' : val)}
                     >
                       <SelectTrigger className="w-full">
                         <SelectValue>{selectedAssigneeLabel}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="unassigned">Unassigned</SelectItem>
+                        {!isTeamMember && (
+                          <SelectItem value="unassigned">Unassigned</SelectItem>
+                        )}
                         {isTeamMember && currentUser ? (
                           <SelectItem value={currentUser._id}>
                             {currentUser.name} (Self)

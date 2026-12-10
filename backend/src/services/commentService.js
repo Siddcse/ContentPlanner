@@ -4,7 +4,7 @@ const ApiError = require('../utils/ApiError');
 /**
  * Get all comments for a post, scoped to agency.
  */
-const getComments = async (postId, agencyId) => {
+const getComments = async (postId, agencyId, user = null) => {
   // Verify post belongs to agency
   const post = await Post.findOne({ _id: postId, agencyId });
 
@@ -12,11 +12,18 @@ const getComments = async (postId, agencyId) => {
     throw new ApiError('Post not found', 404);
   }
 
-  const comments = await Comment.find({ postId, agencyId, parentCommentId: null })
-    .populate('userId', 'name email avatar')
+  const isClient = user?.role === 'client';
+  const commentFilter = { postId, agencyId, parentCommentId: null };
+  if (isClient) {
+    commentFilter.isInternal = { $ne: true };
+  }
+
+  const comments = await Comment.find(commentFilter)
+    .populate('userId', 'name email avatar role')
     .populate({
       path: 'replies',
-      populate: { path: 'userId', select: 'name email avatar' },
+      ...(isClient ? { match: { isInternal: { $ne: true } } } : {}),
+      populate: { path: 'userId', select: 'name email avatar role' },
     })
     .sort('createdAt');
 
@@ -26,7 +33,7 @@ const getComments = async (postId, agencyId) => {
 /**
  * Create a comment on a post.
  */
-const createComment = async (data, postId, userId, agencyId) => {
+const createComment = async (data, postId, userId, agencyId, user = null) => {
   // Verify post belongs to agency
   const post = await Post.findOne({ _id: postId, agencyId });
 
@@ -34,14 +41,16 @@ const createComment = async (data, postId, userId, agencyId) => {
     throw new ApiError('Post not found', 404);
   }
 
+  const isClient = user?.role === 'client';
   const comment = await Comment.create({
     ...data,
+    isInternal: isClient ? false : Boolean(data.isInternal),
     postId,
     userId,
     agencyId,
   });
 
-  const populated = await comment.populate('userId', 'name email avatar');
+  const populated = await comment.populate('userId', 'name email avatar role');
 
   return populated;
 };

@@ -1,0 +1,415 @@
+/**
+ * Strategy C: AI-based extraction fallback for unstructured or complex HTML calendars.
+ * Uses GEMINI_API_KEY or OPENAI_API_KEY from environment variables.
+ * Supports multi-chunk extraction, partial JSON recovery, and deduplication.
+ * Never invents missing values; validates returned JSON strictly.
+ */
+
+const DEFAULT_CHUNK_SIZE = 35000;
+const AI_REQUEST_TIMEOUT_MS = 45000;
+
+const buildPrompt = (chunkText, chunkIndex = 0, totalChunks = 1) => `Extract all social media content calendar posts from the following HTML content${
+  totalChunks > 1 ? ` (chunk ${chunkIndex + 1} of ${totalChunks})` : ''
+}.
+Return ONLY valid JSON with this exact shape (no markdown, no explanation):
+{
+  "plan": {
+    "brandName": "",
+    "campaignName": "",
+    "dateRange": "",
+    "strategyGoals": "",
+    "postingFrequency": "",
+    "contentPillars": [],
+    "weeklyThemes": []
+  },
+  "posts": [
+    {
+      "title": "",
+      "scheduledDate": "YYYY-MM-DD or empty string if missing",
+      "scheduledEndDate": "YYYY-MM-DD or empty string if missing",
+      "contentFormat": "One of: Reel, Carousel, Static, Story, Video, or empty string",
+      "contentPillar": "Content Goal / Pillar",
+      "contentPillarSubtype": "Target Audience / Subtype if present",
+      "stage": "Workflow stage if present, else empty string",
+      "platforms": "Comma-separated from: Instagram, Facebook, LinkedIn, Twitter, Pinterest, YouTube, Other",
+      "description": "Brief / Description",
+      "caption": "Post caption / copy without inventing text",
+      "hashtags": ["#tag1"],
+      "shotList": "Shot list / visual direction if present",
+      "onScreenText": "On-screen text / hook if present",
+      "cta": "Call to action if present",
+      "weekLabel": "Week label if present",
+      "notes": "Any additional production/editorial notes"
+    }
+  ]
+}
+Rules:
+- Extract EVERY scheduled post or content calendar entry present in this content.
+- Do NOT extract navigation menus, comparison tables, production checklists, or general rules as posts.
+- Do NOT invent or fabricate missing dates, captions, hashtags, or other fields; leave unavailable fields as "" or [].
+- Preserve all dates, titles, captions, shot lists, and CTAs accurately.
+
+CONTENT:
+${chunkText}`;
+
+const cleanJsonEnvelope = (raw = '') =>
+  String(raw)
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+
+/**
+ * Attempt to recover complete post objects from a truncated JSON response.
+ */
+const recoverPartialPostsFromJson = (raw = '') => {
+  const cleaned = cleanJsonEnvelope(raw);
+  const postsMatch = cleaned.match(/"posts"\s*:\s*\[([\s\S]*)/);
+  if (!postsMatch) return null;
+
+  const arrayBody = postsMatch[1];
+  const recovered = [];
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  let objStart = -1;
+
+  for (let i = 0; i < arrayBody.length; i++) {
+    const ch = arrayBody[i];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (ch === '\\' && inString) {
+      escaped = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      continue;
+    }
+    if (inString) continue;
+
+    if (ch === '{') {
+      if (depth === 0) objStart = i;
+      depth++;
+    } else if (ch === '}') {
+      depth--;
+      if (depth === 0 && objStart !== -1) {
+        const candidate = arrayBody.slice(objStart, i + 1);
+        try {
+          const parsedObj = JSON.parse(candidate);
+          if (parsedObj && typeof parsedObj === 'object') {
+            recovered.push(parsedObj);
+          }
+        } catch {
+          // Skip malformed object
+        }
+        objStart = -1;
+      }
+    }
+  }
+
+  return recovered.length > 0 ? { plan: null, posts: recovered, partial: true } : null;
+};
+
+const parseJsonFromText = (raw = '') => {
+  const cleaned = cleanJsonEnvelope(raw);
+  try {
+    return { ...JSON.parse(cleaned), partial: false };
+  } catch (err) {
+    const recovered = recoverPartialPostsFromJson(cleaned);
+    if (recovered) return recovered;
+    throw new Error(`Malformed AI JSON response: ${err.message}`);
+  }
+};
+
+const extractErrorDetail = async (res) => {
+  try {
+    const body = await res.json();
+    return body?.error?.message || body?.message || '';
+  } catch {
+    return '';
+  }
+};
+
+const extractWithGemini = async (prompt, apiKey) => {
+  const configuredModel = process.env.GEMINI_MODEL;
+  const modelsToTry = configuredModel
+    ? [configuredModel]
+    : ['gemini-2.5-flash', 'gemini-2.0-flash'];
+
+  let lastError = null;
+  for (let idx = 0; idx < modelsToTry.length; idx++) {
+    const model = modelsToTry[idx];
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    let res;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
+        }),
+      });
+    } catch (err) {
+      if (err.name === 'TimeoutError' || err.name === 'AbortError') {
+        throw new Error('Gemini API request timed out');
+      }
+      throw new Error(`Gemini network error: ${err.message}`);
+    }
+
+    if (res.status === 429) {
+      throw new Error('Gemini API rate limit exceeded (429). Please retry shortly.');
+    }
+
+    if (!res.ok) {
+      const detail = await extractErrorDetail(res);
+      lastError = new Error(
+        `Gemini API error (${res.status})${detail ? `: ${detail}` : ''}`
+      );
+      // Retry next fallback model only if model is unavailable (404) and we have another candidate
+      if (res.status === 404 && idx < modelsToTry.length - 1) {
+        continue;
+      }
+      throw lastError;
+    }
+
+    const json = await res.json();
+    const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    if (!text) {
+      throw new Error('Gemini returned an empty response');
+    }
+    return parseJsonFromText(text);
+  }
+
+  throw lastError || new Error('Gemini API request failed');
+};
+
+const extractWithOpenAI = async (prompt, apiKey) => {
+  const model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
+  let res;
+  try {
+    res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
+      body: JSON.stringify({
+        model,
+        temperature: 0.1,
+        response_format: { type: 'json_object' },
+        messages: [{ role: 'user', content: prompt }],
+      }),
+    });
+  } catch (err) {
+    if (err.name === 'TimeoutError' || err.name === 'AbortError') {
+      throw new Error('OpenAI API request timed out');
+    }
+    throw new Error(`OpenAI network error: ${err.message}`);
+  }
+
+  if (res.status === 429) {
+    throw new Error('OpenAI API rate limit exceeded (429). Please retry shortly.');
+  }
+  if (!res.ok) {
+    const detail = await extractErrorDetail(res);
+    throw new Error(`OpenAI API error (${res.status})${detail ? `: ${detail}` : ''}`);
+  }
+
+  const json = await res.json();
+  const text = json?.choices?.[0]?.message?.content || '';
+  if (!text) {
+    throw new Error('OpenAI returned an empty response');
+  }
+  return parseJsonFromText(text);
+};
+
+const normalizeAiPost = (p) => {
+  const hashtagsVal = Array.isArray(p.hashtags)
+    ? p.hashtags.map((h) => String(h || '').trim()).filter(Boolean).join(' ')
+    : String(p.hashtags || '');
+
+  const rawPlatforms = p.platforms ?? p.platform ?? '';
+  const platformsVal = Array.isArray(rawPlatforms)
+    ? rawPlatforms.map((pl) => String(pl || '').trim()).filter(Boolean).join(', ')
+    : String(rawPlatforms);
+
+  return {
+    title: String(p.title || '').trim(),
+    scheduledDate: String(p.scheduledDate || p.date || '').trim(),
+    scheduledEndDate: String(p.scheduledEndDate || p.endDate || '').trim(),
+    contentFormat: String(p.contentFormat || p.format || '').trim(),
+    contentPillar: String(p.contentPillar || p.pillar || p.contentGoal || '').trim(),
+    contentPillarSubtype: String(p.contentPillarSubtype || p.audience || '').trim(),
+    stage: String(p.stage || '').trim(),
+    platforms: platformsVal.trim(),
+    description: String(p.description || '').trim(),
+    caption: String(p.caption || '').trim(),
+    hashtags: hashtagsVal.trim(),
+    shotList: String(p.shotList || '').trim(),
+    onScreenText: String(p.onScreenText || '').trim(),
+    cta: String(p.cta || '').trim(),
+    weekLabel: String(p.weekLabel || '').trim(),
+    notes: String(p.notes || '').trim(),
+  };
+};
+
+const mergeAndDeduplicateRecords = (records = []) => {
+  const byKey = new Map();
+
+  for (const rec of records) {
+    if (!rec.title && !rec.description && !rec.caption) continue;
+    const normTitle = String(rec.title || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const normDate = String(rec.scheduledDate || rec.date || '').toLowerCase().trim();
+    const normFormat = String(rec.contentFormat || rec.format || '').toLowerCase().trim();
+    const dedupeKey = normDate
+      ? `${normTitle}::${normDate}`
+      : `${normTitle}::${normFormat}::${String(rec.description || '').slice(0, 50).toLowerCase()}`;
+
+    if (!byKey.has(dedupeKey)) {
+      byKey.set(dedupeKey, { ...rec });
+    } else {
+      const existing = byKey.get(dedupeKey);
+      for (const [k, v] of Object.entries(rec)) {
+        if (v && (!existing[k] || String(v).length > String(existing[k]).length)) {
+          existing[k] = v;
+        }
+      }
+    }
+  }
+
+  return Array.from(byKey.values());
+};
+
+const splitOversizedText = (text, maxChars = DEFAULT_CHUNK_SIZE, overlap = 500) => {
+  const chunks = [];
+  let start = 0;
+  while (start < text.length) {
+    let end = Math.min(text.length, start + maxChars);
+    if (end < text.length) {
+      const lastNewline = text.lastIndexOf('\n', end);
+      if (lastNewline > start + Math.floor(maxChars * 0.6)) {
+        end = lastNewline;
+      }
+    }
+    chunks.push(text.slice(start, end));
+    if (end >= text.length) break;
+    start = Math.max(start + 1, end - overlap);
+  }
+  return chunks;
+};
+
+const extractCalendarWithAI = async (chunksOrText) => {
+  const geminiKey = process.env.GEMINI_API_KEY || process.env.Gemini_API_Key;
+  const openAiKey = process.env.OPENAI_API_KEY || process.env.OpenAI_API_Key;
+
+  if (!geminiKey && !openAiKey) {
+    return {
+      used: false,
+      configured: false,
+      error:
+        'AI fallback is not configured (set GEMINI_API_KEY or OPENAI_API_KEY in backend/.env to enable).',
+      plan: null,
+      records: [],
+      chunksProcessed: 0,
+      warnings: [],
+    };
+  }
+
+  const maxChunkSize = Number(process.env.AI_CHUNK_SIZE) || DEFAULT_CHUNK_SIZE;
+  const rawChunks = Array.isArray(chunksOrText)
+    ? chunksOrText.filter((c) => c && String(c).trim().length > 0)
+    : splitOversizedText(String(chunksOrText || ''), maxChunkSize);
+
+  const chunks = rawChunks.flatMap((c) =>
+    c.length > maxChunkSize ? splitOversizedText(c, maxChunkSize) : [c]
+  );
+
+  if (chunks.length === 0) {
+    return {
+      used: true,
+      configured: true,
+      error: 'No readable content available for AI extraction.',
+      plan: null,
+      records: [],
+      chunksProcessed: 0,
+      warnings: [],
+    };
+  }
+
+  let mergedPlan = null;
+  const allRecords = [];
+  const chunkErrors = [];
+  let partialRecoveryUsed = false;
+
+  for (let i = 0; i < chunks.length; i++) {
+    try {
+      const prompt = buildPrompt(chunks[i], i, chunks.length);
+      const parsed = geminiKey
+        ? await extractWithGemini(prompt, geminiKey)
+        : await extractWithOpenAI(prompt, openAiKey);
+
+      if (parsed?.partial) partialRecoveryUsed = true;
+
+      if (parsed?.plan && typeof parsed.plan === 'object') {
+        if (!mergedPlan) {
+          mergedPlan = { ...parsed.plan };
+        } else {
+          for (const key of ['brandName', 'campaignName', 'dateRange', 'strategyGoals', 'postingFrequency']) {
+            if (!mergedPlan[key] && parsed.plan[key]) mergedPlan[key] = parsed.plan[key];
+          }
+          if (Array.isArray(parsed.plan.contentPillars)) {
+            mergedPlan.contentPillars = Array.from(
+              new Set([...(mergedPlan.contentPillars || []), ...parsed.plan.contentPillars])
+            );
+          }
+          if (Array.isArray(parsed.plan.weeklyThemes)) {
+            mergedPlan.weeklyThemes = [
+              ...(mergedPlan.weeklyThemes || []),
+              ...parsed.plan.weeklyThemes,
+            ];
+          }
+        }
+      }
+
+      const posts = Array.isArray(parsed?.posts) ? parsed.posts : [];
+      for (const p of posts) {
+        if (p && typeof p === 'object') {
+          allRecords.push(normalizeAiPost(p));
+        }
+      }
+    } catch (err) {
+      chunkErrors.push(`Chunk ${i + 1}/${chunks.length}: ${err.message}`);
+    }
+  }
+
+  const deduplicated = mergeAndDeduplicateRecords(allRecords);
+  const warnings = [...chunkErrors];
+  if (partialRecoveryUsed) {
+    warnings.push('AI output was partially truncated; recovered complete post entries.');
+  }
+
+  return {
+    used: true,
+    configured: true,
+    error: deduplicated.length === 0 && chunkErrors.length > 0 ? chunkErrors.join('; ') : null,
+    plan: mergedPlan,
+    records: deduplicated,
+    chunksProcessed: chunks.length,
+    warnings,
+  };
+};
+
+module.exports = {
+  extractCalendarWithAI,
+  parseJsonFromText,
+  recoverPartialPostsFromJson,
+  mergeAndDeduplicateRecords,
+  DEFAULT_CHUNK_SIZE,
+};

@@ -19,12 +19,12 @@ const registerAgency = async (data) => {
 
   const agencyId = new mongoose.Types.ObjectId();
 
-  // 1. Create the agency admin user with pre-generated agencyId
+  // 1. Create the agency owner (super_admin) with pre-generated agencyId
   const user = await User.create({
     name: data.name,
     email: data.email,
     password: data.password,
-    role: 'agency_admin',
+    role: 'super_admin',
     agencyId,
   });
 
@@ -73,10 +73,19 @@ const loginUser = async (email, password) => {
 /**
  * Invite a team member to an agency.
  */
-const inviteTeamMember = async (data, agencyId) => {
+const inviteTeamMember = async (data, agencyId, invitingUser = null) => {
   const existingUser = await User.findOne({ email: data.email.toLowerCase() });
   if (existingUser) {
     throw new ApiError('A user with this email already exists', 400);
+  }
+
+  const allowedInviteRoles = ['agency_admin', 'manager', 'editor_designer'];
+  const requestedRole = data.role || 'editor_designer';
+  if (!allowedInviteRoles.includes(requestedRole)) {
+    throw new ApiError('Invalid role for team invitation', 400);
+  }
+  if (requestedRole === 'agency_admin' && invitingUser?.role !== 'super_admin') {
+    throw new ApiError('Only Super Admin can invite Admin users', 403);
   }
 
   const rawPassword = data.password || crypto.randomBytes(6).toString('hex');
@@ -85,7 +94,7 @@ const inviteTeamMember = async (data, agencyId) => {
     name: data.name,
     email: data.email,
     password: rawPassword,
-    role: 'team_member',
+    role: requestedRole,
     profession: data.profession ? data.profession.trim() : '',
     status: 'invited',
     agencyId,

@@ -84,7 +84,7 @@ export default function ClientWorkspacePage({
   const { id } = use(params);
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
-  const isAdmin = user?.role === 'agency_admin';
+  const isAdmin = user?.role === 'super_admin' || user?.role === 'agency_admin';
 
   const [editOpen, setEditOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);

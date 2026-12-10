@@ -11,11 +11,15 @@ import {
   Clock,
   History,
   Loader2,
+  Radio,
   Search,
-  Users,
   XCircle,
 } from 'lucide-react';
 import { workApi } from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
+import { isManager } from '@/utils/permissions';
+import { ManagerMonitoringView } from '@/components/monitoring/ManagerMonitoringView';
+import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
 import type { Client, Post, User, WorkActivity } from '@/types';
 import { extractErrorMessage } from '@/components/posts/postHelpers';
 import { Badge } from '@/components/ui/badge';
@@ -81,7 +85,7 @@ const WORK_STATUS_BADGE: Record<string, string> = {
   rejected: 'border-rose-200 bg-rose-50 text-rose-700',
 };
 
-function formatDateSafe(dateStr?: string) {
+function formatDateSafe(dateStr?: string | null) {
   if (!dateStr) return '—';
   try {
     return format(parseISO(dateStr), 'MMM d, yyyy');
@@ -90,25 +94,67 @@ function formatDateSafe(dateStr?: string) {
   }
 }
 
-export default function AdminMonitoringPage() {
+function formatTimeSafe(dateStr?: string | null) {
+  if (!dateStr) return '—';
+  try {
+    return format(parseISO(dateStr), 'h:mm a');
+  } catch {
+    return '—';
+  }
+}
+
+function formatDateTimeSafe(dateStr?: string | null) {
+  if (!dateStr) return '—';
+  try {
+    return format(parseISO(dateStr), 'MMM d, h:mm a');
+  } catch {
+    return '—';
+  }
+}
+
+export default function MonitoringPage() {
+  const currentUser = useAuthStore((state) => state.user);
+
+  if (isManager(currentUser?.role)) {
+    return <ManagerMonitoringView />;
+  }
+
+  return <AdminMonitoringPage />;
+}
+
+function AdminMonitoringPage() {
   const queryClient = useQueryClient();
+  const currentUser = useAuthStore((state) => state.user);
 
   const [employeeFilter, setEmployeeFilter] = useState('all');
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const empParam = params.get('employeeId');
+    const statusParam = params.get('status');
     if (empParam) {
       setEmployeeFilter(empParam);
+    }
+    if (statusParam) {
+      setStatusFilter(statusParam);
+      setActiveTab('tasks');
     }
   }, []);
   const [clientFilter, setClientFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [activeTab, setActiveTab] = useState('tasks');
   const [search, setSearch] = useState('');
 
   const [reviewTarget, setReviewTarget] = useState<MonitoringTask | null>(null);
   const [reviewFeedback, setReviewFeedback] = useState('');
   const [historyEmployee, setHistoryEmployee] = useState<EmployeeStatRow['employee'] | null>(null);
+  const [memberPresenceFilter, setMemberPresenceFilter] = useState<'all' | 'online' | 'offline'>('all');
+  const [memberSearch, setMemberSearch] = useState('');
+
+  const openReviewModal = (task: MonitoringTask) => {
+    setReviewTarget(task);
+    setReviewFeedback('');
+  };
 
   const monitoringQuery = useQuery({
     queryKey: [
@@ -131,6 +177,23 @@ export default function AdminMonitoringPage() {
     enabled: Boolean(historyEmployee?._id),
   });
 
+  const taskHistoryQuery = useQuery({
+    queryKey: ['work', 'task-history', reviewTarget?._id],
+    queryFn: () => workApi.getTaskHistory(reviewTarget!._id),
+    enabled: Boolean(reviewTarget?._id),
+  });
+
+  const liveFeedQuery = useQuery({
+    queryKey: ['work', 'live-feed', { employeeFilter, clientFilter }],
+    queryFn: () =>
+      workApi.getLiveFeed({
+        employeeId: employeeFilter !== 'all' ? employeeFilter : undefined,
+        clientId: clientFilter !== 'all' ? clientFilter : undefined,
+        limit: 80,
+      }),
+    enabled: activeTab === 'timeline',
+  });
+
   const reviewMutation = useMutation({
     mutationFn: ({
       postId,
@@ -150,6 +213,15 @@ export default function AdminMonitoringPage() {
     },
     onError: (err) => toast.error(extractErrorMessage(err, 'Review failed')),
   });
+
+  const handleReviewSubmit = (action: 'approve' | 'reject' | 'request_changes') => {
+    if (!reviewTarget || reviewMutation.isPending) return;
+    reviewMutation.mutate({
+      postId: reviewTarget._id,
+      action,
+      feedback: reviewFeedback,
+    });
+  };
 
   const reassignMutation = useMutation({
     mutationFn: ({ postId, assignedTo }: { postId: string; assignedTo: string }) =>
@@ -176,48 +248,108 @@ export default function AdminMonitoringPage() {
   const employeeStats: EmployeeStatRow[] = data?.employeeStats ?? [];
   const companyStats: CompanyStatRow[] = data?.companyStats ?? [];
   const tasks: MonitoringTask[] = data?.tasks ?? [];
+  const onlineUserIds = new Set<string>(data?.onlineUserIds ?? []);
   const empHistory: WorkActivity[] = employeeHistoryQuery.data?.data ?? [];
+  const taskHistory: WorkActivity[] = taskHistoryQuery.data?.data ?? [];
+  const liveFeed: WorkActivity[] = liveFeedQuery.data?.data ?? [];
 
   return (
     <div className="space-y-6">
-      <div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-          <Activity className="h-3.5 w-3.5" />
-          Admin Work Monitoring
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+            <Activity className="h-3.5 w-3.5" />
+            Admin Work Monitoring
+          </span>
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
+            Employee Work &amp; Submission Review
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Monitor live team timers, track deadlines, review employee submissions, and watch real-time plan changes.
+          </p>
+        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+          <Radio className="h-3.5 w-3.5 animate-pulse text-emerald-600" />
+          Live Sync Active
         </span>
-        <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
-          Employee Work & Submission Review
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Monitor team progress, track deadlines, review employee submissions, and view company-wise completion.
-        </p>
       </div>
 
-      {/* Summary Cards */}
+      {/* Summary Cards (Click to filter) */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         {[
-          { label: 'Total', value: summary.total, cls: 'text-slate-900' },
-          { label: 'Pending', value: summary.pending, cls: 'text-slate-600' },
-          { label: 'In Progress', value: summary.inProgress, cls: 'text-blue-600' },
-          { label: 'Submitted', value: summary.submitted, cls: 'text-amber-600' },
-          { label: 'Changes Req.', value: summary.changesRequested, cls: 'text-orange-600' },
-          { label: 'Approved', value: summary.approved, cls: 'text-emerald-600' },
-          { label: 'Overdue', value: summary.overdue, cls: 'text-rose-600' },
-        ].map((card) => (
-          <Card key={card.label} className="border-slate-200">
-            <CardContent className="p-3.5">
-              <p className="text-xs font-medium text-slate-500">{card.label}</p>
-              <p className={`mt-1 text-2xl font-bold ${card.cls}`}>{card.value}</p>
-            </CardContent>
-          </Card>
-        ))}
+          { key: 'all', label: 'Total', value: summary.total, cls: 'text-slate-900' },
+          { key: 'pending', label: 'Pending', value: summary.pending, cls: 'text-slate-600' },
+          { key: 'in_progress', label: 'In Progress', value: summary.inProgress, cls: 'text-blue-600' },
+          { key: 'submitted', label: 'Submitted', value: summary.submitted, cls: 'text-amber-600' },
+          { key: 'changes_requested', label: 'Changes Req.', value: summary.changesRequested, cls: 'text-orange-600' },
+          { key: 'approved', label: 'Approved', value: summary.approved, cls: 'text-emerald-600' },
+          { key: 'overdue', label: 'Overdue', value: summary.overdue, cls: 'text-rose-600' },
+        ].map((card) => {
+          const isSelected = statusFilter === card.key;
+          return (
+            <Card
+              key={card.label}
+              role="button"
+              tabIndex={0}
+              onClick={() => {
+                setStatusFilter(card.key);
+                setActiveTab('tasks');
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setStatusFilter(card.key);
+                  setActiveTab('tasks');
+                }
+              }}
+              className={`cursor-pointer transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md ${
+                isSelected ? 'border-blue-500 ring-1 ring-blue-500/20 shadow-sm' : 'border-slate-200'
+              }`}
+            >
+              <CardContent className="p-3.5">
+                <p className="text-xs font-medium text-slate-500">{card.label}</p>
+                <p className={`mt-1 text-2xl font-bold ${card.cls}`}>{card.value}</p>
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
 
-      <Tabs defaultValue="tasks" className="space-y-4">
+      {summary.submitted > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3">
+          <div className="flex items-center gap-2.5 text-sm font-medium text-amber-900">
+            <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+            <span>
+              <strong>{summary.submitted}</strong> submission{summary.submitted === 1 ? '' : 's'} waiting for your review
+            </span>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant={statusFilter === 'submitted' ? 'outline' : 'default'}
+            onClick={() => {
+              setStatusFilter(statusFilter === 'submitted' ? 'all' : 'submitted');
+              setActiveTab('tasks');
+            }}
+            className={
+              statusFilter === 'submitted'
+                ? 'h-8 border-amber-300 bg-white text-xs text-amber-800 hover:bg-amber-100'
+                : 'h-8 bg-amber-600 text-xs text-white hover:bg-amber-700'
+            }
+          >
+            {statusFilter === 'submitted'
+              ? 'Show All Tasks'
+              : `Review Now (${summary.submitted})`}
+          </Button>
+        </div>
+      )}
+
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList>
           <TabsTrigger value="tasks">Tasks & Reviews ({tasks.length})</TabsTrigger>
           <TabsTrigger value="employees">Employee Progress ({employeeStats.length})</TabsTrigger>
           <TabsTrigger value="companies">Company Progress ({companyStats.length})</TabsTrigger>
+          <TabsTrigger value="timeline">Live Timeline</TabsTrigger>
         </TabsList>
 
         {/* Tasks Tab */}
@@ -251,26 +383,15 @@ export default function AdminMonitoringPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <Select value={clientFilter} onValueChange={(v) => setClientFilter(v ?? 'all')}>
-                <SelectTrigger>
-                  <SelectValue>
-                    {clientFilter === 'all'
-                      ? 'All Companies'
-                      : (() => {
-                          const cl = companyStats.find((r) => r.client._id === clientFilter)?.client;
-                          return cl ? cl.companyName || cl.name : 'Company';
-                        })()}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Companies</SelectItem>
-                  {companyStats.map((row) => (
-                    <SelectItem key={row.client._id} value={row.client._id}>
-                      {row.client.companyName || row.client.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <ClientFilterSelect
+                clients={companyStats.map((row) => row.client)}
+                value={clientFilter}
+                onValueChange={setClientFilter}
+                allLabel="All Companies"
+                searchPlaceholder="Search company..."
+                emptyText="No company found."
+                className="sm:w-full"
+              />
               <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'all')}>
                 <SelectTrigger>
                   <SelectValue className="capitalize">
@@ -303,10 +424,14 @@ export default function AdminMonitoringPage() {
             <div className="space-y-3">
               {tasks.map((task) => {
                 const ws = task.workStatus || 'pending';
+
                 return (
-                  <Card key={task._id} className="border-slate-200">
+                  <Card
+                    key={task._id}
+                    className="border-slate-200 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
+                  >
                     <CardContent className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge variant="outline">
                             {task.clientId?.companyName || task.clientId?.name || 'Client'}
@@ -319,10 +444,17 @@ export default function AdminMonitoringPage() {
                           )}
                         </div>
                         <h3 className="font-semibold text-slate-900">{task.title}</h3>
-                        <p className="text-xs text-slate-500">
-                          Assigned to: <strong>{task.assignedTo?.name || 'Unassigned'}</strong> • Due:{' '}
-                          {formatDateSafe(task.deadline || task.scheduledDate)}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                          <span>
+                            Employee: <strong>{task.assignedTo?.name || 'Unassigned'}</strong>
+                          </span>
+                          <span>
+                            Due: {formatDateSafe(task.deadline || task.scheduledDate)}
+                          </span>
+                          {task.lastActivityAt && (
+                            <span>Last Activity: {formatDateTimeSafe(task.lastActivityAt)}</span>
+                          )}
+                        </div>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
@@ -351,10 +483,7 @@ export default function AdminMonitoringPage() {
 
                         <Button
                           size="sm"
-                          onClick={() => {
-                            setReviewTarget(task);
-                            setReviewFeedback(task.reviewFeedback || '');
-                          }}
+                          onClick={() => openReviewModal(task)}
                           className="h-8 gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
                         >
                           <ClipboardCheck className="h-3.5 w-3.5" />
@@ -373,7 +502,10 @@ export default function AdminMonitoringPage() {
         <TabsContent value="employees">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {employeeStats.map((row) => (
-              <Card key={row.employee._id} className="border-slate-200">
+              <Card
+                key={row.employee._id}
+                className="border-slate-200 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
+              >
                 <CardContent className="space-y-3 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -430,7 +562,10 @@ export default function AdminMonitoringPage() {
         <TabsContent value="companies">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {companyStats.map((row) => (
-              <Card key={row.client._id} className="border-slate-200">
+              <Card
+                key={row.client._id}
+                className="border-slate-200 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
+              >
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base">
                     {row.client.companyName || row.client.name}
@@ -457,14 +592,408 @@ export default function AdminMonitoringPage() {
             ))}
           </div>
         </TabsContent>
+
+        {/* Live Timeline Tab */}
+        <TabsContent value="timeline" className="space-y-4">
+          {(() => {
+            const visibleEmployees = employeeStats.filter((row) => {
+              if (currentUser?._id && row.employee._id === currentUser._id) {
+                return false;
+              }
+              const viewerRole = currentUser?.role;
+              const targetRole = row.employee.role;
+              if (viewerRole === 'manager') {
+                return targetRole === 'editor_designer' || targetRole === 'team_member';
+              }
+              if (viewerRole === 'agency_admin') {
+                return (
+                  targetRole === 'manager' ||
+                  targetRole === 'editor_designer' ||
+                  targetRole === 'team_member'
+                );
+              }
+              if (viewerRole === 'super_admin') {
+                return (
+                  targetRole === 'agency_admin' ||
+                  targetRole === 'manager' ||
+                  targetRole === 'editor_designer' ||
+                  targetRole === 'team_member'
+                );
+              }
+              return true;
+            });
+
+            const memberRows = visibleEmployees.map((row) => {
+              const empId = row.employee._id;
+              const empTasks = tasks.filter(
+                (t) => t.assignedTo?._id === empId
+              );
+              const activeTask = empTasks.find((t) => Boolean(t.activeSessionStart));
+              const isOnline = onlineUserIds.has(empId) || Boolean(activeTask);
+              const resumableTask = !activeTask
+                ? empTasks
+                    .filter((t) => (t.workSessions?.length ?? 0) > 0)
+                    .sort((a, b) => {
+                      const ta = a.lastActivityAt ? new Date(a.lastActivityAt).getTime() : 0;
+                      const tb = b.lastActivityAt ? new Date(b.lastActivityAt).getTime() : 0;
+                      return tb - ta;
+                    })[0]
+                : undefined;
+              const latestActivity = empTasks.reduce<string | null>((latest, t) => {
+                if (!t.lastActivityAt) return latest;
+                if (!latest) return t.lastActivityAt;
+                return new Date(t.lastActivityAt) > new Date(latest)
+                  ? t.lastActivityAt
+                  : latest;
+              }, null);
+              const activityPct =
+                row.total > 0
+                  ? Math.round(
+                      ((row.approved + row.submitted + row.inProgress) / row.total) *
+                        100
+                    )
+                  : 0;
+              const initials = (row.employee.name || 'U')
+                .split(' ')
+                .map((p) => p[0])
+                .join('')
+                .slice(0, 2)
+                .toUpperCase();
+
+              return {
+                row,
+                isOnline,
+                activeTask,
+                resumableTask,
+                latestActivity,
+                activityPct,
+                initials,
+              };
+            });
+
+            const onlineCount = memberRows.filter((m) => m.isOnline).length;
+            const offlineCount = memberRows.length - onlineCount;
+            const q = memberSearch.trim().toLowerCase();
+            const filteredMembers = memberRows
+              .filter((m) => {
+                if (memberPresenceFilter === 'online') return m.isOnline;
+                if (memberPresenceFilter === 'offline') return !m.isOnline;
+                return true;
+              })
+              .filter((m) => {
+                if (!q) return true;
+                return (
+                  (m.row.employee.name || '').toLowerCase().includes(q) ||
+                  (m.row.employee.profession || '').toLowerCase().includes(q) ||
+                  (m.activeTask?.title || '').toLowerCase().includes(q)
+                );
+              })
+              .sort((a, b) => Number(b.isOnline) - Number(a.isOnline) || b.activityPct - a.activityPct);
+
+            return (
+              <Card className="border-slate-200">
+                <CardHeader className="space-y-3 pb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <CardTitle className="text-base font-bold text-slate-900">
+                          Real-time insights
+                        </CardTitle>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          Live
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        What the team is doing right now
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setMemberPresenceFilter('all')}
+                        className={`rounded-md px-3 py-1 font-medium transition ${
+                          memberPresenceFilter === 'all'
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        All ({memberRows.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMemberPresenceFilter('online')}
+                        className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition ${
+                          memberPresenceFilter === 'online'
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        Online ({onlineCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMemberPresenceFilter('offline')}
+                        className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition ${
+                          memberPresenceFilter === 'offline'
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+                        Offline ({offlineCount})
+                      </button>
+                    </div>
+
+                    <div className="relative w-full sm:w-64">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                      <Input
+                        value={memberSearch}
+                        onChange={(e) => setMemberSearch(e.target.value)}
+                        placeholder="Search members..."
+                        className="h-8 pl-8 text-xs"
+                      />
+                    </div>
+                  </div>
+                </CardHeader>
+
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-y border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        <tr>
+                          <th className="px-4 py-2.5">Member</th>
+                          <th className="px-4 py-2.5">Team</th>
+                          <th className="px-4 py-2.5">Activity</th>
+                          <th className="px-4 py-2.5">Currently Working On</th>
+                          <th className="px-4 py-2.5 text-right">Timer Control</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredMembers.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                              No team members match the current filter.
+                            </td>
+                          </tr>
+                        ) : (
+                          filteredMembers.map((m) => {
+                            const pctBadgeClass =
+                              m.activityPct >= 50
+                                ? 'bg-emerald-700 text-white'
+                                : m.activityPct >= 25
+                                  ? 'bg-amber-600 text-white'
+                                  : 'bg-rose-700 text-white';
+                            const clientLabel =
+                              m.activeTask?.clientId?.companyName ||
+                              m.activeTask?.clientId?.name;
+
+                            return (
+                              <tr
+                                key={m.row.employee._id}
+                                onClick={() => setHistoryEmployee(m.row.employee)}
+                                className="cursor-pointer transition hover:bg-slate-50/80"
+                              >
+                                <td className="px-4 py-3">
+                                  <div className="flex items-center gap-3">
+                                    <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xs font-bold text-emerald-700">
+                                      {m.initials}
+                                      <span
+                                        className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-white ${
+                                          m.isOnline ? 'bg-emerald-500' : 'bg-slate-400'
+                                        }`}
+                                      />
+                                    </div>
+                                    <div>
+                                      <p className="font-semibold text-slate-900">
+                                        {m.row.employee.name}
+                                      </p>
+                                      <p
+                                        className={`text-[11px] ${
+                                          m.isOnline ? 'text-emerald-600 font-medium' : 'text-slate-400'
+                                        }`}
+                                      >
+                                        {m.isOnline
+                                          ? 'Online'
+                                          : m.latestActivity
+                                            ? `Offline · ${formatDateTimeSafe(m.latestActivity)}`
+                                            : 'Offline'}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3 text-slate-600 capitalize">
+                                  {m.row.employee.profession ||
+                                    (m.row.employee.role || '').replace('_', ' ')}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="flex items-center gap-2">
+                                    <span
+                                      className={`inline-flex min-w-[42px] items-center justify-center rounded px-1.5 py-0.5 text-[11px] font-bold ${pctBadgeClass}`}
+                                    >
+                                      {m.activityPct}%
+                                    </span>
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3">
+                                  {m.activeTask ? (
+                                    <div className="flex items-center gap-2">
+                                      <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500 animate-pulse" />
+                                      <div className="min-w-0">
+                                        <p className="truncate font-medium text-slate-900 max-w-[260px]">
+                                          {m.activeTask.title}
+                                        </p>
+                                        {clientLabel && (
+                                          <p className="text-[11px] text-slate-500">
+                                            {clientLabel}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+                                  ) : m.resumableTask ? (
+                                    <div className="min-w-0">
+                                      <p className="truncate text-slate-600 max-w-[260px]">
+                                        Last: {m.resumableTask.title}
+                                      </p>
+                                    </div>
+                                  ) : (
+                                    <span className="text-slate-400">—</span>
+                                  )}
+                                </td>
+                                <td
+                                  className="px-4 py-3 text-right"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => setHistoryEmployee(m.row.employee)}
+                                    className="h-7 text-[11px]"
+                                  >
+                                    View History
+                                  </Button>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })()}
+
+          <Card className="border-slate-200">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Activity className="h-4 w-4 text-emerald-600" />
+                Real-Time Planner &amp; Work Activity Timeline
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2.5 text-xs">
+              {liveFeedQuery.isLoading ? (
+                <Skeleton className="h-48 w-full" />
+              ) : liveFeed.length === 0 ? (
+                <p className="py-8 text-center text-slate-500">
+                  No activity recorded yet.
+                </p>
+              ) : (
+                liveFeed.map((act) => {
+                  const actorName =
+                    typeof act.actorId === 'object' ? act.actorId?.name : 'Team Member';
+                  const postTitle =
+                    typeof act.postId === 'object' ? act.postId?.title : 'Task';
+                  const clientName =
+                    typeof act.clientId === 'object'
+                      ? act.clientId?.companyName || act.clientId?.name
+                      : '';
+                  const changes = act.metadata?.changes ?? [];
+                  return (
+                    <div
+                      key={act._id}
+                      className="flex flex-col gap-1.5 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-start sm:justify-between"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant="outline" className="capitalize">
+                            {act.action.replace(/_/g, ' ')}
+                          </Badge>
+                          <span className="font-semibold text-slate-900">
+                            {actorName}
+                          </span>
+                          <span className="text-slate-500">on</span>
+                          <span className="font-semibold text-blue-700">
+                            {postTitle}
+                          </span>
+                          {clientName && (
+                            <span className="text-slate-400">({clientName})</span>
+                          )}
+                        </div>
+                        {act.previousWorkStatus &&
+                          act.newWorkStatus &&
+                          act.previousWorkStatus !== act.newWorkStatus && (
+                            <p className="text-slate-600">
+                              Status:{' '}
+                              <span className="capitalize">
+                                {act.previousWorkStatus.replace(/_/g, ' ')}
+                              </span>{' '}
+                              →{' '}
+                              <span className="font-semibold capitalize">
+                                {act.newWorkStatus.replace(/_/g, ' ')}
+                              </span>
+                            </p>
+                          )}
+                        {changes.length > 0 ? (
+                          <div className="space-y-0.5 text-slate-600">
+                            {changes.map((c, idx) => (
+                              <p key={idx}>
+                                <strong>{c.label}:</strong>{' '}
+                                <span className="line-through text-slate-400">
+                                  {String(c.previousValue ?? 'None')}
+                                </span>{' '}
+                                →{' '}
+                                <span className="font-medium text-slate-800">
+                                  {String(c.newValue ?? 'None')}
+                                </span>
+                              </p>
+                            ))}
+                          </div>
+                        ) : (
+                          act.comment && (
+                            <p className="text-slate-600">{act.comment}</p>
+                          )
+                        )}
+                      </div>
+                      <span className="shrink-0 text-slate-400">
+                        {formatDateTimeSafe(act.createdAt)}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
 
       {/* Review Task Dialog */}
       <Dialog
         open={Boolean(reviewTarget)}
-        onOpenChange={(open) => !open && setReviewTarget(null)}
+        onOpenChange={(open) => {
+          if (!open && !reviewMutation.isPending) {
+            setReviewTarget(null);
+            setReviewFeedback('');
+          }
+        }}
       >
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           {reviewTarget && (
             <>
               <DialogHeader>
@@ -509,9 +1038,55 @@ export default function AdminMonitoringPage() {
                   </div>
                 )}
 
+                <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+                  <p className="font-semibold text-slate-700">Task Activity Timeline</p>
+                  {taskHistoryQuery.isLoading ? (
+                    <Skeleton className="h-16 w-full" />
+                  ) : taskHistory.length === 0 ? (
+                    <p className="text-slate-500">No activity recorded for this task yet.</p>
+                  ) : (
+                    <div className="max-h-36 space-y-1.5 overflow-y-auto pr-1">
+                      {taskHistory.map((act) => {
+                        const actorName =
+                          typeof act.actorId === 'object' ? act.actorId?.name : 'User';
+                        const changes = act.metadata?.changes ?? [];
+                        return (
+                          <div
+                            key={act._id}
+                            className="flex items-start justify-between gap-2 rounded border border-slate-200 bg-white p-2"
+                          >
+                            <div className="space-y-0.5">
+                              <div>
+                                <span className="font-semibold capitalize">
+                                  {act.action.replace(/_/g, ' ')}
+                                </span>{' '}
+                                <span className="text-slate-500">by {actorName}</span>
+                              </div>
+                              {changes.length > 0 ? (
+                                changes.map((c, idx) => (
+                                  <p key={idx} className="text-slate-600">
+                                    {c.label}: {String(c.previousValue ?? 'None')} →{' '}
+                                    <strong>{String(c.newValue ?? 'None')}</strong>
+                                  </p>
+                                ))
+                              ) : (
+                                act.comment && <p className="text-slate-500">{act.comment}</p>
+                              )}
+                            </div>
+                            <span className="shrink-0 text-slate-400">
+                              {formatDateTimeSafe(act.createdAt)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
                 <div className="space-y-1.5">
                   <Label>Review Feedback / Requested Changes</Label>
                   <Textarea
+                    key={reviewTarget._id}
                     rows={3}
                     value={reviewFeedback}
                     onChange={(e) => setReviewFeedback(e.target.value)}
@@ -525,13 +1100,7 @@ export default function AdminMonitoringPage() {
                   type="button"
                   variant="outline"
                   disabled={reviewMutation.isPending}
-                  onClick={() =>
-                    reviewMutation.mutate({
-                      postId: reviewTarget._id,
-                      action: 'reject',
-                      feedback: reviewFeedback,
-                    })
-                  }
+                  onClick={() => handleReviewSubmit('reject')}
                   className="gap-1.5 border-rose-200 text-rose-700 hover:bg-rose-50"
                 >
                   <XCircle className="h-4 w-4" />
@@ -541,13 +1110,7 @@ export default function AdminMonitoringPage() {
                   type="button"
                   variant="outline"
                   disabled={reviewMutation.isPending}
-                  onClick={() =>
-                    reviewMutation.mutate({
-                      postId: reviewTarget._id,
-                      action: 'request_changes',
-                      feedback: reviewFeedback,
-                    })
-                  }
+                  onClick={() => handleReviewSubmit('request_changes')}
                   className="gap-1.5 border-orange-200 text-orange-700 hover:bg-orange-50"
                 >
                   <Clock className="h-4 w-4" />
@@ -556,13 +1119,7 @@ export default function AdminMonitoringPage() {
                 <Button
                   type="button"
                   disabled={reviewMutation.isPending}
-                  onClick={() =>
-                    reviewMutation.mutate({
-                      postId: reviewTarget._id,
-                      action: 'approve',
-                      feedback: reviewFeedback,
-                    })
-                  }
+                  onClick={() => handleReviewSubmit('approve')}
                   className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
                 >
                   {reviewMutation.isPending ? (

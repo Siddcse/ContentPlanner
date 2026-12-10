@@ -7,18 +7,632 @@ const {
 } = require('../models');
 const ApiError = require('../utils/ApiError');
 const notificationService = require('./notificationService');
+const { emitToAgency, getOnlineUserIds } = require('../sockets/socket');
+const {
+  ROLES,
+  ADMIN_ROLES,
+  AGENCY_ROLES,
+  isAdminRole,
+  isManagementRole,
+  isWorkerRole,
+} = require('../constants/roles');
+
+const emitPlannerActivity = (agencyId, payload) => {
+  try {
+    emitToAgency(agencyId, 'planner:activity', {
+      ...payload,
+      timestamp: new Date().toISOString(),
+    });
+  } catch {
+    // Socket.io may not be initialized in isolated script/test runs
+  }
+};
+
+/**
+ * Close an active timer segment on a post and accumulate elapsed seconds.
+ */
+const closeActiveTimerSegment = (post, now, nextSessionStatus = 'paused') => {
+  let elapsed = 0;
+  if (post.activeSessionStart) {
+    elapsed = Math.max(
+      0,
+      Math.floor((now.getTime() - new Date(post.activeSessionStart).getTime()) / 1000)
+    );
+    post.totalWorkSeconds = (post.totalWorkSeconds || 0) + elapsed;
+
+    const sessions = post.workSessions || [];
+    for (let i = sessions.length - 1; i >= 0; i -= 1) {
+      if (sessions[i].status === 'active') {
+        sessions[i].endedAt = now;
+        sessions[i].durationSeconds = (sessions[i].durationSeconds || 0) + elapsed;
+        sessions[i].status = nextSessionStatus;
+        break;
+      }
+    }
+    post.activeSessionStart = null;
+    post.activeTimerUserId = null;
+  } else if (nextSessionStatus === 'stopped') {
+    const sessions = post.workSessions || [];
+    for (let i = sessions.length - 1; i >= 0; i -= 1) {
+      if (sessions[i].status === 'paused') {
+        sessions[i].status = 'stopped';
+        if (!sessions[i].endedAt) sessions[i].endedAt = now;
+        break;
+      }
+    }
+  }
+  return elapsed;
+};
+
+/**
+ * Employee controls their own work timer (start, pause, resume, stop).
+ */
+const controlWorkTimer = async (postId, action, user) => {
+  const validActions = ['start', 'pause', 'resume', 'stop'];
+  if (!validActions.includes(action)) {
+    throw new ApiError('Invalid timer action. Use start, pause, resume, or stop', 400);
+  }
+
+  const agencyId = user.agencyId;
+  const post = await Post.findOne({ _id: postId, agencyId, isDeleted: { $ne: true } });
+  if (!post) {
+    throw new ApiError('Task/post not found', 404);
+  }
+
+  const isAssignedEmployee =
+    Boolean(post.assignedTo) && post.assignedTo.toString() === user._id.toString();
+  const isManagerOrAdmin = isManagementRole(user.role);
+
+  if (!isAssignedEmployee && !isManagerOrAdmin) {
+    throw new ApiError('Only the assigned employee or management can control this task timer', 403);
+  }
+
+  if (user.role === ROLES.MANAGER && !isAssignedEmployee && post.clientId) {
+    const assignedClient = await Client.findOne({
+      _id: post.clientId,
+      agencyId,
+      assignedMembers: user._id,
+    })
+      .select('_id')
+      .lean();
+    if (!assignedClient) {
+      throw new ApiError('Managers can only control timers for their assigned clients', 403);
+    }
+  }
+
+  const targetEmployeeId = post.assignedTo || user._id;
+  const now = new Date();
+  const prevWorkStatus = post.workStatus || 'pending';
+  let activityAction = '';
+  let comment = '';
+
+  if (action === 'start' || action === 'resume') {
+    if (post.activeSessionStart) {
+      throw new ApiError('Timer is already running for this task', 400);
+    }
+
+    const otherActive = await Post.findOne({
+      agencyId,
+      _id: { $ne: post._id },
+      activeTimerUserId: targetEmployeeId,
+      activeSessionStart: { $ne: null },
+      isDeleted: { $ne: true },
+    })
+      .select('title')
+      .lean();
+
+    if (otherActive) {
+      throw new ApiError(
+        `An active timer is already running on "${otherActive.title}". Pause or stop it first.`,
+        400
+      );
+    }
+
+    const hasPreviousSessions = Array.isArray(post.workSessions) && post.workSessions.length > 0;
+    if (action === 'resume' && !hasPreviousSessions) {
+      throw new ApiError('No previous work session to resume. Start work first.', 400);
+    }
+
+    post.activeSessionStart = now;
+    post.activeTimerUserId = targetEmployeeId;
+    post.lastActivityAt = now;
+    if (['pending', 'changes_requested', 'rejected'].includes(prevWorkStatus)) {
+      post.workStatus = 'in_progress';
+      if (post.status === 'planned') post.status = 'draft';
+    }
+
+    post.workSessions.push({
+      employeeId: targetEmployeeId,
+      startedAt: now,
+      endedAt: null,
+      durationSeconds: 0,
+      status: 'active',
+    });
+
+    activityAction = action === 'resume' ? 'work_resumed' : 'work_started';
+    comment = action === 'resume' ? 'Resumed work session' : 'Started work session';
+  } else if (action === 'pause') {
+    if (!post.activeSessionStart) {
+      throw new ApiError('Timer is not currently running', 400);
+    }
+    const elapsed = closeActiveTimerSegment(post, now, 'paused');
+    post.lastActivityAt = now;
+    activityAction = 'work_paused';
+    comment = `Paused work session (+${elapsed}s)`;
+  } else if (action === 'stop') {
+    const lastSession = (post.workSessions || [])[post.workSessions.length - 1];
+    if (!post.activeSessionStart && (!lastSession || lastSession.status === 'stopped')) {
+      throw new ApiError('No active or paused work session to stop', 400);
+    }
+    const elapsed = closeActiveTimerSegment(post, now, 'stopped');
+    post.lastActivityAt = now;
+    activityAction = 'work_stopped';
+    comment = elapsed > 0 ? `Stopped work session (+${elapsed}s)` : 'Stopped work session';
+  }
+
+  await post.save();
+
+  await WorkActivity.create({
+    agencyId,
+    clientId: post.clientId,
+    postId: post._id,
+    actorId: user._id,
+    assigneeId: post.assignedTo,
+    action: activityAction,
+    previousWorkStatus: prevWorkStatus,
+    newWorkStatus: post.workStatus,
+    comment,
+    metadata: {
+      totalWorkSeconds: post.totalWorkSeconds || 0,
+      activeSessionStart: post.activeSessionStart,
+    },
+  });
+
+  emitPlannerActivity(agencyId, {
+    type: 'timer',
+    action: activityAction,
+    postId: post._id.toString(),
+    postTitle: post.title,
+    actorId: user._id.toString(),
+    actorName: user.name,
+    workStatus: post.workStatus,
+    totalWorkSeconds: post.totalWorkSeconds || 0,
+    activeSessionStart: post.activeSessionStart,
+  });
+
+  return post;
+};
 
 const isPostOverdue = (post) => {
   const due = post.deadline || post.scheduledDate;
   if (!due) return false;
   if (['approved'].includes(post.workStatus) || post.status === 'published') return false;
-  return new Date(due).getTime() < Date.now();
+  const dueDate = new Date(due);
+  if (Number.isNaN(dueDate.getTime())) return false;
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const dueDay = new Date(dueDate.getFullYear(), dueDate.getMonth(), dueDate.getDate());
+  return dueDay.getTime() < startOfToday.getTime();
+};
+
+const getTaskProgressPct = (workStatus) => {
+  switch (workStatus) {
+    case 'approved':
+      return 100;
+    case 'submitted':
+      return 85;
+    case 'changes_requested':
+      return 60;
+    case 'in_progress':
+      return 40;
+    case 'rejected':
+      return 25;
+    default:
+      return 0;
+  }
+};
+
+/**
+ * Manager Workspace: returns assigned companies with health/progress,
+ * imported content plans with task counts, authorized employees with live
+ * monitoring state, and filterable tasks.
+ */
+const parseDateBoundary = (dateStr, endOfDay = false) => {
+  if (!dateStr) return null;
+  const parts = String(dateStr).split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return null;
+  const [y, m, d] = parts;
+  return endOfDay
+    ? new Date(y, m - 1, d, 23, 59, 59, 999).getTime()
+    : new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+};
+
+const filterTasksByDateRange = (tasks, startDate, endDate) => {
+  const rangeStartMs = parseDateBoundary(startDate, false);
+  const rangeEndMs = parseDateBoundary(endDate, true);
+  if (rangeStartMs === null && rangeEndMs === null) return tasks;
+
+  const isInDateRange = (dateVal) => {
+    if (!dateVal) return false;
+    const ms = new Date(dateVal).getTime();
+    if (Number.isNaN(ms)) return false;
+    if (rangeStartMs !== null && ms < rangeStartMs) return false;
+    if (rangeEndMs !== null && ms > rangeEndMs) return false;
+    return true;
+  };
+
+  return tasks.filter(
+    (t) => isInDateRange(t.deadline) || isInDateRange(t.scheduledDate)
+  );
+};
+
+const getManagerWorkspaceTasks = async (user, query = {}) => {
+  const agencyId = user.agencyId;
+  const userId = user._id;
+
+  const assignedClients = await Client.find({
+    agencyId,
+    status: { $ne: 'archived' },
+    assignedMembers: userId,
+  })
+    .select('name companyName industry socialPlatforms status assignedMembers')
+    .populate('assignedMembers', 'name email role profession avatar status')
+    .sort('name')
+    .lean();
+
+  const allowedClientIds = assignedClients.map((c) => c._id);
+  if (
+    query.clientId &&
+    query.clientId !== 'all' &&
+    !allowedClientIds.some((id) => String(id) === String(query.clientId))
+  ) {
+    throw new ApiError('You are not authorized to view this client workspace', 403);
+  }
+  const allowedMemberIds = Array.from(
+    new Set(
+      assignedClients.flatMap((c) =>
+        (c.assignedMembers || []).map((m) => String(m._id || m))
+      )
+    )
+  );
+
+  const [allPosts, rawPlans, employees] = await Promise.all([
+    allowedClientIds.length
+      ? Post.find({
+          agencyId,
+          isDeleted: { $ne: true },
+          clientId: { $in: allowedClientIds },
+        })
+          .populate('clientId', 'name companyName')
+          .populate('assignedTo', 'name email role profession avatar')
+          .populate('importBatchId', 'campaignName dateRange brandName fileName totalPosts')
+          .populate('reviewedBy', 'name email')
+          .sort({ deadline: 1, scheduledDate: 1, createdAt: -1 })
+          .lean()
+      : [],
+    allowedClientIds.length
+      ? ContentImportBatch.find({
+          agencyId,
+          clientId: { $in: allowedClientIds },
+        })
+          .populate('clientId', 'name companyName')
+          .sort('-createdAt')
+          .lean()
+      : [],
+    allowedMemberIds.length
+      ? User.find({
+          agencyId,
+          _id: { $in: allowedMemberIds },
+          role: { $in: AGENCY_ROLES },
+          status: { $ne: 'inactive' },
+        })
+          .select('name email role profession avatar')
+          .sort('name')
+          .lean()
+      : [],
+  ]);
+
+  const postIds = allPosts.map((p) => p._id);
+  const latestActivities = postIds.length
+    ? await WorkActivity.aggregate([
+        { $match: { agencyId, postId: { $in: postIds } } },
+        { $sort: { createdAt: -1 } },
+        {
+          $group: {
+            _id: '$postId',
+            action: { $first: '$action' },
+            comment: { $first: '$comment' },
+            createdAt: { $first: '$createdAt' },
+          },
+        },
+      ])
+    : [];
+
+  const latestActivityMap = new Map(
+    latestActivities.map((act) => [String(act._id), act])
+  );
+
+  const enrichedTasks = allPosts.map((t) => {
+    const ws = t.workStatus || 'pending';
+    return {
+      ...t,
+      workStatus: ws,
+      isOverdue: isPostOverdue(t),
+      progressPct: getTaskProgressPct(ws),
+      latestActivity: latestActivityMap.get(String(t._id)) || null,
+    };
+  });
+
+  const rangeScopedTasks = filterTasksByDateRange(
+    enrichedTasks,
+    query.startDate,
+    query.endDate
+  );
+
+  const stats = {
+    total: rangeScopedTasks.length,
+    pending: rangeScopedTasks.filter((t) => t.workStatus === 'pending').length,
+    inProgress: rangeScopedTasks.filter((t) => t.workStatus === 'in_progress').length,
+    submitted: rangeScopedTasks.filter((t) => t.workStatus === 'submitted').length,
+    approved: rangeScopedTasks.filter((t) => t.workStatus === 'approved').length,
+    changesRequested: rangeScopedTasks.filter((t) => t.workStatus === 'changes_requested').length,
+    rejected: rangeScopedTasks.filter((t) => t.workStatus === 'rejected').length,
+    overdue: rangeScopedTasks.filter((t) => t.isOverdue).length,
+  };
+
+  const nowMs = Date.now();
+  const riskWindowMs = nowMs + 48 * 60 * 60 * 1000;
+
+  const companyStats = assignedClients.map((cl) => {
+    const clId = String(cl._id);
+    const clTasks = rangeScopedTasks.filter(
+      (t) => t.clientId && String(t.clientId._id || t.clientId) === clId
+    );
+    const completedTasks = clTasks.filter((t) => t.workStatus === 'approved').length;
+    const pendingTasks = clTasks.filter((t) => t.workStatus === 'pending').length;
+    const inProgressTasks = clTasks.filter((t) => t.workStatus === 'in_progress').length;
+    const submittedTasks = clTasks.filter((t) => t.workStatus === 'submitted').length;
+    const changesRequestedTasks = clTasks.filter(
+      (t) => t.workStatus === 'changes_requested'
+    ).length;
+    const rejectedTasks = clTasks.filter((t) => t.workStatus === 'rejected').length;
+    const overdueTasks = clTasks.filter((t) => t.isOverdue).length;
+    const hasDueSoon = clTasks.some((t) => {
+      if (t.workStatus === 'approved' || t.isOverdue) return false;
+      const due = t.deadline || t.scheduledDate;
+      if (!due) return false;
+      const dueMs = new Date(due).getTime();
+      return dueMs >= nowMs && dueMs <= riskWindowMs;
+    });
+
+    let healthStatus = 'On Track';
+    if (overdueTasks > 0) {
+      healthStatus = 'Overdue';
+    } else if (changesRequestedTasks > 0 || rejectedTasks > 0 || hasDueSoon) {
+      healthStatus = 'At Risk';
+    }
+
+    const activeMembers = (cl.assignedMembers || []).filter(
+      (m) => m && m.status !== 'inactive' && m.role !== ROLES.CLIENT
+    );
+
+    const clPlansCount = rawPlans.filter(
+      (p) => p.clientId && String(p.clientId._id || p.clientId) === clId
+    ).length;
+
+    return {
+      client: {
+        _id: cl._id,
+        name: cl.name,
+        companyName: cl.companyName,
+        industry: cl.industry,
+        socialPlatforms: cl.socialPlatforms,
+        status: cl.status,
+      },
+      assignedEmployees: activeMembers,
+      totalPlans: clPlansCount,
+      totalTasks: clTasks.length,
+      completedTasks,
+      pendingTasks,
+      inProgressTasks,
+      submittedTasks,
+      overdueTasks,
+      progressPct:
+        clTasks.length > 0 ? Math.round((completedTasks / clTasks.length) * 100) : 0,
+      healthStatus,
+    };
+  });
+
+  const assignedPlans = rawPlans.map((plan) => {
+    const planId = String(plan._id);
+    const planTasks = enrichedTasks.filter(
+      (t) =>
+        t.importBatchId &&
+        String(t.importBatchId._id || t.importBatchId) === planId
+    );
+    const completedTasks = planTasks.filter((t) => t.workStatus === 'approved').length;
+    const pendingTasks = planTasks.filter((t) => t.workStatus !== 'approved').length;
+    const inProgressTasks = planTasks.filter((t) => t.workStatus === 'in_progress').length;
+    const submittedTasks = planTasks.filter((t) => t.workStatus === 'submitted').length;
+    const overdueTasks = planTasks.filter((t) => t.isOverdue).length;
+
+    return {
+      ...plan,
+      totalTasks: planTasks.length > 0 ? planTasks.length : plan.totalPosts || 0,
+      completedTasks,
+      pendingTasks,
+      inProgressTasks,
+      submittedTasks,
+      overdueTasks,
+      progressPct:
+        planTasks.length > 0 ? Math.round((completedTasks / planTasks.length) * 100) : 0,
+    };
+  });
+
+  const onlineIds = getOnlineUserIds(agencyId);
+  const monitoringEmployees = employees.map((emp) => {
+    const empId = String(emp._id);
+    const empTasks = enrichedTasks.filter(
+      (t) => t.assignedTo && String(t.assignedTo._id || t.assignedTo) === empId
+    );
+
+    const activeTask = empTasks.find(
+      (t) =>
+        Boolean(t.activeSessionStart) &&
+        (!t.activeTimerUserId || String(t.activeTimerUserId) === empId)
+    );
+    const pausedTask = !activeTask
+      ? empTasks.find((t) => {
+          const sessions = t.workSessions || [];
+          const lastSession = sessions[sessions.length - 1];
+          return !t.activeSessionStart && lastSession?.status === 'paused';
+        })
+      : null;
+
+    const sortedByRecent = [...empTasks].sort((a, b) => {
+      const aTime = new Date(a.lastActivityAt || a.updatedAt || 0).getTime();
+      const bTime = new Date(b.lastActivityAt || b.updatedAt || 0).getTime();
+      return bTime - aTime;
+    });
+
+    const focusTask = activeTask || pausedTask || sortedByRecent[0] || null;
+    const focusSessions = focusTask?.workSessions || [];
+    const lastSession = focusSessions[focusSessions.length - 1];
+
+    let workState = 'idle';
+    if (activeTask) {
+      workState = 'working';
+    } else if (pausedTask) {
+      workState = 'paused';
+    } else if (focusTask?.workStatus === 'submitted') {
+      workState = 'submitted';
+    } else if (focusTask?.workStatus === 'approved') {
+      workState = 'completed';
+    } else if (focusTask?.workStatus === 'in_progress') {
+      workState = 'in_progress';
+    }
+
+    return {
+      employee: emp,
+      isOnline: onlineIds.includes(empId),
+      workState,
+      totalTasks: empTasks.length,
+      completedTasks: empTasks.filter((t) => t.workStatus === 'approved').length,
+      submittedTasks: empTasks.filter((t) => t.workStatus === 'submitted').length,
+      overdueTasks: empTasks.filter((t) => t.isOverdue).length,
+      activeTask: focusTask
+        ? {
+            _id: focusTask._id,
+            title: focusTask.title,
+            clientName:
+              focusTask.clientId?.companyName || focusTask.clientId?.name || 'Client',
+            clientId: focusTask.clientId?._id || focusTask.clientId,
+            workStatus: focusTask.workStatus,
+            progressPct: focusTask.progressPct,
+            activeSessionStart: focusTask.activeSessionStart || null,
+            startedAt:
+              focusTask.activeSessionStart || lastSession?.startedAt || null,
+            totalWorkSeconds: focusTask.totalWorkSeconds || 0,
+            lastActivityAt: focusTask.lastActivityAt || focusTask.updatedAt || null,
+            latestUpdate:
+              focusTask.latestActivity?.comment ||
+              focusTask.workNotes ||
+              (focusTask.latestActivity?.action
+                ? focusTask.latestActivity.action.replace(/_/g, ' ')
+                : ''),
+          }
+        : null,
+    };
+  });
+
+  let filteredTasks = rangeScopedTasks;
+  if (query.clientId && query.clientId !== 'all') {
+    filteredTasks = filteredTasks.filter(
+      (t) => t.clientId && String(t.clientId._id || t.clientId) === String(query.clientId)
+    );
+  }
+  if (query.assignedTo && query.assignedTo !== 'all') {
+    filteredTasks = filteredTasks.filter(
+      (t) =>
+        t.assignedTo && String(t.assignedTo._id || t.assignedTo) === String(query.assignedTo)
+    );
+  }
+  if (query.batchId && query.batchId !== 'all') {
+    filteredTasks = filteredTasks.filter(
+      (t) =>
+        t.importBatchId &&
+        String(t.importBatchId._id || t.importBatchId) === String(query.batchId)
+    );
+  }
+  if (query.priority && query.priority !== 'all') {
+    filteredTasks = filteredTasks.filter((t) => t.priority === query.priority);
+  }
+  if (query.workStatus && query.workStatus !== 'all') {
+    if (query.workStatus === 'overdue') {
+      filteredTasks = filteredTasks.filter((t) => t.isOverdue);
+    } else {
+      filteredTasks = filteredTasks.filter((t) => t.workStatus === query.workStatus);
+    }
+  }
+  if (query.deadline && query.deadline !== 'all') {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const endOfToday = new Date(startOfToday);
+    endOfToday.setHours(23, 59, 59, 999);
+    const endOfWeek = new Date(startOfToday);
+    endOfWeek.setDate(endOfWeek.getDate() + 7);
+    endOfWeek.setHours(23, 59, 59, 999);
+
+    filteredTasks = filteredTasks.filter((t) => {
+      const due = t.deadline || t.scheduledDate;
+      if (query.deadline === 'no_deadline') return !due;
+      if (query.deadline === 'overdue') return t.isOverdue;
+      if (!due) return false;
+      const dueMs = new Date(due).getTime();
+      if (query.deadline === 'today') {
+        return dueMs >= startOfToday.getTime() && dueMs <= endOfToday.getTime();
+      }
+      if (query.deadline === 'this_week') {
+        return dueMs >= startOfToday.getTime() && dueMs <= endOfWeek.getTime();
+      }
+      if (query.deadline === 'upcoming') {
+        return dueMs >= startOfToday.getTime();
+      }
+      return true;
+    });
+  }
+  if (query.search) {
+    const q = String(query.search).toLowerCase();
+    filteredTasks = filteredTasks.filter(
+      (t) =>
+        (t.title || '').toLowerCase().includes(q) ||
+        (t.description || '').toLowerCase().includes(q) ||
+        (t.contentCopy || '').toLowerCase().includes(q) ||
+        (t.clientId?.companyName || t.clientId?.name || '').toLowerCase().includes(q) ||
+        (t.assignedTo?.name || '').toLowerCase().includes(q)
+    );
+  }
+
+  return {
+    roleView: 'manager',
+    assignedClients,
+    companyStats,
+    assignedPlans,
+    assignedEmployees: employees,
+    monitoringEmployees,
+    tasks: filteredTasks,
+    stats,
+  };
 };
 
 /**
  * Employee Workspace: returns assigned companies, assigned content plans, and assigned tasks.
  */
 const getMyWorkspaceTasks = async (user, query = {}) => {
+  if (user.role === ROLES.MANAGER) {
+    return getManagerWorkspaceTasks(user, query);
+  }
+
   const agencyId = user.agencyId;
   const userId = user._id;
 
@@ -26,7 +640,7 @@ const getMyWorkspaceTasks = async (user, query = {}) => {
     agencyId,
     status: { $ne: 'archived' },
   };
-  if (user.role === 'team_member') {
+  if (!isAdminRole(user.role)) {
     clientFilter.assignedMembers = userId;
   }
 
@@ -42,7 +656,6 @@ const getMyWorkspaceTasks = async (user, query = {}) => {
   };
 
   if (query.clientId) postFilter.clientId = query.clientId;
-  if (query.workStatus && query.workStatus !== 'all') postFilter.workStatus = query.workStatus;
   if (query.priority && query.priority !== 'all') postFilter.priority = query.priority;
   if (query.batchId) postFilter.importBatchId = query.batchId;
   if (query.search) {
@@ -80,21 +693,36 @@ const getMyWorkspaceTasks = async (user, query = {}) => {
     isOverdue: isPostOverdue(t),
   }));
 
+  const rangeScopedTasks = filterTasksByDateRange(
+    enrichedTasks,
+    query.startDate,
+    query.endDate
+  );
+
   const stats = {
-    total: enrichedTasks.length,
-    pending: enrichedTasks.filter((t) => t.workStatus === 'pending').length,
-    inProgress: enrichedTasks.filter((t) => t.workStatus === 'in_progress').length,
-    submitted: enrichedTasks.filter((t) => t.workStatus === 'submitted').length,
-    approved: enrichedTasks.filter((t) => t.workStatus === 'approved').length,
-    changesRequested: enrichedTasks.filter((t) => t.workStatus === 'changes_requested').length,
-    rejected: enrichedTasks.filter((t) => t.workStatus === 'rejected').length,
-    overdue: enrichedTasks.filter((t) => t.isOverdue).length,
+    total: rangeScopedTasks.length,
+    pending: rangeScopedTasks.filter((t) => t.workStatus === 'pending').length,
+    inProgress: rangeScopedTasks.filter((t) => t.workStatus === 'in_progress').length,
+    submitted: rangeScopedTasks.filter((t) => t.workStatus === 'submitted').length,
+    approved: rangeScopedTasks.filter((t) => t.workStatus === 'approved').length,
+    changesRequested: rangeScopedTasks.filter((t) => t.workStatus === 'changes_requested').length,
+    rejected: rangeScopedTasks.filter((t) => t.workStatus === 'rejected').length,
+    overdue: rangeScopedTasks.filter((t) => t.isOverdue).length,
   };
+
+  let filteredTasks = rangeScopedTasks;
+  if (query.workStatus && query.workStatus !== 'all') {
+    if (query.workStatus === 'overdue') {
+      filteredTasks = filteredTasks.filter((t) => t.isOverdue);
+    } else {
+      filteredTasks = filteredTasks.filter((t) => t.workStatus === query.workStatus);
+    }
+  }
 
   return {
     assignedClients,
     assignedPlans,
-    tasks: enrichedTasks,
+    tasks: filteredTasks,
     stats,
   };
 };
@@ -111,38 +739,60 @@ const updateTaskWork = async (postId, data, user) => {
   }
 
   if (
-    user.role === 'team_member' &&
+    isWorkerRole(user.role) &&
     (!post.assignedTo || post.assignedTo.toString() !== user._id.toString())
   ) {
     throw new ApiError('You can only update tasks assigned to you', 403);
   }
 
+  if (user.role === ROLES.MANAGER) {
+    const assignedClient = post.clientId
+      ? await Client.findOne({
+          _id: post.clientId,
+          agencyId,
+          assignedMembers: user._id,
+        })
+          .select('_id')
+          .lean()
+      : null;
+    if (!assignedClient) {
+      throw new ApiError('Managers can only update tasks for their assigned clients', 403);
+    }
+  }
+
   const prevWorkStatus = post.workStatus || 'pending';
-  let action = 'status_updated';
+  const prevMediaCount = Array.isArray(post.media) ? post.media.length : 0;
+  const now = new Date();
+  let action = 'progress_saved';
 
   if (data.workStatus !== undefined) {
-    const allowedEmployeeStatuses = ['pending', 'in_progress', 'submitted'];
-    if (user.role === 'team_member' && !allowedEmployeeStatuses.includes(data.workStatus)) {
-      throw new ApiError('Employees can only set status to pending, in_progress, or submitted', 403);
+    const allowedEmployeeStatuses = ['pending', 'in_progress', 'approved', 'submitted'];
+    if (isWorkerRole(user.role) && !allowedEmployeeStatuses.includes(data.workStatus)) {
+      throw new ApiError('Employees can only set status to pending, in_progress, or complete', 403);
     }
     post.workStatus = data.workStatus;
     if (data.workStatus === 'in_progress' && post.status === 'planned') {
       post.status = 'draft';
     }
     if (data.workStatus === 'submitted') {
-      post.submittedAt = new Date();
+      closeActiveTimerSegment(post, now, 'stopped');
+      post.submittedAt = now;
       action = prevWorkStatus === 'changes_requested' ? 'resubmitted' : 'submitted';
+    } else if (data.workStatus !== prevWorkStatus) {
+      action = 'status_updated';
     }
   }
 
   if (data.workNotes !== undefined) {
     post.workNotes = String(data.workNotes);
-    if (!data.workStatus) action = 'note_added';
   }
 
   if (Array.isArray(data.media)) {
+    const nextMediaCount = data.media.length;
     post.media = data.media;
-    if (!data.workStatus) action = 'media_uploaded';
+    if (!data.workStatus && nextMediaCount !== prevMediaCount) {
+      action = nextMediaCount > prevMediaCount ? 'media_uploaded' : 'media_removed';
+    }
   }
 
   if (data.contentCopy !== undefined) {
@@ -157,6 +807,7 @@ const updateTaskWork = async (postId, data, user) => {
     }
   }
 
+  post.lastActivityAt = now;
   await post.save();
 
   await WorkActivity.create({
@@ -171,20 +822,50 @@ const updateTaskWork = async (postId, data, user) => {
     comment: data.comment || data.workNotes || '',
   });
 
+  emitPlannerActivity(agencyId, {
+    type: 'work',
+    action,
+    postId: post._id.toString(),
+    postTitle: post.title,
+    actorId: user._id.toString(),
+    actorName: user.name,
+    workStatus: post.workStatus,
+  });
+
   if (post.workStatus === 'submitted') {
+    const recipientIds = new Set();
+
     const admins = await User.find({
       agencyId,
-      role: 'agency_admin',
+      role: { $in: ADMIN_ROLES },
       status: 'active',
     }).select('_id');
+    admins.forEach((a) => recipientIds.add(a._id.toString()));
 
-    for (const admin of admins) {
+    if (post.clientId) {
+      const client = await Client.findOne({ _id: post.clientId, agencyId })
+        .select('assignedMembers')
+        .lean();
+      if (client?.assignedMembers?.length) {
+        const assignedManagers = await User.find({
+          _id: { $in: client.assignedMembers },
+          agencyId,
+          role: ROLES.MANAGER,
+          status: 'active',
+        }).select('_id');
+        assignedManagers.forEach((m) => recipientIds.add(m._id.toString()));
+      }
+    }
+
+    recipientIds.delete(user._id.toString());
+
+    for (const recipientId of recipientIds) {
       await notificationService.createNotification({
         agencyId,
-        recipientId: admin._id,
+        recipientId,
         senderId: user._id,
         title: 'Work Submitted for Review',
-        message: `${user.name} submitted "${post.title}" for Admin review.`,
+        message: `${user.name} submitted "${post.title}" for review.`,
         type: 'work_submitted',
         relatedPostId: post._id,
         relatedClientId: post.clientId,
@@ -212,21 +893,45 @@ const submitTaskWork = async (postId, data, user) => {
 /**
  * Admin Work Monitoring overview: employee-wise, company-wise, and filterable tasks.
  */
-const getAdminMonitoring = async (agencyId, query = {}) => {
-  const [employees, clients, allPosts] = await Promise.all([
-    User.find({
-      agencyId,
-      role: { $in: ['team_member', 'agency_admin'] },
-      status: { $ne: 'inactive' },
-    })
+const getAdminMonitoring = async (agencyId, query = {}, requestingUser = null) => {
+  const isManager = requestingUser?.role === ROLES.MANAGER;
+  const clientQuery = { agencyId, status: { $ne: 'archived' } };
+  if (isManager) {
+    clientQuery.assignedMembers = requestingUser._id;
+  }
+
+  const clients = await Client.find(clientQuery)
+    .select('name companyName assignedMembers')
+    .sort('name')
+    .lean();
+
+  const allowedClientIds = clients.map((c) => c._id);
+  const allowedMemberIds = Array.from(
+    new Set(
+      clients.flatMap((c) => (c.assignedMembers || []).map((id) => id.toString()))
+    )
+  );
+
+  const employeeQuery = {
+    agencyId,
+    role: { $in: AGENCY_ROLES },
+    status: { $ne: 'inactive' },
+  };
+  if (isManager) {
+    employeeQuery._id = { $in: allowedMemberIds };
+  }
+
+  const postQuery = { agencyId, isDeleted: { $ne: true } };
+  if (isManager) {
+    postQuery.clientId = { $in: allowedClientIds };
+  }
+
+  const [employees, allPosts] = await Promise.all([
+    User.find(employeeQuery)
       .select('name email role profession avatar')
       .sort('name')
       .lean(),
-    Client.find({ agencyId, status: { $ne: 'archived' } })
-      .select('name companyName assignedMembers')
-      .sort('name')
-      .lean(),
-    Post.find({ agencyId, isDeleted: { $ne: true } })
+    Post.find(postQuery)
       .populate('clientId', 'name companyName')
       .populate('assignedTo', 'name email profession')
       .populate('importBatchId', 'campaignName dateRange')
@@ -321,6 +1026,7 @@ const getAdminMonitoring = async (agencyId, query = {}) => {
     employeeStats,
     companyStats,
     tasks: filteredTasks,
+    onlineUserIds: getOnlineUserIds(agencyId),
   };
 };
 
@@ -333,6 +1039,22 @@ const reviewTaskWork = async (postId, { action, feedback = '' }, adminUser) => {
 
   if (!post) {
     throw new ApiError('Task/post not found', 404);
+  }
+
+  if (adminUser.role === ROLES.MANAGER) {
+    if (!post.clientId) {
+      throw new ApiError('Managers can only review tasks for their assigned clients', 403);
+    }
+    const assignedClient = await Client.findOne({
+      _id: post.clientId,
+      agencyId,
+      assignedMembers: adminUser._id,
+    })
+      .select('_id')
+      .lean();
+    if (!assignedClient) {
+      throw new ApiError('Managers can only review tasks for their assigned clients', 403);
+    }
   }
 
   const prevWorkStatus = post.workStatus || 'pending';
@@ -359,6 +1081,9 @@ const reviewTaskWork = async (postId, { action, feedback = '' }, adminUser) => {
     notifType = 'work_changes_requested';
     notifTitle = 'Changes Requested on Task';
   } else if (action === 'reject') {
+    if (adminUser.role === ROLES.MANAGER && !feedback.trim()) {
+      throw new ApiError('Rejection reason is required when rejecting a task', 400);
+    }
     nextWorkStatus = 'rejected';
     activityAction = 'rejected';
     notifType = 'work_rejected';
@@ -367,10 +1092,13 @@ const reviewTaskWork = async (postId, { action, feedback = '' }, adminUser) => {
     throw new ApiError('Invalid review action. Use approve, request_changes, or reject', 400);
   }
 
+  const now = new Date();
+  closeActiveTimerSegment(post, now, 'stopped');
   post.workStatus = nextWorkStatus;
-  post.reviewedAt = new Date();
+  post.reviewedAt = now;
   post.reviewedBy = adminUser._id;
   post.reviewFeedback = feedback.trim();
+  post.lastActivityAt = now;
   await post.save();
 
   await WorkActivity.create({
@@ -383,6 +1111,16 @@ const reviewTaskWork = async (postId, { action, feedback = '' }, adminUser) => {
     previousWorkStatus: prevWorkStatus,
     newWorkStatus: nextWorkStatus,
     comment: feedback.trim(),
+  });
+
+  emitPlannerActivity(agencyId, {
+    type: 'review',
+    action: activityAction,
+    postId: post._id.toString(),
+    postTitle: post.title,
+    actorId: adminUser._id.toString(),
+    actorName: adminUser.name,
+    workStatus: post.workStatus,
   });
 
   if (post.assignedTo) {
@@ -413,7 +1151,7 @@ const reassignTask = async (postId, assigneeId, adminUser) => {
     User.findOne({
       _id: assigneeId,
       agencyId,
-      role: { $in: ['team_member', 'agency_admin'] },
+      role: { $in: AGENCY_ROLES },
       status: { $ne: 'inactive' },
     }),
   ]);
@@ -421,7 +1159,21 @@ const reassignTask = async (postId, assigneeId, adminUser) => {
   if (!post) throw new ApiError('Task/post not found', 404);
   if (!assignee) throw new ApiError('Target employee not found in your agency', 404);
 
+  if (adminUser.role === ROLES.MANAGER) {
+    const assignedClient = await Client.findOne({
+      _id: post.clientId,
+      agencyId,
+      assignedMembers: adminUser._id,
+    })
+      .select('assignedMembers')
+      .lean();
+    if (!assignedClient) {
+      throw new ApiError('Managers can only reassign tasks for their assigned clients', 403);
+    }
+  }
+
   post.assignedTo = assignee._id;
+  post.lastActivityAt = new Date();
   await post.save();
 
   await WorkActivity.create({
@@ -434,6 +1186,15 @@ const reassignTask = async (postId, assigneeId, adminUser) => {
     previousWorkStatus: post.workStatus,
     newWorkStatus: post.workStatus,
     comment: `Assigned to ${assignee.name}`,
+  });
+
+  emitPlannerActivity(agencyId, {
+    type: 'assignment',
+    action: 'reassigned',
+    postId: post._id.toString(),
+    postTitle: post.title,
+    actorId: adminUser._id.toString(),
+    actorName: adminUser.name,
   });
 
   await notificationService.createNotification({
@@ -458,10 +1219,25 @@ const getTaskHistory = async (postId, user) => {
   if (!post) throw new ApiError('Task/post not found', 404);
 
   if (
-    user.role === 'team_member' &&
+    !isManagementRole(user.role) &&
     (!post.assignedTo || post.assignedTo.toString() !== user._id.toString())
   ) {
     throw new ApiError('Unauthorized to view this task history', 403);
+  }
+
+  if (user.role === ROLES.MANAGER) {
+    const assignedClient = post.clientId
+      ? await Client.findOne({
+          _id: post.clientId,
+          agencyId: user.agencyId,
+          assignedMembers: user._id,
+        })
+          .select('_id')
+          .lean()
+      : null;
+    if (!assignedClient) {
+      throw new ApiError('Managers can only view task history for their assigned clients', 403);
+    }
   }
 
   return WorkActivity.find({ agencyId: user.agencyId, postId })
@@ -488,13 +1264,55 @@ const getEmployeeHistory = async (employeeId, agencyId) => {
     .lean();
 };
 
+/**
+ * Get live chronological activity feed for Admin / Super Admin / Manager.
+ */
+const getLiveActivityFeed = async (agencyId, user, query = {}) => {
+  const filter = { agencyId };
+
+  if (user?.role === ROLES.MANAGER) {
+    const clients = await Client.find({
+      agencyId,
+      assignedMembers: user._id,
+      status: { $ne: 'archived' },
+    })
+      .select('_id')
+      .lean();
+    const clientIds = clients.map((c) => c._id);
+    filter.clientId = { $in: clientIds };
+  }
+
+  if (query.clientId && query.clientId !== 'all') {
+    filter.clientId = query.clientId;
+  }
+  if (query.employeeId && query.employeeId !== 'all') {
+    filter.$or = [{ actorId: query.employeeId }, { assigneeId: query.employeeId }];
+  }
+  if (query.action && query.action !== 'all') {
+    filter.action = query.action;
+  }
+
+  const limit = Math.min(Math.max(parseInt(query.limit, 10) || 60, 1), 150);
+
+  return WorkActivity.find(filter)
+    .populate('actorId', 'name email role')
+    .populate('assigneeId', 'name email')
+    .populate('postId', 'title workStatus status scheduledDate')
+    .populate('clientId', 'name companyName')
+    .sort('-createdAt')
+    .limit(limit)
+    .lean();
+};
+
 module.exports = {
   getMyWorkspaceTasks,
   updateTaskWork,
   submitTaskWork,
+  controlWorkTimer,
   getAdminMonitoring,
   reviewTaskWork,
   reassignTask,
   getTaskHistory,
   getEmployeeHistory,
+  getLiveActivityFeed,
 };

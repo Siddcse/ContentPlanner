@@ -98,7 +98,7 @@ export function SocialAccountDialog({
 
     if (account) {
       reset({
-        platform: account.platform,
+        platform: account.platform === 'other' ? 'instagram' : account.platform,
         accountName: account.accountName ?? '',
         username: account.username ?? '',
         profileImage: account.profileImage ?? '',

@@ -10,25 +10,27 @@ const {
   updateClientValidator,
 } = require('../validators/clientValidators');
 
+const { ADMIN_ROLES, AGENCY_ROLES } = require('../constants/roles');
+
 router.use(protect, ensureAgencyAccess);
 
 router
   .route('/')
-  .get(authorize('agency_admin', 'team_member'), clientController.getClients)
+  .get(authorize(...AGENCY_ROLES), clientController.getClients)
   .post(
-    authorize('agency_admin'),
+    authorize(...ADMIN_ROLES),
     validate(createClientValidator),
     clientController.createClient
   );
 
 router
   .route('/:id')
-  .get(authorize('agency_admin', 'team_member'), clientController.getClient)
+  .get(authorize(...AGENCY_ROLES), clientController.getClient)
   .put(
-    authorize('agency_admin'),
+    authorize(...ADMIN_ROLES),
     validate(updateClientValidator),
     clientController.updateClient
   )
-  .delete(authorize('agency_admin'), clientController.deleteClient);
+  .delete(authorize(...ADMIN_ROLES), clientController.deleteClient);
 
 module.exports = router;

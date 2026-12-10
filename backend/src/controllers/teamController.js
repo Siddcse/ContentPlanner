@@ -28,7 +28,8 @@ const deactivateTeamMember = catchAsync(async (req, res) => {
   if (req.query.permanent === 'true') {
     const member = await teamService.removeTeamMember(
       req.params.id,
-      req.agencyId
+      req.agencyId,
+      req.user
     );
     return res.status(200).json({
       success: true,
@@ -39,7 +40,8 @@ const deactivateTeamMember = catchAsync(async (req, res) => {
 
   const member = await teamService.deactivateTeamMember(
     req.params.id,
-    req.agencyId
+    req.agencyId,
+    req.user
   );
 
   res.status(200).json({

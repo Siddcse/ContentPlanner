@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -22,10 +23,12 @@ import {
   RefreshCw,
   Save,
   ShieldCheck,
+  Trash2,
   User as UserIcon,
 } from 'lucide-react';
 import api from '@/lib/axios';
 import { useAuthStore } from '@/store/authStore';
+import { canDeletePlans } from '@/utils/permissions';
 import type { Agency, SubscriptionPlan, User, UserRole } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -57,12 +60,24 @@ interface AgencyDetails extends Agency {
 }
 
 const ROLE_CONFIG: Record<UserRole, { label: string; className: string }> = {
+  super_admin: {
+    label: 'Super Admin',
+    className: 'border-purple-200 bg-purple-50 text-purple-700',
+  },
   agency_admin: {
-    label: 'Agency Admin',
+    label: 'Admin',
     className: 'border-indigo-200 bg-indigo-50 text-indigo-700',
   },
+  manager: {
+    label: 'Manager (SMM / SME)',
+    className: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+  },
+  editor_designer: {
+    label: 'Editor / Designer',
+    className: 'border-sky-200 bg-sky-50 text-sky-700',
+  },
   team_member: {
-    label: 'Team Member',
+    label: 'Editor / Designer',
     className: 'border-sky-200 bg-sky-50 text-sky-700',
   },
   client: {
@@ -257,7 +272,8 @@ export default function SettingsPage() {
   const setUser = useAuthStore((state) => state.setUser);
   const queryClient = useQueryClient();
 
-  const isAgencyAdmin = user?.role === 'agency_admin';
+  const isAgencyAdmin = user?.role === 'super_admin' || user?.role === 'agency_admin';
+  const canEditAgency = user?.role === 'super_admin';
   const roleBadge = user?.role ? ROLE_CONFIG[user.role] : null;
 
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
@@ -349,7 +365,7 @@ export default function SettingsPage() {
       const res = await api.get('/agency');
       return res.data?.data ?? res.data;
     },
-    enabled: !!user,
+    enabled: !!user && isAgencyAdmin,
   });
 
   const agencyForm = useForm<AgencyFormValues>({
@@ -433,23 +449,43 @@ export default function SettingsPage() {
             ) : null}
           </div>
           <p className="mt-1 text-sm text-slate-500">
-            Manage your personal profile, security credentials, and agency workspace.
+            {isAgencyAdmin
+              ? 'Manage your personal profile, security credentials, and agency workspace.'
+              : 'Manage your personal profile and security credentials.'}
           </p>
         </div>
+        {canDeletePlans(user?.role) && (
+          <Link
+            href="/posts?view=trash"
+            className="inline-flex h-9 shrink-0 items-center gap-2 self-start rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50 sm:self-auto"
+          >
+            <Trash2 className="h-4 w-4 text-rose-600" />
+            Trash
+          </Link>
+        )}
       </div>
 
       {/* Tabs */}
       <Tabs defaultValue="profile" className="space-y-6">
-        <TabsList className="grid w-full max-w-sm grid-cols-2">
-          <TabsTrigger value="profile" className="gap-2">
-            <UserIcon className="h-4 w-4" />
-            My Profile
-          </TabsTrigger>
-          <TabsTrigger value="agency" className="gap-2">
-            <Building2 className="h-4 w-4" />
-            Agency Workspace
-          </TabsTrigger>
-        </TabsList>
+        {isAgencyAdmin ? (
+          <TabsList className="grid w-full max-w-sm grid-cols-2">
+            <TabsTrigger value="profile" className="gap-2">
+              <UserIcon className="h-4 w-4" />
+              My Profile
+            </TabsTrigger>
+            <TabsTrigger value="agency" className="gap-2">
+              <Building2 className="h-4 w-4" />
+              Agency Workspace
+            </TabsTrigger>
+          </TabsList>
+        ) : (
+          <TabsList className="grid w-full max-w-[200px] grid-cols-1">
+            <TabsTrigger value="profile" className="gap-2">
+              <UserIcon className="h-4 w-4" />
+              My Profile
+            </TabsTrigger>
+          </TabsList>
+        )}
 
         {/* Tab 1: My Profile */}
         <TabsContent value="profile" className="space-y-6">
@@ -722,7 +758,8 @@ export default function SettingsPage() {
           )}
         </TabsContent>
 
-        {/* Tab 2: Agency Workspace */}
+        {/* Tab 2: Agency Workspace (Admin Only) */}
+        {isAgencyAdmin && (
         <TabsContent value="agency" className="space-y-6">
           {agencyQuery.isLoading ? (
             <AgencySkeleton />
@@ -914,7 +951,7 @@ export default function SettingsPage() {
                     )}
                   </div>
 
-                  {isAgencyAdmin && (
+                  {canEditAgency && (
                     <div className="flex justify-end">
                       <Button
                         type="submit"
@@ -935,6 +972,7 @@ export default function SettingsPage() {
             </Card>
           )}
         </TabsContent>
+        )}
       </Tabs>
     </div>
   );

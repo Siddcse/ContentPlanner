@@ -1,7 +1,13 @@
-export type UserRole = 'agency_admin' | 'team_member' | 'client';
+export type UserRole =
+  | 'super_admin'
+  | 'agency_admin'
+  | 'manager'
+  | 'editor_designer'
+  | 'team_member'
+  | 'client';
 export type UserStatus = 'active' | 'inactive' | 'invited';
 export type SubscriptionPlan = 'free' | 'starter' | 'professional' | 'enterprise';
-export type Platform = 'instagram' | 'facebook' | 'linkedin' | 'twitter' | 'pinterest' | 'youtube';
+export type Platform = 'instagram' | 'facebook' | 'linkedin' | 'twitter' | 'pinterest' | 'youtube' | 'other';
 export type PostType = 'image' | 'video' | 'carousel' | 'story' | 'reel' | 'text';
 export type PostStatus =
   | 'idea'
@@ -139,8 +145,39 @@ export interface Post {
   reviewedAt?: string;
   reviewedBy?: string | User;
   reviewFeedback?: string;
+  workSessions?: WorkSession[];
+  activeSessionStart?: string | null;
+  activeTimerUserId?: string | null;
+  totalWorkSeconds?: number;
+  lastActivityAt?: string | null;
+  activityLog?: Array<{
+    _id?: string;
+    action: string;
+    actorId?: string;
+    actorName?: string;
+    actorRole?: string;
+    details?: string;
+    changes?: WorkFieldChange[];
+    createdAt: string;
+  }>;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface WorkSession {
+  _id?: string;
+  employeeId: string | User;
+  startedAt: string;
+  endedAt?: string | null;
+  durationSeconds: number;
+  status: 'active' | 'paused' | 'stopped';
+}
+
+export interface WorkFieldChange {
+  field: string;
+  label: string;
+  previousValue?: unknown;
+  newValue?: unknown;
 }
 
 export interface ContentImportBatch {
@@ -168,10 +205,12 @@ export interface ParsedImportPost {
   tempId: string;
   title: string;
   scheduledDate: string | null;
+  scheduledEndDate?: string | null;
   rawDate?: string;
   postType: PostType;
   contentFormat?: string;
   contentPillar?: string;
+  contentPillarSubtype?: string;
   description?: string;
   shotList?: string;
   onScreenText?: string;
@@ -180,6 +219,9 @@ export interface ParsedImportPost {
   cta?: string;
   platforms: Platform[];
   weekLabel?: string;
+  stage?: string;
+  notes?: string;
+  unmappedFields?: Record<string, string>;
   priority: TaskPriority;
   assignedTo?: string | null;
   missingFields: string[];
@@ -189,6 +231,18 @@ export interface ParsedImportPost {
 export interface ParsedImportPreview {
   fileName: string;
   fileHash: string;
+  strategy?: 'static_table' | 'static_cards' | 'script_ast' | 'ai_fallback';
+  structureSignature?: string;
+  rawKeys?: string[];
+  rawRecords?: Array<Record<string, string>>;
+  fieldMappings?: Record<string, string>;
+  unrecognizedKeys?: string[];
+  matchedProfile?: {
+    _id: string;
+    name: string;
+    strategy: string;
+    usageCount: number;
+  } | null;
   plan: {
     brandName: string;
     campaignName: string;
@@ -229,6 +283,11 @@ export interface WorkActivity {
   previousWorkStatus?: string;
   newWorkStatus?: string;
   comment?: string;
+  metadata?: {
+    changes?: WorkFieldChange[];
+    totalWorkSeconds?: number;
+    activeSessionStart?: string | null;
+  };
   createdAt: string;
 }
 
@@ -271,6 +330,7 @@ export interface Comment {
   postId: string;
   userId: string | User;
   message: string;
+  isInternal?: boolean;
   parentCommentId: string | null;
   replies?: Comment[];
   createdAt: string;

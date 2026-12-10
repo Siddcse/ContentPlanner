@@ -60,7 +60,10 @@ const POST_TYPE_LABELS: Record<string, string> = Object.fromEntries(
 );
 
 const ROLE_LABELS: Record<string, string> = {
+  super_admin: 'Agency Owner',
   agency_admin: 'Agency Admin',
+  manager: 'Manager',
+  editor_designer: 'Agency Team',
   team_member: 'Agency Team',
   client: 'Client',
 };

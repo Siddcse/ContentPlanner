@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { UserRole } from '@/types';
+import { getRoleLabel } from '@/utils/permissions';
 import { useAuthStore } from '@/store/authStore';
 import {
   Tooltip,
@@ -38,14 +39,43 @@ export interface SidebarNavItem {
 
 const DEFAULT_NAV_ITEMS: SidebarNavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { label: 'My Workspace', href: '/workspace', icon: Briefcase, roles: ['team_member', 'agency_admin'] },
-  { label: 'Work Monitoring', href: '/monitoring', icon: ClipboardCheck, roles: ['agency_admin'] },
-  { label: 'Clients', href: '/clients', icon: Users },
+  {
+    label: 'My Works',
+    href: '/workspace',
+    icon: Briefcase,
+    roles: ['super_admin', 'agency_admin', 'manager', 'editor_designer', 'team_member'],
+  },
+  {
+    label: 'Work Monitoring',
+    href: '/monitoring',
+    icon: ClipboardCheck,
+    roles: ['super_admin', 'agency_admin', 'manager'],
+  },
+  {
+    label: 'Clients',
+    href: '/clients',
+    icon: Users,
+    roles: ['super_admin', 'agency_admin', 'manager'],
+  },
   { label: 'Content Plans', href: '/posts', icon: FileText },
-  { label: 'Content Calendar', href: '/calendar', icon: CalendarDays },
-  { label: 'Platforms', href: '/platforms', icon: Share2 },
-  { label: 'Reports & Analytics', href: '/reports', icon: BarChart3 },
-  { label: 'Team', href: '/team', icon: UserPlus },
+  {
+    label: 'Platforms',
+    href: '/platforms',
+    icon: Share2,
+    roles: ['super_admin', 'agency_admin'],
+  },
+  {
+    label: 'Reports & Analytics',
+    href: '/reports',
+    icon: BarChart3,
+    roles: ['super_admin', 'agency_admin', 'manager'],
+  },
+  {
+    label: 'Team',
+    href: '/team',
+    icon: UserPlus,
+    roles: ['super_admin', 'agency_admin'],
+  },
   { label: 'Settings', href: '/settings', icon: Settings },
 ];
 
@@ -350,8 +380,8 @@ export function Sidebar({
                   <p className="truncate text-xs font-semibold text-slate-800">
                     {currentUser.name}
                   </p>
-                  <p className="truncate text-[10px] capitalize text-slate-500">
-                    {currentUser.role.replace('_', ' ')}
+                  <p className="truncate text-[10px] text-slate-500">
+                    {getRoleLabel(currentUser.role)}
                   </p>
                 </div>
               )}

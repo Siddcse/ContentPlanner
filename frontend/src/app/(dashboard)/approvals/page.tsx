@@ -25,6 +25,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { approvalsApi, clientsApi, postsApi } from '@/services/api';
+import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
 import type { ApiResponse, Approval, ApprovalAction, Client, Platform, Post } from '@/types';
 import { cn } from '@/utils/cn';
 import { Badge } from '@/components/ui/badge';
@@ -465,19 +466,12 @@ export default function ApprovalsPage() {
           </div>
 
           <div className="w-full sm:w-64">
-            <Select value={clientFilter} onValueChange={(val) => setClientFilter(val ?? 'all')}>
-              <SelectTrigger>
-                <SelectValue placeholder="Filter by client" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Clients</SelectItem>
-                {clients.map((client) => (
-                  <SelectItem key={client._id} value={client._id}>
-                    {client.companyName || client.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <ClientFilterSelect
+              clients={clients}
+              value={clientFilter}
+              onValueChange={setClientFilter}
+              className="sm:w-full"
+            />
           </div>
 
           {hasFilters && (

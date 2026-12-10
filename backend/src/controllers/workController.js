@@ -37,7 +37,7 @@ exports.submitTask = catchAsync(async (req, res) => {
 });
 
 exports.getMonitoring = catchAsync(async (req, res) => {
-  const data = await workService.getAdminMonitoring(req.user.agencyId, req.query);
+  const data = await workService.getAdminMonitoring(req.user.agencyId, req.query, req.user);
 
   res.status(200).json({
     success: true,
@@ -89,5 +89,31 @@ exports.getEmployeeHistory = catchAsync(async (req, res) => {
   res.status(200).json({
     success: true,
     data: history,
+  });
+});
+
+exports.controlTimer = catchAsync(async (req, res) => {
+  const post = await workService.controlWorkTimer(
+    req.params.postId,
+    req.body.action,
+    req.user
+  );
+
+  res.status(200).json({
+    success: true,
+    data: post,
+  });
+});
+
+exports.getLiveFeed = catchAsync(async (req, res) => {
+  const feed = await workService.getLiveActivityFeed(
+    req.user.agencyId,
+    req.user,
+    req.query
+  );
+
+  res.status(200).json({
+    success: true,
+    data: feed,
   });
 });

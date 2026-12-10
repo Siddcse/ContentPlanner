@@ -1,6 +1,90 @@
-const { Post, Client, WorkActivity } = require('../models');
+const { Post, Client, User, WorkActivity } = require('../models');
 const ApiError = require('../utils/ApiError');
 const ApiFeatures = require('../utils/apiFeatures');
+const { ROLES, AGENCY_ROLES, isWorkerRole } = require('../constants/roles');
+const { emitToAgency } = require('../sockets/socket');
+
+const emitPlannerActivity = (agencyId, payload) => {
+  try {
+    emitToAgency(agencyId, 'planner:activity', {
+      ...payload,
+      timestamp: new Date().toISOString(),
+    });
+  } catch {
+    // Socket.io may not be initialized in isolated script/test runs
+  }
+};
+
+const TRACKED_PLAN_FIELDS = [
+  { key: 'title', label: 'Task Title' },
+  { key: 'clientId', label: 'Client' },
+  { key: 'assignedTo', label: 'Assigned Employee' },
+  { key: 'goLiveDate', label: 'Go-Live Date' },
+  { key: 'scheduledDate', label: 'Scheduled Date' },
+  { key: 'category', label: 'Content Category' },
+  { key: 'platforms', label: 'Platforms' },
+  { key: 'contentFormat', label: 'Content Format' },
+  { key: 'workStatus', label: 'Work Status' },
+  { key: 'contentCopy', label: 'Caption / Copy' },
+  { key: 'workNotes', label: 'Work Notes' },
+  { key: 'media', label: 'Media Attachments' },
+  { key: 'status', label: 'Content Status' },
+  { key: 'approvalStatus', label: 'Approval Status' },
+];
+
+const normalizeComparable = (val) => {
+  if (val === undefined || val === null) return '';
+  if (val instanceof Date) return val.toISOString().slice(0, 10);
+  if (Array.isArray(val)) {
+    return JSON.stringify(
+      val.map((item) => (item && typeof item === 'object' ? item.url || item._id || item : item))
+    );
+  }
+  if (typeof val === 'object' && val._id) return String(val._id);
+  return String(val);
+};
+
+const formatChangeDisplay = (key, val) => {
+  if (val === undefined || val === null || val === '') return 'None';
+  if (key === 'media' && Array.isArray(val)) return `${val.length} file(s)`;
+  if (key === 'platforms' && Array.isArray(val)) return val.length ? val.join(', ') : 'None';
+  if ((key === 'goLiveDate' || key === 'scheduledDate') && val) {
+    const d = new Date(val);
+    return Number.isNaN(d.getTime()) ? String(val) : d.toISOString().slice(0, 10);
+  }
+  return String(val);
+};
+
+const buildActivityEntry = (action, user = null, details = '', changes = undefined) => ({
+  action,
+  actorId: user?._id || undefined,
+  actorName: user?.name || 'System',
+  actorRole: user?.role || '',
+  details,
+  ...(changes && changes.length > 0 ? { changes } : {}),
+  createdAt: new Date(),
+});
+
+const applyUserScopeToFilter = async (filter, agencyId, user) => {
+  if (!user) return;
+  if (user.role === ROLES.MANAGER) {
+    const assignedClients = await Client.find({
+      agencyId,
+      assignedMembers: user._id,
+      status: { $ne: 'archived' },
+    })
+      .select('_id')
+      .lean();
+    const clientIds = assignedClients.map((c) => c._id);
+    filter.$or = [
+      { clientId: { $in: clientIds } },
+      { assignedTo: user._id },
+      { createdBy: user._id },
+    ];
+  } else if (isWorkerRole(user.role)) {
+    filter.$or = [{ assignedTo: user._id }, { createdBy: user._id }];
+  }
+};
 
 /**
  * Get all posts for an agency.
@@ -23,26 +107,73 @@ const getPosts = async (agencyId, queryStr = {}) => {
     delete cleanQuery.platform;
   }
 
+  // Support comma-separated status list (e.g. pending group from dashboard)
+  if (typeof cleanQuery.status === 'string' && cleanQuery.status.includes(',')) {
+    const statuses = cleanQuery.status
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (statuses.length > 0) {
+      baseFilter.status = { $in: statuses };
+    }
+    delete cleanQuery.status;
+  }
+
+  const dateField = cleanQuery.dateField;
+  delete cleanQuery.dateField;
+
+  const andConditions = [];
+  if (cleanQuery.$or) {
+    andConditions.push({ $or: cleanQuery.$or });
+    delete cleanQuery.$or;
+  }
+
   // Filter by exact date (YYYY-MM-DD) or startDate/endDate on scheduledDate
   if (cleanQuery.date) {
     const dayStart = new Date(`${cleanQuery.date}T00:00:00.000Z`);
     const dayEnd = new Date(`${cleanQuery.date}T23:59:59.999Z`);
     if (!Number.isNaN(dayStart.getTime())) {
-      baseFilter.scheduledDate = { $gte: dayStart, $lte: dayEnd };
+      if (dateField === 'scheduled') {
+        const range = { $gte: dayStart, $lte: dayEnd };
+        andConditions.push({
+          $or: [
+            { scheduledDate: range },
+            { scheduledDate: null, deadline: range },
+            { scheduledDate: null, deadline: null, createdAt: range },
+          ],
+        });
+      } else {
+        baseFilter.scheduledDate = { $gte: dayStart, $lte: dayEnd };
+      }
     }
     delete cleanQuery.date;
   } else if (cleanQuery.startDate || cleanQuery.endDate) {
-    baseFilter.scheduledDate = {};
+    const range = {};
     if (cleanQuery.startDate) {
-      baseFilter.scheduledDate.$gte = new Date(cleanQuery.startDate);
+      range.$gte = new Date(cleanQuery.startDate);
       delete cleanQuery.startDate;
     }
     if (cleanQuery.endDate) {
       const end = new Date(cleanQuery.endDate);
       end.setUTCHours(23, 59, 59, 999);
-      baseFilter.scheduledDate.$lte = end;
+      range.$lte = end;
       delete cleanQuery.endDate;
     }
+    if (dateField === 'scheduled') {
+      andConditions.push({
+        $or: [
+          { scheduledDate: range },
+          { scheduledDate: null, deadline: range },
+          { scheduledDate: null, deadline: null, createdAt: range },
+        ],
+      });
+    } else {
+      baseFilter.scheduledDate = range;
+    }
+  }
+
+  if (andConditions.length > 0) {
+    baseFilter.$and = andConditions;
   }
 
   const features = new ApiFeatures(
@@ -122,31 +253,135 @@ const resolveAutoAssignee = async (data, agencyId) => {
 /**
  * Create a new post.
  */
-const createPost = async (data, agencyId) => {
+const createPost = async (data, agencyId, user = null) => {
   const payload = { ...data, agencyId };
-  if (!payload.assignedTo && payload.clientId) {
+  if (user && isWorkerRole(user.role)) {
+    payload.assignedTo = user._id;
+  } else if (!payload.assignedTo && payload.clientId) {
     const autoAssigned = await resolveAutoAssignee(payload, agencyId);
     if (autoAssigned) {
       payload.assignedTo = autoAssigned;
     }
   }
+  payload.lastActivityAt = new Date();
+  payload.activityLog = [
+    buildActivityEntry('created', user, `Created plan "${payload.title || ''}"`),
+  ];
   const post = await Post.create(payload);
+
+  if (user?._id) {
+    await WorkActivity.create({
+      agencyId,
+      clientId: post.clientId,
+      postId: post._id,
+      actorId: user._id,
+      assigneeId: post.assignedTo,
+      action: 'plan_updated',
+      previousWorkStatus: '',
+      newWorkStatus: post.workStatus || 'pending',
+      comment: `Created Content Plan "${post.title}"`,
+    });
+  }
+
+  emitPlannerActivity(agencyId, {
+    type: 'plan',
+    action: 'created',
+    postId: post._id.toString(),
+    postTitle: post.title,
+    actorId: user?._id?.toString(),
+    actorName: user?.name || 'Team Member',
+  });
+
   return post;
 };
 
 /**
  * Update a post.
  */
-const updatePost = async (id, data, agencyId) => {
+const WORKER_EDITABLE_POST_FIELDS = [
+  'stage',
+  'contentCopy',
+  'captions',
+  'liveUrl',
+  'notes',
+  'media',
+];
+
+const updatePost = async (id, data, agencyId, user = null) => {
+  const existingPost = await Post.findOne({ _id: id, agencyId }).lean();
+  if (!existingPost) {
+    throw new ApiError('Post not found', 404);
+  }
+
+  const updateOp = {};
+  if (user && isWorkerRole(user.role)) {
+    for (const key of WORKER_EDITABLE_POST_FIELDS) {
+      if (data[key] !== undefined) {
+        updateOp[key] = data[key];
+      }
+    }
+  } else {
+    Object.assign(updateOp, data);
+  }
+
+  const changes = [];
+  for (const { key, label } of TRACKED_PLAN_FIELDS) {
+    if (updateOp[key] !== undefined) {
+      const prevNorm = normalizeComparable(existingPost[key]);
+      const nextNorm = normalizeComparable(updateOp[key]);
+      if (prevNorm !== nextNorm) {
+        changes.push({
+          field: key,
+          label,
+          previousValue: formatChangeDisplay(key, existingPost[key]),
+          newValue: formatChangeDisplay(key, updateOp[key]),
+        });
+      }
+    }
+  }
+
+  const detailsText =
+    changes.length > 0
+      ? changes.map((c) => `${c.label}: ${c.previousValue} → ${c.newValue}`).join('; ')
+      : 'Updated plan details';
+
+  updateOp.lastActivityAt = new Date();
+
   const post = await Post.findOneAndUpdate(
     { _id: id, agencyId },
-    data,
+    {
+      $set: updateOp,
+      $push: {
+        activityLog: buildActivityEntry('updated', user, detailsText, changes),
+      },
+    },
     { new: true, runValidators: true }
   );
 
-  if (!post) {
-    throw new ApiError('Post not found', 404);
+  if (user?._id && changes.length > 0) {
+    const isPublished = updateOp.status === 'published' && existingPost.status !== 'published';
+    await WorkActivity.create({
+      agencyId,
+      clientId: post.clientId,
+      postId: post._id,
+      actorId: user._id,
+      assigneeId: post.assignedTo,
+      action: isPublished ? 'published' : 'plan_updated',
+      previousWorkStatus: existingPost.workStatus || 'pending',
+      newWorkStatus: post.workStatus || 'pending',
+      comment: detailsText,
+      metadata: { changes },
+    });
   }
+
+  emitPlannerActivity(agencyId, {
+    type: 'plan',
+    action: updateOp.status === 'published' ? 'published' : 'plan_updated',
+    postId: post._id.toString(),
+    postTitle: post.title,
+    actorId: user?._id?.toString(),
+    actorName: user?.name || 'Team Member',
+  });
 
   return post;
 };
@@ -158,9 +393,14 @@ const deletePost = async (id, agencyId, user = null) => {
   const post = await Post.findOneAndUpdate(
     { _id: id, agencyId, isDeleted: { $ne: true } },
     {
-      isDeleted: true,
-      deletedAt: new Date(),
-      deletedBy: user?._id || null,
+      $set: {
+        isDeleted: true,
+        deletedAt: new Date(),
+        deletedBy: user?._id || null,
+      },
+      $push: {
+        activityLog: buildActivityEntry('deleted', user, 'Moved to Trash'),
+      },
     },
     { new: true }
   );
@@ -186,14 +426,17 @@ const bulkDeletePosts = async (ids, agencyId, user = null) => {
     isDeleted: { $ne: true },
   };
 
-  if (user?.role === 'team_member') {
-    filter.$or = [{ assignedTo: user._id }, { createdBy: user._id }];
-  }
+  await applyUserScopeToFilter(filter, agencyId, user);
 
   const result = await Post.updateMany(filter, {
-    isDeleted: true,
-    deletedAt: new Date(),
-    deletedBy: user?._id || null,
+    $set: {
+      isDeleted: true,
+      deletedAt: new Date(),
+      deletedBy: user?._id || null,
+    },
+    $push: {
+      activityLog: buildActivityEntry('deleted', user, 'Moved to Trash'),
+    },
   });
 
   const deletedCount = result.modifiedCount || 0;
@@ -218,12 +461,13 @@ const restorePosts = async (ids, agencyId, user = null) => {
     isDeleted: true,
   };
 
-  if (user?.role === 'team_member') {
-    filter.$or = [{ assignedTo: user._id }, { createdBy: user._id }];
-  }
+  await applyUserScopeToFilter(filter, agencyId, user);
 
   const result = await Post.updateMany(filter, {
     $set: { isDeleted: false, deletedAt: null, deletedBy: null },
+    $push: {
+      activityLog: buildActivityEntry('restored', user, 'Restored from Trash'),
+    },
   });
 
   return { restoredCount: result.modifiedCount || 0 };
@@ -242,9 +486,7 @@ const permanentDeletePosts = async (ids, agencyId, user = null) => {
     agencyId,
   };
 
-  if (user?.role === 'team_member') {
-    filter.$or = [{ assignedTo: user._id }, { createdBy: user._id }];
-  }
+  await applyUserScopeToFilter(filter, agencyId, user);
 
   const matchingPosts = await Post.find(filter).select('_id').lean();
   const matchingIds = matchingPosts.map((p) => p._id);
@@ -260,18 +502,110 @@ const permanentDeletePosts = async (ids, agencyId, user = null) => {
 };
 
 /**
+ * Bulk reassign tasks (either specific post IDs or all active tasks from one user to another).
+ */
+const bulkReassignPosts = async ({ ids, fromUserId, toUserId }, agencyId, user = null) => {
+  if (!toUserId) {
+    throw new ApiError('Please select a target team member to reassign to', 400);
+  }
+
+  const targetUser = await User.findOne({
+    _id: toUserId,
+    agencyId,
+    role: { $in: AGENCY_ROLES },
+    status: { $ne: 'inactive' },
+  }).select('_id name role');
+
+  if (!targetUser) {
+    throw new ApiError('Target team member not found or inactive', 404);
+  }
+
+  const filter = {
+    agencyId,
+    isDeleted: { $ne: true },
+  };
+
+  if (Array.isArray(ids) && ids.length > 0) {
+    filter._id = { $in: ids };
+  } else if (fromUserId) {
+    filter.assignedTo = fromUserId;
+    filter.status = { $nin: ['published', 'cancelled'] };
+  } else {
+    throw new ApiError('Provide either post ids or fromUserId to reassign', 400);
+  }
+
+  await applyUserScopeToFilter(filter, agencyId, user);
+
+  const result = await Post.updateMany(filter, {
+    $set: { assignedTo: targetUser._id },
+    $push: {
+      activityLog: buildActivityEntry('reassigned', user, `Reassigned to ${targetUser.name}`),
+    },
+  });
+
+  return { reassignedCount: result.modifiedCount || 0 };
+};
+
+/**
  * Update the status of a post.
  */
-const updatePostStatus = async (id, status, agencyId) => {
+const updatePostStatus = async (id, status, agencyId, user = null) => {
+  const existingPost = await Post.findOne({ _id: id, agencyId }).lean();
+  if (!existingPost) {
+    throw new ApiError('Post not found', 404);
+  }
+
+  const changes =
+    existingPost.status !== status
+      ? [
+          {
+            field: 'status',
+            label: 'Content Status',
+            previousValue: existingPost.status || 'planned',
+            newValue: status,
+          },
+        ]
+      : [];
+
   const post = await Post.findOneAndUpdate(
     { _id: id, agencyId },
-    { status },
+    {
+      $set: { status, lastActivityAt: new Date() },
+      $push: {
+        activityLog: buildActivityEntry(
+          'status_changed',
+          user,
+          `Status -> ${status}`,
+          changes
+        ),
+      },
+    },
     { new: true, runValidators: true }
   );
 
-  if (!post) {
-    throw new ApiError('Post not found', 404);
+  if (user?._id && changes.length > 0) {
+    await WorkActivity.create({
+      agencyId,
+      clientId: post.clientId,
+      postId: post._id,
+      actorId: user._id,
+      assigneeId: post.assignedTo,
+      action: status === 'published' ? 'published' : 'plan_updated',
+      previousWorkStatus: post.workStatus || 'pending',
+      newWorkStatus: post.workStatus || 'pending',
+      comment: `Content Status: ${existingPost.status} → ${status}`,
+      metadata: { changes },
+    });
   }
+
+  emitPlannerActivity(agencyId, {
+    type: 'plan',
+    action: status === 'published' ? 'published' : 'status_changed',
+    postId: post._id.toString(),
+    postTitle: post.title,
+    actorId: user?._id?.toString(),
+    actorName: user?.name || 'Team Member',
+  });
 
   return post;
 };
@@ -279,7 +613,7 @@ const updatePostStatus = async (id, status, agencyId) => {
 /**
  * Submit a post for approval – sets status and approvalStatus.
  */
-const submitForApproval = async (id, agencyId) => {
+const submitForApproval = async (id, agencyId, user = null) => {
   const post = await Post.findOne({ _id: id, agencyId });
 
   if (!post) {
@@ -292,6 +626,10 @@ const submitForApproval = async (id, agencyId) => {
 
   post.status = 'pending_approval';
   post.approvalStatus = 'pending';
+  post.activityLog = [
+    ...(post.activityLog || []),
+    buildActivityEntry('submitted_for_approval', user, 'Submitted for client approval'),
+  ];
   await post.save();
 
   return post;
@@ -306,6 +644,7 @@ module.exports = {
   bulkDeletePosts,
   restorePosts,
   permanentDeletePosts,
+  bulkReassignPosts,
   updatePostStatus,
   submitForApproval,
 };

@@ -50,10 +50,11 @@ export default function LoginPage() {
       const axiosErr = err as {
         response?: { data?: { error?: string; message?: string } };
       };
-      const message =
-        axiosErr?.response?.data?.error ||
-        axiosErr?.response?.data?.message ||
-        'Invalid email or password';
+      const message = !axiosErr?.response
+        ? 'Unable to connect to the server. Please make sure the backend is running.'
+        : axiosErr.response.data?.error ||
+          axiosErr.response.data?.message ||
+          'Invalid email or password';
       toast.error(message);
     }
   };

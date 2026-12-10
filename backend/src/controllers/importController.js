@@ -32,3 +32,21 @@ exports.getBatches = catchAsync(async (req, res) => {
     data: batches,
   });
 });
+
+exports.getProfiles = catchAsync(async (req, res) => {
+  const profiles = await importService.getMappingProfiles(req.user.agencyId);
+
+  res.status(200).json({
+    success: true,
+    data: profiles,
+  });
+});
+
+exports.deleteProfile = catchAsync(async (req, res) => {
+  await importService.deleteMappingProfile(req.params.id, req.user.agencyId);
+
+  res.status(200).json({
+    success: true,
+    message: 'Mapping profile deleted',
+  });
+});

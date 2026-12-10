@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Loader2, Palette, Plus, X } from 'lucide-react';
+import { Check, Loader2, Palette, Plus, Search, X } from 'lucide-react';
 import { clientsApi, teamApi } from '@/services/api';
 import type { Client, Platform, User } from '@/types';
 import { INDUSTRIES, PLATFORMS } from '@/utils/constants';
@@ -83,6 +83,134 @@ export interface ClientFormDialogProps {
 }
 
 const HEX_COLOR_REGEX = /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
+
+interface TeamMemberSearchInputProps {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  onSelectMember?: (member: User) => void;
+  placeholder: string;
+  teamMembers: User[];
+  isLoading?: boolean;
+}
+
+function TeamMemberSearchInput({
+  id,
+  value,
+  onChange,
+  onSelectMember,
+  placeholder,
+  teamMembers,
+  isLoading = false,
+}: TeamMemberSearchInputProps) {
+  const [openDropdown, setOpenDropdown] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpenDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const query = value.trim().toLowerCase();
+  const filteredMembers = teamMembers.filter((m) => {
+    if (!query) return true;
+    return (
+      (m.name || '').toLowerCase().includes(query) ||
+      (m.email || '').toLowerCase().includes(query) ||
+      (m.profession || '').toLowerCase().includes(query)
+    );
+  });
+
+  return (
+    <div ref={containerRef} className="relative">
+      <div className="relative flex items-center">
+        <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-slate-400" />
+        <Input
+          id={id}
+          value={value}
+          onFocus={() => setOpenDropdown(true)}
+          onChange={(e) => {
+            onChange(e.target.value);
+            setOpenDropdown(true);
+          }}
+          placeholder={placeholder}
+          autoComplete="off"
+          className="h-10 border-slate-200 pl-8 pr-8 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+        />
+        {value && (
+          <button
+            type="button"
+            onClick={() => {
+              onChange('');
+              setOpenDropdown(true);
+            }}
+            aria-label="Clear selection"
+            className="absolute right-2.5 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+
+      {openDropdown && (
+        <div className="absolute z-50 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+          {isLoading ? (
+            <div className="flex items-center gap-2 px-3 py-2 text-xs text-slate-500">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Loading team members...
+            </div>
+          ) : filteredMembers.length === 0 ? (
+            <div className="px-3 py-2 text-xs text-slate-500">
+              No matching team member{value ? ` for "${value}"` : ''}. You can keep typing a custom name.
+            </div>
+          ) : (
+            filteredMembers.map((member) => {
+              const isSelected =
+                value.trim().toLowerCase() === (member.name || '').trim().toLowerCase();
+              return (
+                <button
+                  key={member._id}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    onChange(member.name);
+                    onSelectMember?.(member);
+                    setOpenDropdown(false);
+                  }}
+                  className={cn(
+                    'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition hover:bg-blue-50/70',
+                    isSelected && 'bg-blue-50 font-medium text-blue-700'
+                  )}
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Avatar className="h-6 w-6 shrink-0">
+                      <AvatarImage src={member.avatar} alt={member.name} />
+                      <AvatarFallback className="bg-blue-100 text-[10px] font-semibold text-blue-700">
+                        {getInitials(member.name || member.email || 'U')}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-slate-900">{member.name}</p>
+                      <p className="truncate text-[11px] text-slate-500">
+                        {member.profession || member.email}
+                      </p>
+                    </div>
+                  </div>
+                  {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-blue-600" />}
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function ClientFormDialog({
   open,
@@ -226,6 +354,18 @@ export function ClientFormDialog({
         : `https://${values.website.trim()}`
       : '';
 
+    const matchedRoleMemberIds = [values.designer, values.videoEditor, values.smmLead]
+      .map((name) => (name || '').trim().toLowerCase())
+      .filter(Boolean)
+      .map((lowerName) =>
+        teamMembers.find((m) => (m.name || '').trim().toLowerCase() === lowerName)?._id
+      )
+      .filter((id): id is string => Boolean(id));
+
+    const mergedAssignedMembers = Array.from(
+      new Set([...(values.assignedMembers || []), ...matchedRoleMemberIds])
+    );
+
     const payload: Record<string, unknown> = {
       name: values.name.trim(),
       companyName: values.companyName?.trim() || undefined,
@@ -240,7 +380,7 @@ export function ClientFormDialog({
       description: values.description?.trim() || undefined,
       brandColors: values.brandColors,
       socialPlatforms: values.socialPlatforms as Platform[],
-      assignedMembers: values.assignedMembers,
+      assignedMembers: mergedAssignedMembers,
     };
 
     if (isEditing) {
@@ -405,11 +545,26 @@ export function ClientFormDialog({
               <Label htmlFor="client-smm" className="text-xs font-medium text-slate-700">
                 SMM / SME Lead
               </Label>
-              <Input
-                id="client-smm"
-                placeholder="e.g. Prithvi, Anushka"
-                className="h-10 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
-                {...register('smmLead')}
+              <Controller
+                name="smmLead"
+                control={control}
+                render={({ field }) => (
+                  <TeamMemberSearchInput
+                    id="client-smm"
+                    value={field.value ?? ''}
+                    onChange={field.onChange}
+                    onSelectMember={(member) => {
+                      if (!selectedMembers.includes(member._id)) {
+                        setValue('assignedMembers', [...selectedMembers, member._id], {
+                          shouldDirty: true,
+                        });
+                      }
+                    }}
+                    placeholder="Search SMM / SME lead by name or role..."
+                    teamMembers={teamMembers}
+                    isLoading={isTeamLoading}
+                  />
+                )}
               />
             </div>
 
@@ -417,11 +572,26 @@ export function ClientFormDialog({
               <Label htmlFor="client-designer" className="text-xs font-medium text-slate-700">
                 Default Designer
               </Label>
-              <Input
-                id="client-designer"
-                placeholder="e.g. Mani, Trisha, Anustha"
-                className="h-10 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
-                {...register('designer')}
+              <Controller
+                name="designer"
+                control={control}
+                render={({ field }) => (
+                  <TeamMemberSearchInput
+                    id="client-designer"
+                    value={field.value ?? ''}
+                    onChange={field.onChange}
+                    onSelectMember={(member) => {
+                      if (!selectedMembers.includes(member._id)) {
+                        setValue('assignedMembers', [...selectedMembers, member._id], {
+                          shouldDirty: true,
+                        });
+                      }
+                    }}
+                    placeholder="Search designer by name or role..."
+                    teamMembers={teamMembers}
+                    isLoading={isTeamLoading}
+                  />
+                )}
               />
             </div>
 
@@ -429,11 +599,26 @@ export function ClientFormDialog({
               <Label htmlFor="client-editor" className="text-xs font-medium text-slate-700">
                 Default Video Editor
               </Label>
-              <Input
-                id="client-editor"
-                placeholder="e.g. Anil, Mridul, Outsourced"
-                className="h-10 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
-                {...register('videoEditor')}
+              <Controller
+                name="videoEditor"
+                control={control}
+                render={({ field }) => (
+                  <TeamMemberSearchInput
+                    id="client-editor"
+                    value={field.value ?? ''}
+                    onChange={field.onChange}
+                    onSelectMember={(member) => {
+                      if (!selectedMembers.includes(member._id)) {
+                        setValue('assignedMembers', [...selectedMembers, member._id], {
+                          shouldDirty: true,
+                        });
+                      }
+                    }}
+                    placeholder="Search video editor by name or role..."
+                    teamMembers={teamMembers}
+                    isLoading={isTeamLoading}
+                  />
+                )}
               />
             </div>
           </div>

@@ -1,0 +1,359 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { Calendar as CalendarIcon, Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { format, parseISO } from 'date-fns';
+import type { DateRange } from 'react-day-picker';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import { cn } from '@/utils/cn';
+
+interface PostsDateFilterProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  dateFilter: string;
+  monthFilter: string;
+  dateRangeFilter: {
+    startDate?: string;
+    endDate?: string;
+    dateField?: string;
+    period?: string;
+  };
+  customMonth: number;
+  customYear: number;
+  onSelectToday: () => void;
+  onSelectYesterday?: () => void;
+  onSelectTomorrow?: () => void;
+  onSelectWeek: () => void;
+  onSelectThisMonth: () => void;
+  onSelectPreset: (preset: 'current_upcoming' | 'all') => void;
+  onSelectSingleDate: (date: string) => void;
+  onSelectCustomMonthYear: (year: number, monthIndex: number) => void;
+  onSelectCustomRange: (startDate?: string, endDate?: string) => void;
+}
+
+export function PostsDateFilter({
+  open,
+  onOpenChange,
+  dateFilter,
+  monthFilter,
+  dateRangeFilter,
+  customMonth,
+  customYear,
+  onSelectToday,
+  onSelectYesterday,
+  onSelectTomorrow,
+  onSelectWeek,
+  onSelectThisMonth,
+  onSelectPreset,
+  onSelectSingleDate,
+  onSelectCustomMonthYear,
+  onSelectCustomRange,
+}: PostsDateFilterProps) {
+  const [showCustom, setShowCustom] = useState(false);
+  const [hasPickedDay, setHasPickedDay] = useState(false);
+  const [viewedMonth, setViewedMonth] = useState<Date>(
+    () => new Date(customYear, customMonth, 1)
+  );
+
+  const currentYear = new Date().getFullYear();
+
+  const isCustomActive =
+    Boolean(dateFilter) || dateRangeFilter.period === 'custom';
+
+  const selectedRange: DateRange | undefined = useMemo(() => {
+    if (dateFilter) {
+      try {
+        const d = parseISO(dateFilter);
+        return { from: d, to: d };
+      } catch {
+        return undefined;
+      }
+    }
+    if (dateRangeFilter.period === 'custom' && dateRangeFilter.startDate) {
+      try {
+        const from = parseISO(dateRangeFilter.startDate);
+        const to = dateRangeFilter.endDate
+          ? parseISO(dateRangeFilter.endDate)
+          : from;
+        return { from, to };
+      } catch {
+        return undefined;
+      }
+    }
+    return undefined;
+  }, [dateFilter, dateRangeFilter]);
+
+  const triggerLabel = useMemo(() => {
+    if (dateFilter) {
+      try {
+        return format(parseISO(dateFilter), 'dd MMM yyyy');
+      } catch {
+        return dateFilter;
+      }
+    }
+    if (dateRangeFilter.period === 'today') return 'Today';
+    if (dateRangeFilter.period === 'yesterday') return 'Yesterday';
+    if (dateRangeFilter.period === 'tomorrow') return 'Tomorrow';
+    if (dateRangeFilter.period === 'week') return 'This Week';
+    if (dateRangeFilter.period === 'month') return 'This Month';
+    if (dateRangeFilter.period === 'custom') {
+      if (
+        monthFilter &&
+        monthFilter !== 'all' &&
+        monthFilter !== 'current_upcoming'
+      ) {
+        try {
+          return format(parseISO(`${monthFilter}-01`), 'MMM yyyy');
+        } catch {
+          return monthFilter;
+        }
+      }
+      if (dateRangeFilter.startDate && dateRangeFilter.endDate) {
+        if (dateRangeFilter.startDate === dateRangeFilter.endDate) {
+          try {
+            return format(parseISO(dateRangeFilter.startDate), 'dd MMM yyyy');
+          } catch {
+            return dateRangeFilter.startDate;
+          }
+        }
+        return `${dateRangeFilter.startDate} → ${dateRangeFilter.endDate}`;
+      }
+      if (dateRangeFilter.startDate) return dateRangeFilter.startDate;
+      return 'Custom';
+    }
+    if (monthFilter === 'all') return 'All (incl. Past)';
+    return 'Current & Upcoming';
+  }, [dateFilter, dateRangeFilter, monthFilter]);
+
+  const presets = [
+    {
+      id: 'today',
+      label: 'Today',
+      active: dateRangeFilter.period === 'today',
+      onClick: () => {
+        setShowCustom(false);
+        onSelectToday();
+        onOpenChange(false);
+      },
+    },
+    ...(onSelectYesterday
+      ? [
+          {
+            id: 'yesterday',
+            label: 'Yesterday',
+            active: dateRangeFilter.period === 'yesterday',
+            onClick: () => {
+              setShowCustom(false);
+              onSelectYesterday();
+              onOpenChange(false);
+            },
+          },
+        ]
+      : []),
+    ...(onSelectTomorrow
+      ? [
+          {
+            id: 'tomorrow',
+            label: 'Tomorrow',
+            active: dateRangeFilter.period === 'tomorrow',
+            onClick: () => {
+              setShowCustom(false);
+              onSelectTomorrow();
+              onOpenChange(false);
+            },
+          },
+        ]
+      : []),
+    {
+      id: 'week',
+      label: 'This Week',
+      active: dateRangeFilter.period === 'week',
+      onClick: () => {
+        setShowCustom(false);
+        onSelectWeek();
+        onOpenChange(false);
+      },
+    },
+    {
+      id: 'month',
+      label: 'This Month',
+      active: dateRangeFilter.period === 'month',
+      onClick: () => {
+        setShowCustom(false);
+        onSelectThisMonth();
+        onOpenChange(false);
+      },
+    },
+    {
+      id: 'current_upcoming',
+      label: 'Current & Upcoming',
+      active:
+        !isCustomActive &&
+        !dateRangeFilter.startDate &&
+        monthFilter === 'current_upcoming',
+      onClick: () => {
+        setShowCustom(false);
+        onSelectPreset('current_upcoming');
+        onOpenChange(false);
+      },
+    },
+    {
+      id: 'all',
+      label: 'All (incl. Past)',
+      active:
+        !isCustomActive && !dateRangeFilter.startDate && monthFilter === 'all',
+      onClick: () => {
+        setShowCustom(false);
+        onSelectPreset('all');
+        onOpenChange(false);
+      },
+    },
+  ];
+
+  const handleRangeSelect = (range: DateRange | undefined) => {
+    setHasPickedDay(true);
+    if (!range?.from) {
+      onSelectSingleDate('');
+      return;
+    }
+    const fromStr = format(range.from, 'yyyy-MM-dd');
+    if (!range.to || format(range.to, 'yyyy-MM-dd') === fromStr) {
+      onSelectSingleDate(fromStr);
+      return;
+    }
+    const toStr = format(range.to, 'yyyy-MM-dd');
+    onSelectCustomRange(fromStr, toStr);
+  };
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) {
+          setShowCustom(isCustomActive);
+          setHasPickedDay(false);
+          setViewedMonth(new Date(customYear, customMonth, 1));
+        }
+        onOpenChange(nextOpen);
+      }}
+    >
+      <PopoverTrigger
+        type="button"
+        aria-label="Filter by date, week, month, or custom range"
+        className="inline-flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+      >
+        <span className="truncate">{triggerLabel}</span>
+        <CalendarIcon className="h-4 w-4 shrink-0 text-slate-500" />
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-auto min-w-[240px] p-2">
+        {!showCustom ? (
+          <div className="flex flex-col gap-1">
+            {presets.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.onClick}
+                className={cn(
+                  'flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs font-medium transition-colors',
+                  item.active
+                    ? 'bg-blue-50 text-blue-700'
+                    : 'text-slate-700 hover:bg-slate-100'
+                )}
+              >
+                <span>{item.label}</span>
+                {item.active && <Check className="h-3.5 w-3.5 text-blue-600" />}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              onClick={() => setShowCustom(true)}
+              className={cn(
+                'flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs font-medium transition-colors',
+                isCustomActive
+                  ? 'bg-blue-50 text-blue-700'
+                  : 'text-slate-700 hover:bg-slate-100'
+              )}
+            >
+              <span>Custom</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : (
+          <div>
+            <div className="mb-1.5 flex items-center justify-between border-b border-slate-100 pb-1.5">
+              <button
+                type="button"
+                onClick={() => setShowCustom(false)}
+                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                Back
+              </button>
+              <span className="px-1.5 text-xs font-semibold text-slate-700">
+                Custom Date
+              </span>
+            </div>
+            <Calendar
+              mode="range"
+              captionLayout="dropdown"
+              month={viewedMonth}
+              onMonthChange={(nextMonth) => {
+                setViewedMonth(nextMonth);
+                setHasPickedDay(false);
+                onSelectCustomMonthYear(
+                  nextMonth.getFullYear(),
+                  nextMonth.getMonth()
+                );
+              }}
+              selected={selectedRange}
+              onSelect={handleRangeSelect}
+              startMonth={new Date(currentYear - 4, 0)}
+              endMonth={new Date(currentYear + 2, 11)}
+            />
+            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setHasPickedDay(false);
+                  onSelectCustomMonthYear(
+                    viewedMonth.getFullYear(),
+                    viewedMonth.getMonth()
+                  );
+                  onOpenChange(false);
+                }}
+                className="h-7 flex-1 text-xs"
+              >
+                View Full {format(viewedMonth, 'MMM yyyy')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  if (!hasPickedDay) {
+                    onSelectCustomMonthYear(
+                      viewedMonth.getFullYear(),
+                      viewedMonth.getMonth()
+                    );
+                  }
+                  onOpenChange(false);
+                }}
+                className="h-7 bg-blue-600 px-3 text-xs text-white hover:bg-blue-700"
+              >
+                Done
+              </Button>
+            </div>
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}

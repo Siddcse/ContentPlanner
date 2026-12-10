@@ -19,12 +19,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authApi } from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
+import { isSuperAdmin } from '@/utils/permissions';
 
 const PROFESSION_PRESETS = [
   'Video Editor',
   'Graphic Designer',
   'Content Writer',
   'Social Media Manager',
+  'SMM / SME',
   'Copywriter',
   'Motion Designer',
   'Strategist',
@@ -39,6 +42,7 @@ const inviteTeamSchema = z.object({
     .string()
     .trim()
     .email('Please enter a valid email address'),
+  role: z.enum(['agency_admin', 'manager', 'editor_designer']),
   profession: z
     .string()
     .trim()
@@ -57,6 +61,8 @@ interface InviteTeamDialogProps {
 
 export function InviteTeamDialog({ open, onOpenChange }: InviteTeamDialogProps) {
   const queryClient = useQueryClient();
+  const currentUser = useAuthStore((state) => state.user);
+  const canInviteAdmin = isSuperAdmin(currentUser?.role);
   const [showPassword, setShowPassword] = useState(false);
 
   const {
@@ -71,6 +77,7 @@ export function InviteTeamDialog({ open, onOpenChange }: InviteTeamDialogProps) 
     defaultValues: {
       name: '',
       email: '',
+      role: 'editor_designer',
       profession: '',
       password: '',
     },
@@ -133,6 +140,23 @@ export function InviteTeamDialog({ open, onOpenChange }: InviteTeamDialogProps) 
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-1">
+          <div className="space-y-1.5">
+            <Label htmlFor="invite-role" className="text-xs font-medium text-slate-700">
+              Access Role
+            </Label>
+            <select
+              id="invite-role"
+              {...register('role')}
+              className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-blue-500"
+            >
+              <option value="editor_designer">Editor / Designer (Tasks & Workspace)</option>
+              <option value="manager">Manager — SMM / SME (Assigned Clients & Team)</option>
+              {canInviteAdmin && (
+                <option value="agency_admin">Admin (Operations Head)</option>
+              )}
+            </select>
+          </div>
+
           <div className="space-y-1.5">
             <Label htmlFor="invite-name" className="text-xs font-medium text-slate-700">
               Full Name

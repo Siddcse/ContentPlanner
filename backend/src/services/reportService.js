@@ -55,11 +55,18 @@ const buildPostDateFilter = (query = {}) => {
   return { createdAt: range };
 };
 
+const { ROLES, isAdminRole, isWorkerRole } = require('../constants/roles');
+
+const parseObjectId = (value) =>
+  value && mongoose.Types.ObjectId.isValid(value)
+    ? new mongoose.Types.ObjectId(value)
+    : null;
+
 /**
- * Build an optional team_member scope for posts and clients.
+ * Build an optional manager or worker scope for posts and clients.
  */
 const buildEmployeeScope = async (agencyId, user) => {
-  if (user?.role !== 'team_member') {
+  if (!user || isAdminRole(user.role)) {
     return { postScope: {}, clientCountFilter: { agencyId, status: { $ne: 'archived' } } };
   }
 
@@ -71,7 +78,25 @@ const buildEmployeeScope = async (agencyId, user) => {
     .select('_id')
     .lean();
 
+  const clientIds = assignedClients.map((c) => new mongoose.Types.ObjectId(c._id));
   const userObjectId = new mongoose.Types.ObjectId(user._id);
+
+  if (user.role === ROLES.MANAGER) {
+    return {
+      postScope: {
+        $or: [
+          { clientId: { $in: clientIds } },
+          { assignedTo: userObjectId },
+          { createdBy: userObjectId },
+        ],
+      },
+      clientCountFilter: {
+        agencyId,
+        assignedMembers: user._id,
+        status: { $ne: 'archived' },
+      },
+    };
+  }
 
   return {
     postScope: {
@@ -95,6 +120,7 @@ const getOverview = async (agencyId, query = {}, user = null) => {
   const dateFilter = buildDateFilter(query);
   const postDateFilter = buildPostDateFilter(query);
   const agencyObjectId = new mongoose.Types.ObjectId(agencyId);
+  const clientObjectId = parseObjectId(query.clientId);
   const { postScope, clientCountFilter } = await buildEmployeeScope(agencyId, user);
 
   const sixMonthsAgo = new Date();
@@ -105,6 +131,7 @@ const getOverview = async (agencyId, query = {}, user = null) => {
   const andFilters = [];
   if (Object.keys(postScope).length > 0) andFilters.push(postScope);
   if (Object.keys(postDateFilter).length > 0) andFilters.push(postDateFilter);
+  if (clientObjectId) andFilters.push({ clientId: clientObjectId });
 
   const postMatch = {
     agencyId: agencyObjectId,
@@ -124,14 +151,21 @@ const getOverview = async (agencyId, query = {}, user = null) => {
       { $match: postMatch },
       { $group: { _id: '$status', count: { $sum: 1 } } },
     ]),
-    Client.countDocuments(clientCountFilter),
-    Approval.countDocuments({ agencyId, ...dateFilter }),
+    Client.countDocuments(
+      clientObjectId ? { ...clientCountFilter, _id: clientObjectId } : clientCountFilter
+    ),
+    Approval.countDocuments({
+      agencyId,
+      ...(clientObjectId ? { clientId: clientObjectId } : {}),
+      ...dateFilter,
+    }),
     PublishingLog.countDocuments({ agencyId, status: 'failed', ...dateFilter }),
     Post.aggregate([
       {
         $match: {
           agencyId: agencyObjectId,
           isDeleted: { $ne: true },
+          ...(clientObjectId ? { clientId: clientObjectId } : {}),
           ...postScope,
           createdAt: { $gte: sixMonthsAgo },
         },
@@ -159,10 +193,9 @@ const getOverview = async (agencyId, query = {}, user = null) => {
       {
         $match: {
           ...postMatch,
-          assignedTo:
-            user?.role === 'team_member'
-              ? new mongoose.Types.ObjectId(user._id)
-              : { $ne: null },
+          assignedTo: isWorkerRole(user?.role)
+            ? new mongoose.Types.ObjectId(user._id)
+            : { $ne: null },
         },
       },
       {
@@ -261,10 +294,19 @@ const getOverview = async (agencyId, query = {}, user = null) => {
  */
 const getClientReport = async (agencyId, query = {}, user = null) => {
   const dateFilter = buildDateFilter(query);
+  const clientObjectId = parseObjectId(query.clientId);
   const { postScope } = await buildEmployeeScope(agencyId, user);
 
   const report = await Post.aggregate([
-    { $match: { agencyId: new mongoose.Types.ObjectId(agencyId), isDeleted: { $ne: true }, ...postScope, ...dateFilter } },
+    {
+      $match: {
+        agencyId: new mongoose.Types.ObjectId(agencyId),
+        isDeleted: { $ne: true },
+        ...(clientObjectId ? { clientId: clientObjectId } : {}),
+        ...postScope,
+        ...dateFilter,
+      },
+    },
     {
       $group: {
         _id: '$clientId',
@@ -312,10 +354,12 @@ const getClientReport = async (agencyId, query = {}, user = null) => {
  */
 const getPlatformReport = async (agencyId, query = {}, user = null) => {
   const dateFilter = buildPostDateFilter(query);
+  const clientObjectId = parseObjectId(query.clientId);
   const { postScope } = await buildEmployeeScope(agencyId, user);
   const andFilters = [];
   if (Object.keys(postScope).length > 0) andFilters.push(postScope);
   if (Object.keys(dateFilter).length > 0) andFilters.push(dateFilter);
+  if (clientObjectId) andFilters.push({ clientId: clientObjectId });
 
   const report = await Post.aggregate([
     {

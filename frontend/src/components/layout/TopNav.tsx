@@ -52,8 +52,11 @@ const SEGMENT_LABELS: Record<string, string> = {
 };
 
 const ROLE_LABELS: Record<UserRole, string> = {
-  agency_admin: 'Admin / Manager',
-  team_member: 'Team Member',
+  super_admin: 'Super Admin',
+  agency_admin: 'Admin',
+  manager: 'Manager (SMM / SME)',
+  editor_designer: 'Editor / Designer',
+  team_member: 'Editor / Designer',
   client: 'Client',
 };
 
@@ -258,7 +261,7 @@ export function TopNav({
         </div>
       </form>
 
-      {/* Right: Notifications & User Profile Pill */}
+      {/* Right: Worker Header Timer, Notifications & User Profile Pill */}
       <div className="flex items-center gap-2 sm:gap-2.5">
         {/* Notifications Dropdown */}
         <DropdownMenu>
@@ -338,9 +341,17 @@ export function TopNav({
                       if (!notification.isRead) {
                         markReadMutation.mutate(notification._id);
                       }
-                      if (notification.relatedPostId) {
+                      const relatedPostId =
+                        typeof notification.relatedPostId === 'object' &&
+                        notification.relatedPostId !== null
+                          ? (notification.relatedPostId as { _id?: string })._id
+                          : notification.relatedPostId;
+
+                      if (notification.type === 'work_submitted' && !isClientRoute) {
+                        router.push('/monitoring?status=submitted');
+                      } else if (relatedPostId) {
                         const base = isClientRoute ? '/client-posts' : '/posts';
-                        router.push(`${base}/${notification.relatedPostId}`);
+                        router.push(`${base}/${relatedPostId}`);
                       }
                     }}
                     className={cn(

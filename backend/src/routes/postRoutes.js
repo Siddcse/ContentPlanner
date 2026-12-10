@@ -10,31 +10,43 @@ const {
   updatePostValidator,
 } = require('../validators/postValidators');
 
+const {
+  ADMIN_ROLES,
+  MANAGEMENT_ROLES,
+  AGENCY_ROLES,
+} = require('../constants/roles');
+
 router.use(protect, ensureAgencyAccess);
 
 router.post(
   '/bulk-delete',
-  authorize('agency_admin', 'team_member'),
+  authorize(...MANAGEMENT_ROLES),
   postController.bulkDeletePosts
 );
 
 router.post(
   '/restore',
-  authorize('agency_admin', 'team_member'),
+  authorize(...MANAGEMENT_ROLES),
   postController.restorePosts
 );
 
 router.post(
   '/permanent-delete',
-  authorize('agency_admin', 'team_member'),
+  authorize(...ADMIN_ROLES),
   postController.permanentDeletePosts
+);
+
+router.post(
+  '/bulk-reassign',
+  authorize(...MANAGEMENT_ROLES),
+  postController.bulkReassignPosts
 );
 
 router
   .route('/')
   .get(postController.getPosts)
   .post(
-    authorize('agency_admin', 'team_member'),
+    authorize(...AGENCY_ROLES),
     validate(createPostValidator),
     postController.createPost
   );
@@ -43,21 +55,21 @@ router
   .route('/:id')
   .get(postController.getPost)
   .put(
-    authorize('agency_admin', 'team_member'),
+    authorize(...AGENCY_ROLES),
     validate(updatePostValidator),
     postController.updatePost
   )
-  .delete(authorize('agency_admin', 'team_member'), postController.deletePost);
+  .delete(authorize(...MANAGEMENT_ROLES), postController.deletePost);
 
 router.patch(
   '/:id/status',
-  authorize('agency_admin', 'team_member'),
+  authorize(...MANAGEMENT_ROLES),
   postController.updatePostStatus
 );
 
 router.post(
   '/:id/submit-approval',
-  authorize('agency_admin', 'team_member'),
+  authorize(...MANAGEMENT_ROLES),
   postController.submitForApproval
 );
 

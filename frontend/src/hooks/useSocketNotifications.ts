@@ -41,10 +41,23 @@ export function useSocketNotifications() {
       toast(payload?.title || 'New notification');
     };
 
+    const handlePlannerActivity = () => {
+      queryClient.invalidateQueries({ queryKey: ['work'] });
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
+    };
+
+    const handlePresenceUpdate = () => {
+      queryClient.invalidateQueries({ queryKey: ['work', 'monitoring'] });
+    };
+
     socket.on('notification:new', handleNewNotification);
+    socket.on('planner:activity', handlePlannerActivity);
+    socket.on('presence:update', handlePresenceUpdate);
 
     return () => {
       socket.off('notification:new', handleNewNotification);
+      socket.off('planner:activity', handlePlannerActivity);
+      socket.off('presence:update', handlePresenceUpdate);
       socket.disconnect();
     };
   }, [isAuthenticated, user?._id, queryClient]);

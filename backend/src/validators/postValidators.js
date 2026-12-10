@@ -27,8 +27,9 @@ const createPostValidator = [
     .isIn(postTypes)
     .withMessage(`Post type must be one of: ${postTypes.join(', ')}`),
   body('platforms')
-    .isArray({ min: 1 })
-    .withMessage('At least one social media platform is required'),
+    .optional()
+    .isArray()
+    .withMessage('Platforms must be an array'),
   body('status')
     .optional()
     .isIn(postStatuses)
@@ -55,8 +56,8 @@ const updatePostValidator = [
     .withMessage(`Post type must be one of: ${postTypes.join(', ')}`),
   body('platforms')
     .optional()
-    .isArray({ min: 1 })
-    .withMessage('At least one social media platform is required'),
+    .isArray()
+    .withMessage('Platforms must be an array'),
   body('status')
     .optional()
     .isIn(postStatuses)

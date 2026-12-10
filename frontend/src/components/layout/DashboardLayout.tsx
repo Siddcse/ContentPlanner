@@ -86,20 +86,15 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   }, [isAuthenticated, getMe]);
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
+    if (!isLoading && (!isAuthenticated || !user)) {
       router.replace('/login');
+    } else if (!isLoading && user?.role === 'client') {
+      router.replace('/client-dashboard');
     }
-  }, [isLoading, isAuthenticated, router]);
+  }, [isLoading, isAuthenticated, user, router]);
 
-  if (isLoading || !isAuthenticated || !user) {
-    return (
-      <>
-        <DashboardSkeleton />
-        <div className="hidden" aria-hidden="true">
-          <Suspense fallback={null}>{children}</Suspense>
-        </div>
-      </>
-    );
+  if (isLoading || !isAuthenticated || !user || user.role === 'client') {
+    return <DashboardSkeleton />;
   }
 
   return (
@@ -114,7 +109,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
       <div
         className={cn(
-          'flex min-w-0 flex-1 flex-col transition-all duration-200 ease-linear',
+          'flex min-w-0 flex-1 flex-col transition-all duration-300 ease-out',
           collapsed ? 'lg:pl-[72px]' : 'lg:pl-[256px]'
         )}
       >
@@ -124,7 +119,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           onToggleSidebar={handleToggleCollapse}
         />
         <main className="flex-1 bg-[#F8FAFC] px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto w-full max-w-[1440px]">
+          <div className="mx-auto w-full max-w-[1440px] animate-page-enter">
             <Suspense fallback={<DashboardSkeleton />}>{children}</Suspense>
           </div>
         </main>

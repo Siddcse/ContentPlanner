@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { clientsApi, mediaApi } from '@/services/api';
+import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
 import type { ApiResponse, Client, Media } from '@/types';
 import { cn } from '@/utils/cn';
 import {
@@ -427,22 +428,12 @@ export default function MediaPage() {
 
           {/* Client Filter */}
           <div className="w-48">
-            <Select
+            <ClientFilterSelect
+              clients={clients}
               value={clientFilter}
-              onValueChange={(val) => setClientFilter(val ?? 'all')}
-            >
-              <SelectTrigger className="w-full border-slate-200 bg-white">
-                <SelectValue placeholder="All Clients" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Clients</SelectItem>
-                {clients.map((client) => (
-                  <SelectItem key={client._id} value={client._id}>
-                    {client.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              onValueChange={setClientFilter}
+              className="sm:w-full"
+            />
           </div>
         </div>
       </div>
