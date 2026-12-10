@@ -137,7 +137,7 @@ const extractWithGemini = async (prompt, apiKey) => {
   const configuredModel = process.env.GEMINI_MODEL;
   const modelsToTry = configuredModel
     ? [configuredModel]
-    : ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    : ['gemini-3.8-flash', 'gemini-2.5-flash'];
 
   let lastError = null;
   for (let idx = 0; idx < modelsToTry.length; idx++) {
