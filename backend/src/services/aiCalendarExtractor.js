@@ -137,7 +137,7 @@ const extractWithGemini = async (prompt, apiKey) => {
   const configuredModel = process.env.GEMINI_MODEL;
   const modelsToTry = configuredModel
     ? [configuredModel]
-    : ['gemini-3.8-flash', 'gemini-2.5-flash'];
+    : ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
 
   let lastError = null;
   for (let idx = 0; idx < modelsToTry.length; idx++) {
@@ -162,17 +162,15 @@ const extractWithGemini = async (prompt, apiKey) => {
       throw new Error(`Gemini network error: ${err.message}`);
     }
 
-    if (res.status === 429) {
-      throw new Error('Gemini API rate limit exceeded (429). Please retry shortly.');
-    }
-
     if (!res.ok) {
       const detail = await extractErrorDetail(res);
       lastError = new Error(
-        `Gemini API error (${res.status})${detail ? `: ${detail}` : ''}`
+        res.status === 429
+          ? 'Gemini API rate limit exceeded (429). Please retry shortly.'
+          : `Gemini API error (${res.status})${detail ? `: ${detail}` : ''}`
       );
-      // Retry next fallback model only if model is unavailable (404) and we have another candidate
-      if (res.status === 404 && idx < modelsToTry.length - 1) {
+      // Retry next fallback model on transient/unavailable errors (404, 429, 5xx)
+      if ([404, 429, 500, 502, 503, 504].includes(res.status) && idx < modelsToTry.length - 1) {
         continue;
       }
       throw lastError;
