@@ -1374,9 +1374,9 @@ export default function PostsPage() {
                                     <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-800">
                                       Remarks / Live URL / Notes
                                     </p>
-                                    {post.liveUrl?.trim() && (
+                                    {post.liveUrl?.trim() && /^https?:\/\//i.test(post.liveUrl.trim()) && (
                                       <a
-                                        href={post.liveUrl}
+                                        href={post.liveUrl.trim()}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline break-all"

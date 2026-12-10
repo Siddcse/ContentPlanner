@@ -659,10 +659,11 @@ const getMyWorkspaceTasks = async (user, query = {}) => {
   if (query.priority && query.priority !== 'all') postFilter.priority = query.priority;
   if (query.batchId) postFilter.importBatchId = query.batchId;
   if (query.search) {
+    const escaped = String(query.search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     postFilter.$or = [
-      { title: { $regex: query.search, $options: 'i' } },
-      { description: { $regex: query.search, $options: 'i' } },
-      { contentCopy: { $regex: query.search, $options: 'i' } },
+      { title: { $regex: escaped, $options: 'i' } },
+      { description: { $regex: escaped, $options: 'i' } },
+      { contentCopy: { $regex: escaped, $options: 'i' } },
     ];
   }
 

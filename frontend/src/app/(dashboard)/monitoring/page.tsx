@@ -1023,12 +1023,14 @@ function AdminMonitoringPage() {
                   <div className="space-y-1">
                     <Label className="text-xs">Attached Media ({reviewTarget.media.length})</Label>
                     <div className="flex flex-wrap gap-2">
-                      {reviewTarget.media.map((m, idx) => (
+                      {reviewTarget.media
+                        .filter((m) => typeof m.url === 'string' && /^https?:\/\//i.test(m.url.trim()))
+                        .map((m, idx) => (
                         <a
                           key={idx}
-                          href={m.url}
+                          href={m.url.trim()}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="rounded border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs text-blue-700 hover:underline"
                         >
                           View {m.type} #{idx + 1}

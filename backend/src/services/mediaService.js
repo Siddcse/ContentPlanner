@@ -81,7 +81,8 @@ const getMedia = async (agencyId, queryStr = {}) => {
     baseFilter.fileType = { $regex: '^video/', $options: 'i' };
   }
   if (queryStr.search) {
-    baseFilter.fileName = { $regex: queryStr.search, $options: 'i' };
+    const escaped = String(queryStr.search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    baseFilter.fileName = { $regex: escaped, $options: 'i' };
   }
 
   const cleanQuery = { ...queryStr };
