@@ -28,6 +28,7 @@ const importRoutes = require('./routes/importRoutes');
 const workRoutes = require('./routes/workRoutes');
 
 const app = express();
+app.set('trust proxy', 1);
 
 // Security middleware
 app.use(
