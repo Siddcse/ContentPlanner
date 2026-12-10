@@ -5,6 +5,8 @@ const { extractCalendarWithAI, DEFAULT_CHUNK_SIZE } = require('./aiCalendarExtra
 
 const VALID_PLATFORMS = ['instagram', 'facebook', 'linkedin', 'twitter', 'pinterest', 'youtube', 'other'];
 
+const META_SYMBOL = Symbol('extractMeta');
+
 const CANONICAL_FIELDS = [
   'title',
   'scheduledDate',
@@ -20,6 +22,9 @@ const CANONICAL_FIELDS = [
   'platform',
   'weekLabel',
   'stage',
+  'status',
+  'language',
+  'mediaReferences',
   'notes',
   'hashtags',
   'caption',
@@ -89,9 +94,33 @@ const extractHashtags = (raw = '') => {
   return Array.from(new Set(matches));
 };
 
+const makeValidatedUtcDate = (year, monthIndex, day) => {
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(monthIndex) ||
+    !Number.isInteger(day) ||
+    monthIndex < 0 ||
+    monthIndex > 11 ||
+    day < 1 ||
+    day > 31
+  ) {
+    return null;
+  }
+  const d = new Date(Date.UTC(year, monthIndex, day));
+  if (
+    Number.isNaN(d.getTime()) ||
+    d.getUTCFullYear() !== year ||
+    d.getUTCMonth() !== monthIndex ||
+    d.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return d.toISOString().slice(0, 10);
+};
+
 const parseFlexibleDate = (
   raw = '',
-  defaultYear = new Date().getUTCFullYear(),
+  defaultYear = null,
   defaultMonth = null
 ) => {
   const str = String(raw || '').trim();
@@ -99,18 +128,16 @@ const parseFlexibleDate = (
 
   const dayOnlyMatch = str.match(/^(?:day\s*)?(\d{1,2})$/i);
   if (dayOnlyMatch) {
-    const day = Number(dayOnlyMatch[1]);
-    const effectiveMonth = defaultMonth !== null ? defaultMonth : new Date().getUTCMonth();
-    if (day >= 1 && day <= 31) {
-      const d = new Date(Date.UTC(defaultYear, effectiveMonth, day));
-      if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+    if (defaultYear === null || defaultYear === undefined || defaultMonth === null || defaultMonth === undefined) {
+      return null;
     }
+    const day = Number(dayOnlyMatch[1]);
+    return makeValidatedUtcDate(defaultYear, defaultMonth, day);
   }
 
   const isoMatch = str.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
   if (isoMatch) {
-    const d = new Date(Date.UTC(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3])));
-    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+    return makeValidatedUtcDate(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
   }
 
   const slashMatch = str.match(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\b/);
@@ -131,8 +158,7 @@ const parseFlexibleDate = (
       day = a;
       month = b - 1;
     }
-    const d = new Date(Date.UTC(y, month, day));
-    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+    return makeValidatedUtcDate(y, month, day);
   }
 
   const mdyMatch = str.match(/\b([a-zA-Z]+)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?\b/);
@@ -140,8 +166,8 @@ const parseFlexibleDate = (
     const month = MONTH_MAP[mdyMatch[1].toLowerCase()];
     const day = Number(mdyMatch[2]);
     const year = mdyMatch[3] ? Number(mdyMatch[3]) : defaultYear;
-    const d = new Date(Date.UTC(year, month, day));
-    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+    if (year === null || year === undefined) return null;
+    return makeValidatedUtcDate(year, month, day);
   }
 
   const dmyMatch = str.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+([a-zA-Z]+)(?:,?\s*(\d{4}))?\b/);
@@ -149,8 +175,8 @@ const parseFlexibleDate = (
     const day = Number(dmyMatch[1]);
     const month = MONTH_MAP[dmyMatch[2].toLowerCase()];
     const year = dmyMatch[3] ? Number(dmyMatch[3]) : defaultYear;
-    const d = new Date(Date.UTC(year, month, day));
-    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+    if (year === null || year === undefined) return null;
+    return makeValidatedUtcDate(year, month, day);
   }
 
   return null;
@@ -531,6 +557,78 @@ const extractCardRecordsWithCheerio = ($) => {
     }
   }
 
+  // 3. Fallback to data-* attribute blocks & calendar grid cells
+  if (records.length === 0) {
+    $('[data-date], [data-day], .day-cell, .calendar-day, .cal-cell, .calendar-cell').each((idx, el) => {
+      const $el = $(el);
+      if ($el.closest('nav, header, footer').length > 0) return;
+
+      const dataDate = cleanText($el.attr('data-date') || '');
+      const dataDay = cleanText($el.attr('data-day') || '');
+      const cellDayText = dataDate || dataDay || cleanText($el.find('.day-num, .day-number, .date-num, .cal-day-num').first().text());
+      const dayMatch = cellDayText.match(/^\d{1,2}$/) ? cellDayText : (dataDate || '');
+
+      const attrTitle = cleanText($el.attr('data-title') || $el.attr('data-topic') || '');
+      const attrCaption = cleanText($el.attr('data-caption') || $el.attr('data-description') || '');
+      const attrFormat = cleanText($el.attr('data-format') || $el.attr('data-type') || '');
+      const attrPlatform = cleanText($el.attr('data-platform') || $el.attr('data-platforms') || '');
+
+      if (attrTitle || attrCaption) {
+        const rec = {};
+        if (dayMatch) { rec['Date'] = dayMatch; rawKeySet.add('Date'); }
+        if (attrTitle) { rec['Title'] = attrTitle; rawKeySet.add('Title'); }
+        if (attrCaption) { rec['Caption'] = attrCaption; rawKeySet.add('Caption'); }
+        if (attrFormat) { rec['Format'] = attrFormat; rawKeySet.add('Format'); }
+        if (attrPlatform) { rec['Platform'] = attrPlatform; rawKeySet.add('Platform'); }
+        rec[META_SYMBOL] = {
+          extractionMethod: 'html_data_attr',
+          sourceLocation: `dom:data-attr#${idx + 1}`,
+        };
+        records.push(rec);
+        return;
+      }
+
+      const subItems = $el.find('.post, .post-item, .post-card, .event, .cal-event, li').toArray();
+      if (subItems.length > 0 && dayMatch) {
+        subItems.forEach((subEl, subIdx) => {
+          const $sub = $(subEl);
+          const subTitle = cleanText($sub.attr('data-title') || $sub.find('h3, h4, h5, strong, .title').first().text() || $sub.text());
+          const subCaption = cleanText($sub.attr('data-caption') || $sub.find('p, .caption, .desc').first().text());
+          const subFormat = cleanText($sub.attr('data-format') || $sub.find('.badge, .format, .tag').first().text());
+          if (!subTitle) return;
+          const rec = {
+            Date: dayMatch,
+            Title: subTitle,
+          };
+          rawKeySet.add('Date');
+          rawKeySet.add('Title');
+          if (subCaption && subCaption !== subTitle) {
+            rec['Caption'] = subCaption;
+            rawKeySet.add('Caption');
+          }
+          if (subFormat && subFormat !== subTitle) {
+            rec['Format'] = subFormat;
+            rawKeySet.add('Format');
+          }
+          rec[META_SYMBOL] = {
+            extractionMethod: 'html_calendar_grid',
+            sourceLocation: `dom:grid#${idx + 1}.${subIdx + 1}`,
+          };
+          records.push(rec);
+        });
+      }
+    });
+  }
+
+  for (let i = 0; i < records.length; i++) {
+    if (!records[i][META_SYMBOL]) {
+      records[i][META_SYMBOL] = {
+        extractionMethod: 'html_card',
+        sourceLocation: `dom:card#${i + 1}`,
+      };
+    }
+  }
+
   if (records.length === 0) return null;
   return {
     strategy: 'static_cards',
@@ -540,10 +638,197 @@ const extractCardRecordsWithCheerio = ($) => {
 };
 
 // ============================================================================
+// STRATEGY 2: Embedded JSON / JSON-LD Extraction
+// ============================================================================
+
+const isDayLikeKey = (key) => {
+  const k = String(key || '').trim();
+  if (/^(?:day\s*)?([1-9]|[12]\d|3[01])$/i.test(k)) return k.match(/\d{1,2}/)[0];
+  if (/^\d{4}-\d{2}-\d{2}$/.test(k)) return k;
+  if (/^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{1,2}(?:,?\s*\d{4})?$/i.test(k)) return k;
+  return null;
+};
+
+const isMonthLikeKey = (key) => {
+  const k = String(key || '').trim();
+  const m = k.match(/\b(january|february|march|april|may|june|july|august|september|october|november|december)\b(?:\s+(\d{4}))?/i);
+  if (!m) return null;
+  return { monthName: m[1], year: m[2] ? Number(m[2]) : null, raw: k };
+};
+
+const isWeekLikeKey = (key) => /^(?:week|wk)\s*[-_ ]?\s*\d+/i.test(String(key || '').trim());
+
+const looksLikePostObject = (obj) => {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+  const keys = Object.keys(obj);
+  if (keys.length === 0) return false;
+  const hasContentSignal = keys.some((k) =>
+    /^(?:title|topic|theme|subject|name|headline|caption|description|hook|copy|content|concept|shotList|onScreenText|t|n|c|h|g)$/i.test(k)
+  );
+  const hasScheduleOrTypeSignal = keys.some((k) =>
+    /^(?:date|scheduledDate|publishDate|postDate|day|d|format|type|postType|contentType|formatLabel|platform|platforms|channel|pillar|tag|status|stage|postId|id|f)$/i.test(k)
+  );
+  return hasContentSignal || (keys.length >= 2 && hasScheduleOrTypeSignal);
+};
+
+const extractPostsFromNestedValue = (
+  val,
+  context = {},
+  outRecords = [],
+  rawKeySet = new Set(),
+  sourcePrefix = 'data',
+  extractionMethod = 'script_ast'
+) => {
+  if (!val || typeof val !== 'object') return;
+
+  if (Array.isArray(val)) {
+    val.forEach((item, idx) => {
+      if (item && typeof item === 'object' && !Array.isArray(item)) {
+        if (Array.isArray(item.posts) || Array.isArray(item.items) || Array.isArray(item.days) || item.days && typeof item.days === 'object') {
+          const nextCtx = { ...context };
+          if (item.week || item.weekLabel || item.h) nextCtx.weekLabel = cleanText(item.week || item.weekLabel || item.h);
+          if (item.month) nextCtx.monthHint = cleanText(item.month);
+          if (item.year) nextCtx.yearHint = Number(item.year);
+          extractPostsFromNestedValue(item.posts || item.items || item.days, nextCtx, outRecords, rawKeySet, `${sourcePrefix}[${idx}]`, extractionMethod);
+          return;
+        }
+        if (looksLikePostObject(item)) {
+          const rec = {};
+          for (const [k, v] of Object.entries(item)) {
+            const strVal = flattenValueToString(v);
+            rec[k] = strVal;
+            rawKeySet.add(k);
+          }
+          if (context.dayKey && !rec.date && !rec.scheduledDate && !rec.day && !rec.d && !rec.publishDate) {
+            if (context.monthHint && /^\d{1,2}$/.test(String(context.dayKey))) {
+              rec.date = context.yearHint
+                ? `${context.monthHint} ${context.dayKey}, ${context.yearHint}`
+                : `${context.monthHint} ${context.dayKey}`;
+            } else {
+              rec.date = String(context.dayKey);
+            }
+            rawKeySet.add('date');
+          }
+          if (context.weekLabel && !rec.week && !rec.weekLabel) {
+            rec.weekLabel = context.weekLabel;
+            rawKeySet.add('weekLabel');
+          }
+          rec[META_SYMBOL] = {
+            extractionMethod,
+            sourceLocation: `${sourcePrefix}[${idx}]`,
+          };
+          outRecords.push(rec);
+        }
+      }
+    });
+    return;
+  }
+
+  // Plain object: could be single post object OR container keyed by day/week/month/posts
+  if (looksLikePostObject(val) && !Object.values(val).some((v) => Array.isArray(v) && v.some((x) => looksLikePostObject(x)))) {
+    const rec = {};
+    for (const [k, v] of Object.entries(val)) {
+      rec[k] = flattenValueToString(v);
+      rawKeySet.add(k);
+    }
+    if (context.dayKey && !rec.date && !rec.scheduledDate && !rec.day && !rec.d && !rec.publishDate) {
+      rec.date = context.monthHint && /^\d{1,2}$/.test(String(context.dayKey))
+        ? (context.yearHint ? `${context.monthHint} ${context.dayKey}, ${context.yearHint}` : `${context.monthHint} ${context.dayKey}`)
+        : String(context.dayKey);
+      rawKeySet.add('date');
+    }
+    if (context.weekLabel && !rec.week && !rec.weekLabel) {
+      rec.weekLabel = context.weekLabel;
+      rawKeySet.add('weekLabel');
+    }
+    rec[META_SYMBOL] = {
+      extractionMethod,
+      sourceLocation: sourcePrefix,
+    };
+    outRecords.push(rec);
+    return;
+  }
+
+  for (const [key, child] of Object.entries(val)) {
+    if (!child || typeof child !== 'object') continue;
+    const nextCtx = { ...context };
+    const dayKey = isDayLikeKey(key);
+    const monthInfo = isMonthLikeKey(key);
+    if (dayKey) {
+      nextCtx.dayKey = dayKey;
+    } else if (monthInfo) {
+      nextCtx.monthHint = monthInfo.monthName;
+      if (monthInfo.year) nextCtx.yearHint = monthInfo.year;
+    } else if (isWeekLikeKey(key)) {
+      nextCtx.weekLabel = key;
+    }
+    extractPostsFromNestedValue(child, nextCtx, outRecords, rawKeySet, `${sourcePrefix}.${key}`, extractionMethod);
+  }
+};
+
+const extractEmbeddedJsonRecords = (rawHtml = '') => {
+  const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  const records = [];
+  const rawKeySet = new Set();
+  const warnings = [];
+  let match;
+  let jsonBlockIndex = 0;
+
+  while ((match = scriptRe.exec(rawHtml)) !== null) {
+    const attrs = match[1] || '';
+    const typeMatch = attrs.match(/\btype\s*=\s*["']([^"']+)["']/i);
+    const scriptType = (typeMatch ? typeMatch[1] : '').toLowerCase();
+    if (!scriptType.includes('json')) continue;
+
+    jsonBlockIndex += 1;
+    const body = (match[2] || '').trim();
+    if (!body) continue;
+
+    let parsed;
+    try {
+      parsed = JSON.parse(body);
+    } catch (err) {
+      warnings.push(`Malformed JSON in <script type="${scriptType}"> #${jsonBlockIndex}: ${err.message}`);
+      continue;
+    }
+
+    const candidates = [];
+    if (Array.isArray(parsed)) {
+      candidates.push(parsed);
+    } else if (parsed && typeof parsed === 'object') {
+      if (Array.isArray(parsed['@graph'])) candidates.push(parsed['@graph']);
+      else if (Array.isArray(parsed.itemListElement)) candidates.push(parsed.itemListElement.map((el) => el.item || el));
+      else candidates.push(parsed);
+    }
+
+    for (const candidate of candidates) {
+      extractPostsFromNestedValue(
+        candidate,
+        {},
+        records,
+        rawKeySet,
+        `script[type="${scriptType}"]#${jsonBlockIndex}`,
+        'embedded_json'
+      );
+    }
+  }
+
+  if (records.length === 0) {
+    return warnings.length > 0 ? { strategy: 'embedded_json', rawKeys: [], records: [], warnings } : null;
+  }
+  return {
+    strategy: 'embedded_json',
+    rawKeys: Array.from(rawKeySet),
+    records,
+    warnings,
+  };
+};
+
+// ============================================================================
 // STRATEGY B: JavaScript-generated HTML via Acorn AST (Zero Execution)
 // ============================================================================
 
-const evalAstNode = (node, env) => {
+const evalAstNode = (node, env, diagnostics = null) => {
   if (!node) return undefined;
   switch (node.type) {
     case 'Literal':
@@ -553,7 +838,7 @@ const evalAstNode = (node, env) => {
       for (let i = 0; i < node.quasis.length; i++) {
         out += node.quasis[i].value.cooked ?? node.quasis[i].value.raw ?? '';
         if (i < node.expressions.length) {
-          const exprVal = evalAstNode(node.expressions[i], env);
+          const exprVal = evalAstNode(node.expressions[i], env, diagnostics);
           out += exprVal !== undefined && exprVal !== null ? String(exprVal) : '';
         }
       }
@@ -562,50 +847,82 @@ const evalAstNode = (node, env) => {
     case 'Identifier':
       return Object.prototype.hasOwnProperty.call(env, node.name) ? env[node.name] : undefined;
     case 'UnaryExpression': {
-      const arg = evalAstNode(node.argument, env);
+      const arg = evalAstNode(node.argument, env, diagnostics);
       if (node.operator === '-') return -Number(arg);
       if (node.operator === '+') return +Number(arg);
       if (node.operator === '!') return !arg;
+      if (diagnostics) diagnostics.unsupportedExpressions.add(`UnaryExpression(${node.operator})`);
       return undefined;
     }
     case 'BinaryExpression': {
-      const left = evalAstNode(node.left, env);
-      const right = evalAstNode(node.right, env);
+      const left = evalAstNode(node.left, env, diagnostics);
+      const right = evalAstNode(node.right, env, diagnostics);
       if (node.operator === '+') {
         if (typeof left === 'number' && typeof right === 'number') return left + right;
         return `${left ?? ''}${right ?? ''}`;
       }
+      if (diagnostics) diagnostics.unsupportedExpressions.add(`BinaryExpression(${node.operator})`);
       return undefined;
     }
-    case 'ArrayExpression':
-      return node.elements.map((el) => (el ? evalAstNode(el, env) : null));
+    case 'ArrayExpression': {
+      const arr = [];
+      for (const el of node.elements) {
+        if (!el) {
+          arr.push(null);
+        } else if (el.type === 'SpreadElement') {
+          const spreadVal = evalAstNode(el.argument, env, diagnostics);
+          if (Array.isArray(spreadVal)) arr.push(...spreadVal);
+        } else {
+          arr.push(evalAstNode(el, env, diagnostics));
+        }
+      }
+      return arr;
+    }
     case 'ObjectExpression': {
       const obj = {};
       for (const prop of node.properties) {
+        if (prop.type === 'SpreadElement') {
+          const spreadVal = evalAstNode(prop.argument, env, diagnostics);
+          if (spreadVal && typeof spreadVal === 'object' && !Array.isArray(spreadVal)) {
+            Object.assign(obj, spreadVal);
+          }
+          continue;
+        }
         if (prop.type !== 'Property') continue;
         let key;
         if (prop.computed) {
-          key = String(evalAstNode(prop.key, env) ?? '');
+          key = String(evalAstNode(prop.key, env, diagnostics) ?? '');
         } else if (prop.key.type === 'Identifier') {
           key = prop.key.name;
         } else if (prop.key.type === 'Literal') {
           key = String(prop.key.value);
         }
         if (key) {
-          obj[key] = evalAstNode(prop.value, env);
+          obj[key] = evalAstNode(prop.value, env, diagnostics);
         }
       }
       return obj;
     }
     case 'MemberExpression': {
-      const obj = evalAstNode(node.object, env);
+      const obj = evalAstNode(node.object, env, diagnostics);
       if (!obj || typeof obj !== 'object') return undefined;
       const propKey = node.computed
-        ? evalAstNode(node.property, env)
+        ? evalAstNode(node.property, env, diagnostics)
         : node.property?.name;
       return propKey !== undefined ? obj[propKey] : undefined;
     }
+    case 'ArrowFunctionExpression':
+    case 'FunctionExpression': {
+      if (node.body?.type === 'BlockStatement') {
+        const ret = node.body.body.find((s) => s.type === 'ReturnStatement');
+        if (ret?.argument) return evalAstNode(ret.argument, env, diagnostics);
+      } else if (node.body) {
+        return evalAstNode(node.body, env, diagnostics);
+      }
+      return undefined;
+    }
     default:
+      if (diagnostics) diagnostics.unsupportedExpressions.add(node.type);
       return undefined;
   }
 };
@@ -618,15 +935,27 @@ const flattenValueToString = (val) => {
 };
 
 const extractScriptRecordsWithAcorn = (rawHtml = '') => {
-  const scriptRe = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+  const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
   const env = {};
   const records = [];
   const rawKeySet = new Set();
   const weeklyThemes = [];
+  const diagnostics = {
+    malformedScripts: [],
+    unsupportedExpressions: new Set(),
+  };
   let match;
+  let scriptIndex = 0;
 
   while ((match = scriptRe.exec(rawHtml)) !== null) {
-    const body = (match[1] || '').trim();
+    const attrs = match[1] || '';
+    if (/\bsrc\s*=/i.test(attrs)) continue;
+    const typeMatch = attrs.match(/\btype\s*=\s*["']([^"']+)["']/i);
+    const scriptType = (typeMatch ? typeMatch[1] : '').toLowerCase();
+    if (scriptType && scriptType.includes('json')) continue;
+
+    scriptIndex += 1;
+    const body = (match[2] || '').trim();
     if (!body) continue;
 
     let ast;
@@ -635,7 +964,8 @@ const extractScriptRecordsWithAcorn = (rawHtml = '') => {
     } catch {
       try {
         ast = acorn.parse(body, { ecmaVersion: 'latest', sourceType: 'module' });
-      } catch {
+      } catch (err) {
+        diagnostics.malformedScripts.push(`Script #${scriptIndex}: ${err.message}`);
         continue;
       }
     }
@@ -644,11 +974,30 @@ const extractScriptRecordsWithAcorn = (rawHtml = '') => {
       if (stmt.type === 'VariableDeclaration') {
         for (const decl of stmt.declarations) {
           if (decl.id?.type === 'Identifier' && decl.init) {
-            const val = evalAstNode(decl.init, env);
+            const val = evalAstNode(decl.init, env, diagnostics);
             if (val !== undefined) {
               env[decl.id.name] = val;
             }
           }
+        }
+      } else if (stmt.type === 'FunctionDeclaration' && stmt.id?.name && stmt.body?.type === 'BlockStatement') {
+        const ret = stmt.body.body.find((s) => s.type === 'ReturnStatement');
+        if (ret?.argument) {
+          const val = evalAstNode(ret.argument, env, diagnostics);
+          if (val !== undefined) {
+            env[`${stmt.id.name}()`] = val;
+          }
+        }
+      } else if (stmt.type === 'ExpressionStatement' && stmt.expression?.type === 'AssignmentExpression') {
+        const expr = stmt.expression;
+        let assignName = null;
+        if (expr.left?.type === 'Identifier') assignName = expr.left.name;
+        else if (expr.left?.type === 'MemberExpression' && expr.left.property?.name) {
+          assignName = expr.left.property.name;
+        }
+        if (assignName) {
+          const val = evalAstNode(expr.right, env, diagnostics);
+          if (val !== undefined) env[assignName] = val;
         }
       }
     }
@@ -790,7 +1139,7 @@ const extractScriptRecordsWithAcorn = (rawHtml = '') => {
     }
   }
 
-  const pushRawObject = (obj, weekLabel = '') => {
+  const pushRawObject = (obj, weekLabel = '', sourceLocation = 'js:script') => {
     let merged = { ...obj };
     const refId = merged.postId ?? merged.refId;
     if (refId !== undefined) {
@@ -815,64 +1164,124 @@ const extractScriptRecordsWithAcorn = (rawHtml = '') => {
       rec.cta = String(env.CTA);
       rawKeySet.add('cta');
     }
+    rec[META_SYMBOL] = {
+      extractionMethod: 'script_ast',
+      sourceLocation,
+    };
     records.push(rec);
   };
 
-  for (const val of Object.values(env)) {
-    if (!Array.isArray(val) || val.length === 0 || detailSourceArrays.has(val)) continue;
+  for (const [varName, val] of Object.entries(env)) {
+    if (Array.isArray(val)) {
+      if (val.length === 0 || detailSourceArrays.has(val)) continue;
 
-    for (const item of val) {
-      if (Array.isArray(item) && item.length >= 2) {
-        // Tuple schedule row, e.g. [1, "R1"] or ["2026-12-01", "R1"]
-        const refCell = item.find((c) => typeof c === 'string' && (tupleDetailIndex.has(c) || detailIndex.has(c)));
-        if (refCell) {
-          const otherCells = item.filter((c) => c !== refCell);
-          const dateCandidate = otherCells.find(
-            (c) => typeof c === 'number' || (typeof c === 'string' && (/^\d{1,2}$/.test(c.trim()) || /\d{4}-\d{2}-\d{2}/.test(c)))
-          );
-          const detailObj = tupleDetailIndex.get(refCell) || detailIndex.get(refCell) || {};
-          const mergedObj = {
-            ...detailObj,
-            ...(dateCandidate !== undefined ? { date: String(dateCandidate) } : {}),
-          };
-          pushRawObject(mergedObj, weekById.get(refCell) || '');
-        } else if (item.length >= 3) {
-          // Standalone tuple array row (no separate schedule array)
-          const converted = convertTupleToObject(item);
-          if (converted.title) {
-            pushRawObject(converted, converted.id ? (weekById.get(converted.id) || '') : '');
+      val.forEach((item, idx) => {
+        if (Array.isArray(item) && item.length >= 2) {
+          // Tuple schedule row, e.g. [1, "R1"] or ["2026-12-01", "R1"]
+          const refCell = item.find((c) => typeof c === 'string' && (tupleDetailIndex.has(c) || detailIndex.has(c)));
+          if (refCell) {
+            const otherCells = item.filter((c) => c !== refCell);
+            const dateCandidate = otherCells.find(
+              (c) => typeof c === 'number' || (typeof c === 'string' && (/^\d{1,2}$/.test(c.trim()) || /\d{4}-\d{2}-\d{2}/.test(c)))
+            );
+            const detailObj = tupleDetailIndex.get(refCell) || detailIndex.get(refCell) || {};
+            const mergedObj = {
+              ...detailObj,
+              ...(dateCandidate !== undefined ? { date: String(dateCandidate) } : {}),
+            };
+            pushRawObject(mergedObj, weekById.get(refCell) || '', `js:${varName}[${idx}]`);
+          } else if (item.length >= 3) {
+            // Standalone tuple array row (no separate schedule array)
+            const converted = convertTupleToObject(item);
+            if (converted.title) {
+              pushRawObject(converted, converted.id ? (weekById.get(converted.id) || '') : '', `js:${varName}[${idx}]`);
+            }
           }
-        }
-      } else if (item && typeof item === 'object' && Array.isArray(item.posts)) {
-        const weekLabel = cleanText(item.h || item.week || '');
-        const weekTheme = cleanText((item.p || item.theme || '').replace(/^theme\s*:\s*/i, ''));
-        if (weekLabel) weeklyThemes.push({ week: weekLabel, theme: weekTheme, focus: '' });
+        } else if (item && typeof item === 'object' && Array.isArray(item.posts)) {
+          const weekLabel = cleanText(item.h || item.week || '');
+          const weekTheme = cleanText((item.p || item.theme || '').replace(/^theme\s*:\s*/i, ''));
+          if (weekLabel) weeklyThemes.push({ week: weekLabel, theme: weekTheme, focus: '' });
 
-        for (const p of item.posts) {
-          if (p && typeof p === 'object') {
-            pushRawObject(p, weekLabel);
-          } else if ((typeof p === 'string' || typeof p === 'number') && detailIndex.has(String(p))) {
-            pushRawObject(detailIndex.get(String(p)), weekLabel);
-          } else if ((typeof p === 'string' || typeof p === 'number') && tupleDetailIndex.has(String(p))) {
-            pushRawObject(tupleDetailIndex.get(String(p)), weekLabel);
-          }
+          item.posts.forEach((p, pIdx) => {
+            const loc = `js:${varName}[${idx}].posts[${pIdx}]`;
+            if (p && typeof p === 'object') {
+              pushRawObject(p, weekLabel, loc);
+            } else if ((typeof p === 'string' || typeof p === 'number') && detailIndex.has(String(p))) {
+              pushRawObject(detailIndex.get(String(p)), weekLabel, loc);
+            } else if ((typeof p === 'string' || typeof p === 'number') && tupleDetailIndex.has(String(p))) {
+              pushRawObject(tupleDetailIndex.get(String(p)), weekLabel, loc);
+            }
+          });
+        } else if (
+          item &&
+          typeof item === 'object' &&
+          looksLikePostObject(item)
+        ) {
+          pushRawObject(item, '', `js:${varName}[${idx}]`);
         }
-      } else if (
-        item &&
-        typeof item === 'object' &&
-        (item.title || item.t || item.n || item.d !== undefined || item.date || item.caption || item.cap || item.postId !== undefined)
-      ) {
-        pushRawObject(item);
+      });
+    } else if (val && typeof val === 'object') {
+      // Handle day-keyed objects (e.g. postsByDay = { 6: [...], 14: [...] }), nested month->week->day->posts, or { posts: [...] }
+      const objKeys = Object.keys(val);
+      const hasCalendarContainerShape = objKeys.some(
+        (k) =>
+          isDayLikeKey(k) !== null ||
+          isMonthLikeKey(k) !== null ||
+          isWeekLikeKey(k) ||
+          /^(?:posts|items|days|weeks|months|calendar|schedule|entries)$/i.test(k)
+      );
+      if (hasCalendarContainerShape) {
+        extractPostsFromNestedValue(val, {}, records, rawKeySet, `js:${varName}`, 'script_ast');
       }
     }
   }
 
-  if (records.length === 0) return null;
+  // Detect optional year/month hints in JS variables
+  let detectedYear = null;
+  let detectedMonth = null;
+  for (const [k, v] of Object.entries(env)) {
+    if (/year/i.test(k) && typeof v === 'number' && v >= 2000 && v <= 2100) {
+      detectedYear = v;
+    } else if (/month/i.test(k) && typeof v === 'string' && MONTH_MAP[v.trim().toLowerCase()] !== undefined) {
+      detectedMonth = MONTH_MAP[v.trim().toLowerCase()];
+    }
+  }
+
+  const warnings = [];
+  if (diagnostics.malformedScripts.length > 0) {
+    warnings.push(`Skipped ${diagnostics.malformedScripts.length} malformed <script> block(s): ${diagnostics.malformedScripts[0]}`);
+  }
+  if (diagnostics.unsupportedExpressions.size > 0) {
+    warnings.push(
+      `Unsupported JavaScript expression(s) ignored safely without execution: ${Array.from(diagnostics.unsupportedExpressions).join(', ')}`
+    );
+  }
+
+  if (records.length === 0) {
+    return warnings.length > 0
+      ? {
+          strategy: 'script_ast',
+          rawKeys: [],
+          records: [],
+          weeklyThemes,
+          warnings,
+          malformedScripts: diagnostics.malformedScripts,
+          unsupportedExpressions: Array.from(diagnostics.unsupportedExpressions),
+          detectedYear,
+          detectedMonth,
+        }
+      : null;
+  }
   return {
     strategy: 'script_ast',
     rawKeys: Array.from(rawKeySet),
     records,
     weeklyThemes,
+    warnings,
+    malformedScripts: diagnostics.malformedScripts,
+    unsupportedExpressions: Array.from(diagnostics.unsupportedExpressions),
+    detectedYear,
+    detectedMonth,
   };
 };
 
@@ -883,25 +1292,29 @@ const extractScriptRecordsWithAcorn = (rawHtml = '') => {
 const SYNONYM_RULES = [
   { target: 'scheduledDate', re: /^(?:date|start\s*date|scheduled\s*date|publish(?:ing)?\s*date|post\s*date|go\s*live(?:\s*date)?|day|d)$/i },
   { target: 'scheduledEndDate', re: /^(?:end\s*date|ending\s*date|endDate|scheduled\s*end\s*date|to\s*date)$/i },
-  { target: 'title', re: /^(?:title|topic|post\s*title|post\s*idea|creative\s*topic|content\s*plan|subject|headline|hook\s*title)$/i },
+  { target: 'title', re: /^(?:title|topic|theme|subject|name|post\s*title|post\s*idea|creative\s*topic|content\s*plan|headline|hook\s*title)$/i },
   { target: 'contentFormat', re: /^(?:type|format|content\s*type|content\s*format|post\s*type|media\s*type|deliverable|f)$/i },
   { target: 'contentPillar', re: /^(?:pillar|content\s*pillar|contentPillar|content\s*goal|contentGoal|goal|category|bucket|st|pl)$/i },
   { target: 'contentPillarSubtype', re: /^(?:target\s*audience|audience|tg|subtype|pillar\s*subtype|segment)$/i },
   { target: 'description', re: /^(?:concept|description|brief|summary|details|visual\s*concept|idea\s*description|g)$/i },
   { target: 'shotList', re: /^(?:shot\s*list|shotList|shots|visual\s*instructions?|visual\s*direction|visuals?|scenes?|b-?roll|slide\s*plan|v)$/i },
-  { target: 'onScreenText', re: /^(?:on[-\s]*screen\s*text|onScreenText|text\s*overlay|screen\s*text|opening\s*line(?:\s*options)?|ost|h)$/i },
+  { target: 'onScreenText', re: /^(?:on[-\s]*screen\s*text|onScreenText|text\s*overlay|screen\s*text|opening\s*line(?:\s*options)?|ost|hook|h)$/i },
   { target: 'cta', re: /^(?:cta|call\s*to\s*action|x)$/i },
-  { target: 'platforms', re: /^(?:platform|platforms|target\s*platforms?|channel|channels|social\s*network|network)$/i },
+  { target: 'platforms', re: /^(?:platform|platforms|target\s*platforms?|channel|channels|social\s*network|socialPlatform|network)$/i },
   { target: 'weekLabel', re: /^(?:week|week\s*label|weekLabel|week\s*no)$/i },
-  { target: 'stage', re: /^(?:stage|workflow\s*stage|status)$/i },
+  { target: 'stage', re: /^(?:stage|workflow\s*stage)$/i },
+  { target: 'status', re: /^(?:status|approval\s*status|post\s*status)$/i },
+  { target: 'language', re: /^(?:lang|language|locale)$/i },
+  { target: 'mediaReferences', re: /^(?:media|media\s*urls?|media\s*references?|image|video|asset|thumbnail)$/i },
   { target: 'notes', re: /^(?:notes?|remarks?|nt)$/i },
   { target: 'hashtags', re: /^(?:hashtags?|tags)$/i },
-  { target: 'caption', re: /^(?:caption|copy|content\s*copy|post\s*copy|cap|caption\s*direction)$/i },
+  { target: 'caption', re: /^(?:caption|copy|content\s*copy|post\s*copy|cap|caption\s*direction|content)$/i },
 ];
 
 const suggestFieldMappings = (rawKeys = [], records = []) => {
   const mappings = {};
   const unrecognizedKeys = [];
+  const lowerKeySet = new Set(rawKeys.map((k) => cleanText(k).toLowerCase()));
 
   const sampleValues = (key) =>
     records.slice(0, 10).map((r) => String(r[key] ?? '').trim()).filter(Boolean);
@@ -924,6 +1337,16 @@ const suggestFieldMappings = (rawKeys = [], records = []) => {
     if (cleanKey === 'c') {
       const hasGoalOrDesc = rawKeys.some((k) => /^(?:g|goal|description|concept)$/i.test(k));
       mappings[key] = hasGoalOrDesc ? 'caption' : 'description';
+      continue;
+    }
+    if (/^formatlabel$/i.test(cleanKey)) {
+      mappings[key] = lowerKeySet.has('format') ? 'ignore' : 'contentFormat';
+      continue;
+    }
+    if (/^tag$/i.test(cleanKey)) {
+      const vals = sampleValues(key);
+      const hasHashtag = vals.some((v) => /#[a-zA-Z0-9_]+/.test(v));
+      mappings[key] = hasHashtag ? 'hashtags' : 'contentPillar';
       continue;
     }
     if (/^(?:s|postId|id|no|sr|s\.no|#)$/i.test(cleanKey)) {
@@ -976,26 +1399,33 @@ const computeStructureSignature = (strategy, rawKeys = []) => {
 const applyMappingToRecords = (
   records = [],
   fieldMappings = {},
-  { defaultYear, defaultMonth, defaultPlatforms = [] }
+  { defaultYear = null, defaultMonth = null, defaultPlatforms = [], strategy = 'static_table' }
 ) => {
   return records.map((rec, index) => {
     const mapped = {};
     const unmappedFields = {};
+    const originalSourceFields = {};
+    const detectedFields = [];
+    const unmappedFieldsList = [];
 
     for (const [rawKey, rawVal] of Object.entries(rec)) {
       const val = cleanText(rawVal);
+      if (val) originalSourceFields[rawKey] = val;
       if (!val) continue;
       const target = fieldMappings[rawKey];
       if (!target || target === 'ignore' || target === 'unmapped') {
         if (target === 'unmapped') {
           unmappedFields[rawKey] = val;
+          unmappedFieldsList.push(rawKey);
         }
         continue;
       }
+      detectedFields.push(rawKey);
       mapped[target] = mapped[target] ? `${mapped[target]}\n${val}` : val;
     }
 
-    const parsedDate = parseFlexibleDate(mapped.scheduledDate || '', defaultYear, defaultMonth);
+    const rawDate = cleanText(mapped.scheduledDate || '');
+    const parsedDate = parseFlexibleDate(rawDate, defaultYear, defaultMonth);
     const parsedEndDate = parseFlexibleDate(mapped.scheduledEndDate || '', defaultYear, defaultMonth);
     const contentFormat = cleanText(mapped.contentFormat || '');
     const postType = normalizePostType(contentFormat);
@@ -1007,17 +1437,58 @@ const applyMappingToRecords = (
     );
     const ctaRaw = cleanText(mapped.cta || '');
     const cta = /^none\.?$/i.test(ctaRaw) ? '' : ctaRaw;
+    const language = cleanText(mapped.language || '');
+    const status = cleanText(mapped.status || '');
+    const stage = cleanText(mapped.stage || status || '');
+    const mediaReferences = cleanText(mapped.mediaReferences || '')
+      .split(/[\n,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const meta = rec[META_SYMBOL] || {};
+    const extractionMethod = meta.extractionMethod || strategy;
+    const sourceLocation = meta.sourceLocation || `${strategy}#${index + 1}`;
 
     const missingFields = [];
-    if (!mapped.title) missingFields.push('title');
-    if (!parsedDate) missingFields.push('scheduledDate');
+    const validationWarnings = [];
+    if (!mapped.title) {
+      missingFields.push('title');
+      validationWarnings.push('Missing title');
+    }
+    if (!parsedDate) {
+      missingFields.push('scheduledDate');
+      if (rawDate && /^\d{1,2}$/.test(rawDate) && (defaultYear === null || defaultMonth === null)) {
+        validationWarnings.push(`Month/year missing for day "${rawDate}"`);
+      } else if (rawDate) {
+        validationWarnings.push(`Invalid or unparsed date "${rawDate}"`);
+      } else {
+        validationWarnings.push('Missing scheduledDate');
+      }
+    }
+
+    const hasRealTitle = Boolean(cleanText(mapped.title || ''));
+    const hasContent = Boolean(caption || mapped.description || mapped.onScreenText || mapped.shotList);
+    const isEmptyRecord = !hasRealTitle && !rawDate && !hasContent;
+
+    let confidenceScore = 0;
+    if (hasRealTitle) confidenceScore += 25;
+    if (parsedDate) confidenceScore += 25;
+    else if (rawDate) confidenceScore += 10;
+    if (contentFormat) confidenceScore += 15;
+    if (hasContent) confidenceScore += 15;
+    if (platforms.length > 0 || mapped.contentPillar) confidenceScore += 10;
+    const totalNonEmptyKeys = detectedFields.length + unmappedFieldsList.length;
+    if (totalNonEmptyKeys > 0) {
+      confidenceScore += Math.round((detectedFields.length / totalNonEmptyKeys) * 10);
+    }
+    confidenceScore = Math.max(0, Math.min(100, confidenceScore));
 
     return {
       tempId: `import-${index + 1}`,
       title: cleanText(mapped.title || '') || `Imported Post #${index + 1}`,
       scheduledDate: parsedDate,
       scheduledEndDate: parsedEndDate,
-      rawDate: cleanText(mapped.scheduledDate || ''),
+      rawDate,
       postType,
       contentFormat,
       contentPillar: cleanText(mapped.contentPillar || ''),
@@ -1030,9 +1501,21 @@ const applyMappingToRecords = (
       cta,
       platforms,
       weekLabel: cleanText(mapped.weekLabel || ''),
-      stage: cleanText(mapped.stage || ''),
+      stage,
+      status,
+      language,
+      mediaReferences,
       notes: cleanText(mapped.notes || ''),
       unmappedFields,
+      originalSourceFields,
+      detectedFields,
+      unmappedFieldsList,
+      sourceLocation,
+      extractionMethod,
+      confidenceScore,
+      validationWarnings,
+      isDuplicate: false,
+      isEmptyRecord,
       priority: 'medium',
       missingFields,
       needsReview: missingFields.length > 0,
@@ -1058,22 +1541,25 @@ const validateExtractedCalendar = (extracted, savedFieldMappings, defaultContext
   const hasCoreField =
     mappedTargets.has('title') ||
     mappedTargets.has('caption') ||
-    mappedTargets.has('description');
+    mappedTargets.has('description') ||
+    mappedTargets.has('onScreenText');
   if (!hasCoreField) return false;
 
   const mappedPosts = applyMappingToRecords(
     extracted.records,
     effectiveMappings,
-    defaultContext
+    { ...defaultContext, strategy: extracted.strategy || 'static_table' }
   );
 
   const validPostCount = mappedPosts.filter((p) => {
     const hasRealTitle = p.title && !/^Imported Post #\d+$/i.test(p.title);
     const hasPostSignal = Boolean(
       p.scheduledDate ||
+        p.rawDate ||
         p.contentFormat ||
         p.description ||
         p.caption ||
+        p.onScreenText ||
         p.contentPillar ||
         p.shotList ||
         p.cta ||
@@ -1185,14 +1671,21 @@ const parseHtmlContentCalendar = async (
 
   const plan = extractMetadataWithCheerio($);
 
-  const yearMatch = (plan.dateRange || plan.campaignName || '').match(/\b(20\d{2})\b/);
-  const defaultYear = yearMatch ? Number(yearMatch[1]) : new Date().getUTCFullYear();
-  const monthMatch = (plan.dateRange || plan.campaignName || '').match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/i);
-  const defaultMonth = monthMatch ? MONTH_MAP[monthMatch[1].toLowerCase()] : null;
+  const dateSourceText = [
+    plan.dateRange,
+    plan.campaignName,
+    $('title').first().text(),
+    $('h1, h2').first().text(),
+  ].filter(Boolean).join(' ');
+  const yearMatch = dateSourceText.match(/\b(20\d{2})\b/);
+  let defaultYear = yearMatch ? Number(yearMatch[1]) : null;
+  const monthMatch = dateSourceText.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/i);
+  let defaultMonth = monthMatch ? MONTH_MAP[monthMatch[1].toLowerCase()] : null;
   const defaultPlatforms = normalizePlatforms(`${$('title').first().text()} ${$('header').first().text()}`);
-  const validationContext = { defaultYear, defaultMonth, defaultPlatforms };
+  let validationContext = { defaultYear, defaultMonth, defaultPlatforms };
 
   let extracted = null;
+  const strategyDiagnosticsWarnings = [];
 
   const tableResult = extractTableRecordsWithCheerio($);
   if (validateExtractedCalendar(tableResult, options.savedFieldMappings, validationContext)) {
@@ -1200,10 +1693,24 @@ const parseHtmlContentCalendar = async (
   }
 
   if (!extracted) {
+    const jsonResult = extractEmbeddedJsonRecords(rawHtml);
+    if (jsonResult?.warnings?.length) strategyDiagnosticsWarnings.push(...jsonResult.warnings);
+    if (validateExtractedCalendar(jsonResult, options.savedFieldMappings, validationContext)) {
+      extracted = jsonResult;
+    }
+  }
+
+  if (!extracted) {
     const scriptResult = extractScriptRecordsWithAcorn(rawHtml);
+    if (scriptResult?.warnings?.length) strategyDiagnosticsWarnings.push(...scriptResult.warnings);
+    if (scriptResult) {
+      if (defaultYear === null && scriptResult.detectedYear !== null) defaultYear = scriptResult.detectedYear;
+      if (defaultMonth === null && scriptResult.detectedMonth !== null) defaultMonth = scriptResult.detectedMonth;
+      validationContext = { defaultYear, defaultMonth, defaultPlatforms };
+    }
     if (validateExtractedCalendar(scriptResult, options.savedFieldMappings, validationContext)) {
       extracted = scriptResult;
-      if (plan.weeklyThemes.length === 0 && scriptResult.weeklyThemes.length > 0) {
+      if (plan.weeklyThemes.length === 0 && scriptResult.weeklyThemes?.length > 0) {
         plan.weeklyThemes = scriptResult.weeklyThemes;
       }
     }
@@ -1264,9 +1771,46 @@ const parseHtmlContentCalendar = async (
     (k) => !effectiveMappings[k] || effectiveMappings[k] === 'unmapped'
   );
 
-  const posts = applyMappingToRecords(rawRecords, effectiveMappings, validationContext);
+  const mappedAll = applyMappingToRecords(rawRecords, effectiveMappings, {
+    ...validationContext,
+    strategy,
+  });
 
-  const warnings = [];
+  const skippedRecords = [];
+  const posts = [];
+  const seenSignatures = new Set();
+  let duplicateCount = 0;
+
+  for (const post of mappedAll) {
+    if (post.isEmptyRecord) {
+      skippedRecords.push({
+        tempId: post.tempId,
+        reason: 'Empty record (no title, date, or content)',
+        sourceLocation: post.sourceLocation,
+        originalSourceFields: post.originalSourceFields,
+      });
+      continue;
+    }
+
+    const dupKey = [
+      cleanText(post.title).toLowerCase(),
+      post.scheduledDate || post.rawDate || '',
+      cleanText(post.contentFormat).toLowerCase(),
+      cleanText(post.caption || post.onScreenText || post.description).toLowerCase().slice(0, 80),
+    ].join('|');
+
+    if (seenSignatures.has(dupKey)) {
+      post.isDuplicate = true;
+      post.validationWarnings.push('Duplicate record detected in file');
+      duplicateCount += 1;
+    } else {
+      seenSignatures.add(dupKey);
+    }
+
+    posts.push(post);
+  }
+
+  const warnings = [...strategyDiagnosticsWarnings];
   if (rawRecords.length === 0) {
     warnings.push(
       aiInfo.error
@@ -1281,6 +1825,17 @@ const parseHtmlContentCalendar = async (
     warnings.push(
       `Unrecognized column(s)/key(s) detected: ${unrecognizedKeys.join(', ')}. You can map them manually below and save as a reusable profile.`
     );
+  }
+  if ((defaultYear === null || defaultMonth === null) && posts.some((p) => !p.scheduledDate && p.rawDate)) {
+    warnings.push(
+      'Month or year could not be reliably determined from the document. Dates without an explicit month/year were flagged for manual review instead of guessing.'
+    );
+  }
+  if (duplicateCount > 0) {
+    warnings.push(`${duplicateCount} duplicate post(s) detected in the imported file. Review or exclude duplicates before confirming.`);
+  }
+  if (skippedRecords.length > 0) {
+    warnings.push(`${skippedRecords.length} empty record(s) were separated into the skipped records list.`);
   }
 
   const contentTypeBreakdown = {};
@@ -1311,6 +1866,11 @@ const parseHtmlContentCalendar = async (
     warnings.push('Company/brand name was not found in the HTML header. Please select the target client.');
   }
 
+  const monthNames = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+
   return {
     fileName,
     fileHash,
@@ -1323,9 +1883,15 @@ const parseHtmlContentCalendar = async (
     canonicalFields: CANONICAL_FIELDS,
     aiFallback: aiInfo,
     plan,
+    detectedYear: defaultYear,
+    detectedMonth: defaultMonth !== null ? monthNames[defaultMonth] : null,
+    detectedMonthIndex: defaultMonth,
+    monthYearDetected: defaultYear !== null && defaultMonth !== null,
     totalPosts: posts.length,
     mappedPostsCount: posts.length - postsNeedingReview,
     postsNeedingReview,
+    duplicateCount,
+    skippedRecords,
     contentTypeBreakdown,
     posts,
     warnings,
@@ -1342,4 +1908,6 @@ module.exports = {
   computeStructureSignature,
   prepareAiChunks,
   validateExtractedCalendar,
+  extractEmbeddedJsonRecords,
+  extractScriptRecordsWithAcorn,
 };

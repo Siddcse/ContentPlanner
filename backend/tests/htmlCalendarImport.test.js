@@ -515,4 +515,299 @@ describe('HTML Calendar Import Audit & Regression Suite', () => {
       notificationService.createNotification = origNotify;
     }
   });
+
+  it('11. extracts JS object with numeric day keys and multiple posts on the same date', async () => {
+    const html = `
+      <html>
+        <head><title>December 2026 Content Calendar</title></head>
+        <body>
+          <script>
+            const postsByDay = {
+              5: [{ format: "reel", theme: "Morning Routine", hook: "Start strong", status: "Idea" }],
+              14: [
+                { format: "reel", theme: "Day 14 Post A", hook: "First hook", lang: "English" },
+                { format: "carousel", theme: "Day 14 Post B", hook: "Second hook", lang: "Hindi" }
+              ]
+            };
+          </script>
+        </body>
+      </html>
+    `;
+    const res = await parseHtmlContentCalendar(html, 'day-keys.html');
+    assert.equal(res.strategy, 'script_ast');
+    assert.equal(res.totalPosts, 3);
+    const day14 = res.posts.filter((p) => p.scheduledDate === '2026-12-14');
+    assert.equal(day14.length, 2);
+    assert.equal(day14[0].title, 'Day 14 Post A');
+    assert.equal(day14[1].title, 'Day 14 Post B');
+    assert.equal(day14[1].language, 'Hindi');
+    assert.equal(day14[0].sourceLocation, 'js:postsByDay.14[0]');
+  });
+
+  it('12. extracts nested month -> week -> day -> posts JS objects', async () => {
+    const html = `
+      <html>
+        <body>
+          <script>
+            const calendarData = {
+              "October 2026": {
+                "Week 1": {
+                  2: [{ topic: "Festive Launch", postType: "Carousel", copy: "Celebrate with us" }]
+                },
+                "Week 2": {
+                  10: [{ topic: "Behind the Scenes", postType: "Reel", copy: "Inside our studio" }]
+                }
+              }
+            };
+          </script>
+        </body>
+      </html>
+    `;
+    const res = await parseHtmlContentCalendar(html, 'nested.html');
+    assert.equal(res.strategy, 'script_ast');
+    assert.equal(res.totalPosts, 2);
+    assert.equal(res.posts[0].scheduledDate, '2026-10-02');
+    assert.equal(res.posts[0].weekLabel, 'Week 1');
+    assert.equal(res.posts[1].scheduledDate, '2026-10-10');
+    assert.equal(res.posts[1].weekLabel, 'Week 2');
+  });
+
+  it('13. extracts embedded JSON and JSON-LD script blocks', async () => {
+    const html = `
+      <html>
+        <head><title>January 2027 Plan</title></head>
+        <body>
+          <script type="application/json">
+            {
+              "posts": [
+                { "title": "New Year Kickoff", "scheduledDate": "2027-01-01", "format": "Reel", "platform": "Instagram" },
+                { "title": "Client Spotlight", "scheduledDate": "2027-01-05", "format": "Static", "platform": "LinkedIn" }
+              ]
+            }
+          </script>
+        </body>
+      </html>
+    `;
+    const res = await parseHtmlContentCalendar(html, 'embedded.json.html');
+    assert.equal(res.strategy, 'embedded_json');
+    assert.equal(res.totalPosts, 2);
+    assert.equal(res.posts[0].extractionMethod, 'embedded_json');
+    assert.equal(res.posts[0].scheduledDate, '2027-01-01');
+    assert.deepEqual(res.posts[1].platforms, ['linkedin']);
+  });
+
+  it('14. extracts HTML calendar grid and data-* attributes', async () => {
+    const html = `
+      <html>
+        <head><title>March 2027 Grid</title></head>
+        <body>
+          <div class="calendar-grid">
+            <div class="day-cell" data-day="3">
+              <div class="post-item" data-title="Grid Reel" data-caption="Quick tip #growth" data-format="Reel"></div>
+            </div>
+            <div class="day-cell" data-date="2027-03-08" data-title="Women's Day" data-caption="Inspire" data-format="Carousel"></div>
+          </div>
+        </body>
+      </html>
+    `;
+    const res = await parseHtmlContentCalendar(html, 'grid.html');
+    assert.equal(res.strategy, 'static_cards');
+    assert.equal(res.totalPosts, 2);
+    assert.equal(res.posts[0].scheduledDate, '2027-03-03');
+    assert.equal(res.posts[1].scheduledDate, '2027-03-08');
+  });
+
+  it('15. handles different date formats and flags invalid dates without rolling over', async () => {
+    const html = `
+      <html>
+        <body>
+          <table>
+            <thead><tr><th>Date</th><th>Title</th><th>Format</th></tr></thead>
+            <tbody>
+              <tr><td>2026-11-05</td><td>ISO Post</td><td>Reel</td></tr>
+              <tr><td>14/11/2026</td><td>Slash Post</td><td>Static</td></tr>
+              <tr><td>November 20, 2026</td><td>MDY Post</td><td>Carousel</td></tr>
+              <tr><td>2026-02-30</td><td>Invalid Feb 30</td><td>Reel</td></tr>
+              <tr><td>not-a-date</td><td>Bad Date String</td><td>Reel</td></tr>
+            </tbody>
+          </table>
+        </body>
+      </html>
+    `;
+    const res = await parseHtmlContentCalendar(html, 'dates.html');
+    assert.equal(res.totalPosts, 5);
+    assert.equal(res.posts[0].scheduledDate, '2026-11-05');
+    assert.equal(res.posts[1].scheduledDate, '2026-11-14');
+    assert.equal(res.posts[2].scheduledDate, '2026-11-20');
+    assert.equal(res.posts[3].scheduledDate, null);
+    assert.equal(res.posts[3].needsReview, true);
+    assert.equal(res.posts[4].scheduledDate, null);
+    assert.equal(res.posts[4].needsReview, true);
+  });
+
+  it('16. maps semantic property variations and preserves originalSourceFields', async () => {
+    const html = `
+      <html>
+        <body>
+          <script>
+            const items = [
+              {
+                subject: "Semantic Post",
+                publishDate: "2026-11-18",
+                content: "Authentic copy #clinic",
+                channel: "Instagram, LinkedIn",
+                postType: "Carousel",
+                lang: "English",
+                customCustomMetric: "KPI-42"
+              }
+            ];
+          </script>
+        </body>
+      </html>
+    `;
+    const res = await parseHtmlContentCalendar(html, 'semantic.html');
+    assert.equal(res.totalPosts, 1);
+    const p = res.posts[0];
+    assert.equal(p.title, 'Semantic Post');
+    assert.equal(p.scheduledDate, '2026-11-18');
+    assert.equal(p.caption, 'Authentic copy #clinic');
+    assert.deepEqual(p.platforms, ['instagram', 'linkedin']);
+    assert.equal(p.language, 'English');
+    assert.equal(p.originalSourceFields.customCustomMetric, 'KPI-42');
+    assert.equal(p.unmappedFields.customCustomMetric, 'KPI-42');
+  });
+
+  it('17. does NOT assume current month/year when document omits them; flags for review', async () => {
+    const html = `
+      <html>
+        <head><title>Undated Content Plan</title></head>
+        <body>
+          <script>
+            const postsByDay = {
+              6: [{ format: "reel", theme: "Undated Day 6 Post", hook: "Test hook" }]
+            };
+          </script>
+        </body>
+      </html>
+    `;
+    const res = await parseHtmlContentCalendar(html, 'no-month-year.html');
+    assert.equal(res.monthYearDetected, false);
+    assert.equal(res.detectedYear, null);
+    assert.equal(res.detectedMonth, null);
+    assert.equal(res.totalPosts, 1);
+    assert.equal(res.posts[0].scheduledDate, null);
+    assert.equal(res.posts[0].rawDate, '6');
+    assert.equal(res.posts[0].needsReview, true);
+  });
+
+  it('18. detects duplicate records and separates empty records into skippedRecords', async () => {
+    const html = `
+      <html>
+        <head><title>November 2026</title></head>
+        <body>
+          <script>
+            const list = [
+              { date: "2026-11-01", title: "Dup Post", format: "Reel", caption: "Same" },
+              { date: "2026-11-01", title: "Dup Post", format: "Reel", caption: "Same" },
+              { date: "", title: "", caption: "" }
+            ];
+          </script>
+        </body>
+      </html>
+    `;
+    const res = await parseHtmlContentCalendar(html, 'dup-empty.html');
+    assert.equal(res.totalPosts, 2);
+    assert.equal(res.duplicateCount, 1);
+    assert.equal(res.posts[1].isDuplicate, true);
+    assert.equal(res.skippedRecords.length, 1);
+  });
+
+  it('19. handles malformed JS, multiple script tags, and unsupported expressions safely', async () => {
+    const html = `
+      <html>
+        <head><title>November 2026</title></head>
+        <body>
+          <script>
+            const broken = [1, 2, ;
+          </script>
+          <script>
+            const dynamicEl = document.getElementById('root');
+            const validPosts = [
+              { date: "2026-11-09", title: "Safe Extracted Post", format: "Static" }
+            ];
+          </script>
+        </body>
+      </html>
+    `;
+    const res = await parseHtmlContentCalendar(html, 'malformed-multi.html');
+    assert.equal(res.strategy, 'script_ast');
+    assert.equal(res.totalPosts, 1);
+    assert.equal(res.posts[0].title, 'Safe Extracted Post');
+    assert.ok(res.warnings.some((w) => /malformed/i.test(w)));
+    assert.ok(res.warnings.some((w) => /Unsupported JavaScript expression/i.test(w)));
+  });
+
+  it('20. handles empty HTML files gracefully without throwing', async () => {
+    const res = await parseHtmlContentCalendar('', 'empty.html');
+    assert.equal(res.totalPosts, 0);
+    assert.ok(res.warnings.length > 0);
+  });
+
+  it('21. handles large HTML files with 100+ posts cleanly', async () => {
+    const rows = Array.from({ length: 120 }, (_, i) => {
+      const day = (i % 28) + 1;
+      return `{ date: "2026-11-${String(day).padStart(2, '0')}", title: "Bulk Post ${i + 1}", format: "Reel", caption: "Body ${i + 1}" }`;
+    }).join(',\n');
+    const html = `<html><head><title>November 2026</title></head><body><script>const posts = [\n${rows}\n];</script></body></html>`;
+    const res = await parseHtmlContentCalendar(html, 'large-120.html');
+    assert.equal(res.strategy, 'script_ast');
+    assert.equal(res.totalPosts, 120);
+  });
+
+  it('22. regression: extracts all 15 posts (including 2 on Nov 14) from November 2026 Dr. Alankar Tiwari calendar', async () => {
+    const nov2026Html = `
+      <!DOCTYPE html>
+      <html>
+      <head><title>November 2026 Content Calendar — Dr. Alankar Tiwari</title></head>
+      <body>
+        <h1>November 2026 Content Calendar</h1>
+        <script>
+          const postsByDay = {
+            6: [{ format: "reel", formatLabel: "🎬 Reel", tag: "🩺 Movember", lang: "Hinglish", theme: "Belly Fat & Testosterone", hook: "“Pet ki charbi aur girta Testosterone: Kyun mard 40 ke baad thakne lagte hain.”", status: "💡 Idea" }],
+            7: [{ format: "carousel", formatLabel: "🗂️ Carousel", tag: "📚 Myth Buster", lang: "English", theme: "3 Tests Every Indian Man Must Do", hook: "“Blood sugar normal hai, phir bhi heart attack kyun? Ye 3 hidden tests sab kuch bata dete hain.”", status: "💡 Idea" }],
+            9: [{ format: "static", formatLabel: "🖼️ Static", tag: "🩺 Movember", lang: "Hindi", theme: "Men's Mental Stress & Blood Pressure", hook: "“Khamosh stress mardon ka BP sabse zyada badhata hai — 3 warning signs mat chhupaiye.”", status: "🚀 Posted", posted: true }],
+            11: [{ format: "reel", formatLabel: "🎬 Reel", tag: "📚 Myth Buster", lang: "Hinglish", theme: "Normal Fasting Sugar Trap", hook: "“Fasting sugar 95 hai toh aap safe hain? Doctor ka sach suniye.”", status: "💡 Idea" }],
+            12: [{ format: "static", formatLabel: "🖼️ Static", tag: "🩺 Movember", lang: "English", theme: "Why Men Ignore Chest Tightness", hook: "“Gas samajhkar jo chhod diya, woh dil ka pehla ishara tha.”", status: "💡 Idea" }],
+            14: [
+              { format: "reel", formatLabel: "🎬 Reel", tag: "💙 Diabetes Day", lang: "Hindi", theme: "World Diabetes Day Anthem Reel", hook: "“विश्व मधुमेह दिवस: एक संकल्प — बिना डर के डायबिटीज़ को जीतना।”", status: "💡 Idea" },
+              { format: "carousel", formatLabel: "🗂️ Carousel", tag: "👶 Children's Day", lang: "Hindi", theme: "Paediatric Type-1 Diabetes", hook: "“बच्चा अचानक बिस्तर गीला करने लगा है और वजन घट रहा है? इसे नजरअंदाज मत कीजिए।”", status: "🚀 Posted", posted: true }
+            ],
+            15: [{ format: "reel", formatLabel: "🎬 Reel", tag: "🥗 Diet & Habit", lang: "Hinglish", theme: "Walking 10 Minutes After Meals", hook: "“Khane ke baad sirf 10 minute ki walk — sugar spike ko 30% kam kar sakti hai.”", status: "💡 Idea" }],
+            17: [{ format: "carousel", formatLabel: "🗂️ Carousel", tag: "💙 Diabetes Day", lang: "English", theme: "HbA1c Explained in 5 Slides", hook: "“Aapki 3 mahine ki sugar memory — HbA1c ko aasan bhasha mein samjhiye.”", status: "💡 Idea" }],
+            19: [{ format: "reel", formatLabel: "🎬 Reel", tag: "👨‍👩‍👧 Family Health", lang: "Hindi", theme: "International Men's Day Tribute", hook: "“अंतरराष्ट्रीय पुरुष दिवस: जो हर किसी का ध्यान रखता है, आज उसकी सेहत की बारी है।”", status: "💡 Idea" }],
+            21: [{ format: "static", formatLabel: "🖼️ Static", tag: "🥗 Diet & Habit", lang: "Hinglish", theme: "Winter Morning BP Surge", hook: "“Sardi ki subah BP kyun badhta hai? Bed se uthne ke pehle 2 minute ka rule.”", status: "💡 Idea" }],
+            24: [{ format: "reel", formatLabel: "🎬 Reel", tag: "📚 Myth Buster", lang: "English", theme: "Fruit Juice vs Whole Fruit", hook: "“Fresh orange juice healthy lagta hai — par aapke pancreas ke liye woh 4 chammach cheeni hai.”", status: "💡 Idea" }],
+            26: [{ format: "carousel", formatLabel: "🗂️ Carousel", tag: "🥗 Diet & Habit", lang: "Hinglish", theme: "Indian Thali Portion Reset", hook: "“Roti chhodni nahi hai — sirf thali ka anupaat badalna hai.”", status: "💡 Idea" }],
+            28: [{ format: "reel", formatLabel: "🎬 Reel", tag: "🩺 Movember", lang: "Hindi", theme: "Prostate & Urinary Health After 50", hook: "“रात में बार-बार उठना सिर्फ उम्र की बात नहीं — समय पर जांच जरूरी है।”", status: "💡 Idea" }],
+            30: [{ format: "static", formatLabel: "🖼️ Static", tag: "👨‍👩‍👧 Family Health", lang: "English", theme: "December Readiness Health Checklist", hook: "“Naye mahine se pehle apni 4 basic health numbers note kar lijiye.”", status: "💡 Idea" }]
+          };
+        </script>
+      </body>
+      </html>
+    `;
+    const res = await parseHtmlContentCalendar(nov2026Html, 'november-2026-content-calendar-v2.html');
+    assert.equal(res.strategy, 'script_ast');
+    assert.equal(res.detectedYear, 2026);
+    assert.equal(res.detectedMonth, 'November');
+    assert.equal(res.totalPosts, 15);
+    const nov14 = res.posts.filter((p) => p.scheduledDate === '2026-11-14');
+    assert.equal(nov14.length, 2);
+    assert.equal(nov14[0].title, 'World Diabetes Day Anthem Reel');
+    assert.equal(nov14[1].title, 'Paediatric Type-1 Diabetes');
+    assert.equal(nov14[0].language, 'Hindi');
+    assert.equal(nov14[0].contentPillar, '💙 Diabetes Day');
+    assert.equal(res.posts[0].scheduledDate, '2026-11-06');
+    assert.equal(res.posts[0].language, 'Hinglish');
+    assert.equal(res.posts[0].postType, 'reel');
+  });
 });

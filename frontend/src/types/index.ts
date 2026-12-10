@@ -220,8 +220,17 @@ export interface ParsedImportPost {
   platforms: Platform[];
   weekLabel?: string;
   stage?: string;
+  status?: string;
+  language?: string;
+  mediaReferences?: string[];
   notes?: string;
   unmappedFields?: Record<string, string>;
+  originalSourceFields?: Record<string, string>;
+  sourceLocation?: string;
+  extractionMethod?: string;
+  confidenceScore?: number;
+  validationWarnings?: string[];
+  isDuplicate?: boolean;
   priority: TaskPriority;
   assignedTo?: string | null;
   missingFields: string[];
@@ -231,12 +240,22 @@ export interface ParsedImportPost {
 export interface ParsedImportPreview {
   fileName: string;
   fileHash: string;
-  strategy?: 'static_table' | 'static_cards' | 'script_ast' | 'ai_fallback';
+  strategy?: 'static_table' | 'static_cards' | 'embedded_json' | 'script_ast' | 'ai_fallback';
   structureSignature?: string;
   rawKeys?: string[];
   rawRecords?: Array<Record<string, string>>;
   fieldMappings?: Record<string, string>;
   unrecognizedKeys?: string[];
+  detectedYear?: number | null;
+  detectedMonth?: string | null;
+  monthYearDetected?: boolean;
+  duplicateCount?: number;
+  skippedRecords?: Array<{
+    tempId: string;
+    reason: string;
+    sourceLocation?: string;
+    originalSourceFields?: Record<string, string>;
+  }>;
   matchedProfile?: {
     _id: string;
     name: string;

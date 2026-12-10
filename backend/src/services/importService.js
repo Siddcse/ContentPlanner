@@ -320,7 +320,12 @@ const confirmImportPlan = async (payload, user) => {
             .join('\n')
         : '';
 
-    const combinedNotes = [item.notes || '', unmappedSummary]
+    const languageNote = item.language ? `Language: ${item.language}` : '';
+    const mediaNote =
+      Array.isArray(item.mediaReferences) && item.mediaReferences.length > 0
+        ? `Media References: ${item.mediaReferences.join(', ')}`
+        : '';
+    const combinedNotes = [item.notes || '', languageNote, mediaNote, unmappedSummary]
       .filter(Boolean)
       .join('\n\n');
 

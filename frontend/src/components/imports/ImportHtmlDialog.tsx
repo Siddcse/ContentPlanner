@@ -69,6 +69,9 @@ const MAPPING_TARGET_OPTIONS = [
   { value: 'platforms', label: 'Platforms' },
   { value: 'weekLabel', label: 'Week Label' },
   { value: 'stage', label: 'Stage' },
+  { value: 'status', label: 'Status' },
+  { value: 'language', label: 'Language' },
+  { value: 'mediaReferences', label: 'Media References' },
   { value: 'notes', label: 'Notes / Remarks' },
   { value: 'hashtags', label: 'Hashtags' },
   { value: 'ignore', label: 'Ignore' },
@@ -76,10 +79,11 @@ const MAPPING_TARGET_OPTIONS = [
 ];
 
 const STRATEGY_LABELS: Record<string, string> = {
-  static_table: 'Strategy A: Static Table (Cheerio)',
-  static_cards: 'Strategy A: Static Cards (Cheerio)',
-  script_ast: 'Strategy B: JS AST (Acorn)',
-  ai_fallback: 'Strategy C: AI Extraction',
+  static_table: 'Strategy 1: Static Table (Cheerio)',
+  static_cards: 'Strategy 1: Static Cards / Grid (Cheerio)',
+  embedded_json: 'Strategy 2: Embedded JSON / JSON-LD',
+  script_ast: 'Strategy 3: JS AST (Acorn)',
+  ai_fallback: 'Strategy 5: AI Extraction',
 };
 
 function normalizePostTypeClient(raw = ''): PostType {
@@ -125,6 +129,7 @@ export function ImportHtmlDialog({
   const [defaultAssigneeId, setDefaultAssigneeId] = useState<string>('');
   const [assignToClient, setAssignToClient] = useState(true);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
+  const [groupByDate, setGroupByDate] = useState(false);
 
   const clientsQuery = useQuery({
     queryKey: ['clients', 'import-dropdown'],
@@ -283,7 +288,9 @@ export function ImportHtmlDialog({
           cta: mapped.cta || '',
           platforms,
           weekLabel: mapped.weekLabel || '',
-          stage: mapped.stage || '',
+          stage: mapped.stage || mapped.status || '',
+          status: mapped.status || '',
+          language: mapped.language || '',
           notes: mapped.notes || '',
           unmappedFields,
           missingFields: [
@@ -651,6 +658,16 @@ export function ImportHtmlDialog({
                       <Badge variant="secondary">
                         Total Posts: {editablePosts.length}
                       </Badge>
+                      {(preview.detectedMonth || preview.detectedYear) && (
+                        <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700">
+                          {[preview.detectedMonth, preview.detectedYear].filter(Boolean).join(' ')}
+                        </Badge>
+                      )}
+                      {(preview.duplicateCount ?? 0) > 0 && (
+                        <Badge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700">
+                          Duplicates: {preview.duplicateCount}
+                        </Badge>
+                      )}
                       <Badge
                         variant="outline"
                         className="border-emerald-200 bg-emerald-50 text-emerald-700"
@@ -798,31 +815,98 @@ export function ImportHtmlDialog({
 
             {/* Post-wise Editable Preview */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-slate-800">
                   Post-wise Preview ({editablePosts.length})
                 </h3>
-                <span className="text-xs text-slate-500">
-                  Posts will be saved as Planned (never auto-published)
-                </span>
+                <div className="flex items-center gap-3">
+                  <Button
+                    type="button"
+                    variant={groupByDate ? 'secondary' : 'outline'}
+                    size="sm"
+                    onClick={() => setGroupByDate((v) => !v)}
+                    className="h-7 text-xs"
+                  >
+                    {groupByDate ? 'Flat List View' : 'Group by Date'}
+                  </Button>
+                  <span className="text-xs text-slate-500">
+                    Posts will be saved as Planned (never auto-published)
+                  </span>
+                </div>
               </div>
 
+              {(preview.skippedRecords?.length ?? 0) > 0 && (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                  <div className="font-semibold text-slate-800">
+                    Skipped / Empty Records ({preview.skippedRecords?.length})
+                  </div>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                    {preview.skippedRecords?.slice(0, 5).map((sr) => (
+                      <li key={sr.tempId}>
+                        {sr.sourceLocation || sr.tempId}: {sr.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               <div className="space-y-3">
-                {editablePosts.map((post, idx) => (
+                {(groupByDate
+                  ? [...editablePosts].sort((a, b) =>
+                      (a.scheduledDate || '9999-99-99').localeCompare(b.scheduledDate || '9999-99-99')
+                    )
+                  : editablePosts
+                ).map((post, idx) => (
                   <Card
                     key={post.tempId}
                     className={
-                      post.needsReview
-                        ? 'border-amber-300 bg-amber-50/30'
-                        : 'border-slate-200'
+                      post.isDuplicate
+                        ? 'border-rose-300 bg-rose-50/30'
+                        : post.needsReview
+                          ? 'border-amber-300 bg-amber-50/30'
+                          : 'border-slate-200'
                     }
                   >
                     <CardContent className="space-y-3 p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <Badge variant="outline">#{idx + 1}</Badge>
+                          {groupByDate && (
+                            <Badge variant="secondary">
+                              {post.scheduledDate || 'Unscheduled'}
+                            </Badge>
+                          )}
                           {post.weekLabel && (
                             <Badge variant="secondary">{post.weekLabel}</Badge>
+                          )}
+                          {post.language && (
+                            <Badge variant="outline" className="text-[11px]">
+                              {post.language}
+                            </Badge>
+                          )}
+                          {typeof post.confidenceScore === 'number' && (
+                            <Badge
+                              variant="outline"
+                              className={
+                                post.confidenceScore >= 80
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                  : post.confidenceScore >= 50
+                                    ? 'border-amber-200 bg-amber-50 text-amber-800'
+                                    : 'border-rose-200 bg-rose-50 text-rose-700'
+                              }
+                            >
+                              {post.confidenceScore}% conf
+                            </Badge>
+                          )}
+                          {post.sourceLocation && (
+                            <span className="text-[11px] text-slate-400">
+                              {post.sourceLocation}
+                            </span>
+                          )}
+                          {post.isDuplicate && (
+                            <Badge className="bg-rose-100 text-rose-800">
+                              Duplicate
+                            </Badge>
                           )}
                           {post.needsReview && (
                             <Badge className="bg-amber-100 text-amber-800">
