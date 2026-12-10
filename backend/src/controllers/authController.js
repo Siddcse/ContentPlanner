@@ -35,9 +35,12 @@ const login = catchAsync(async (req, res, next) => {
  * @access  Private
  */
 const logout = catchAsync(async (req, res, next) => {
+  const isProd = process.env.NODE_ENV === 'production';
   res.cookie('token', 'none', {
     expires: new Date(Date.now() + 5 * 1000),
     httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
   });
 
   res.status(200).json({
@@ -70,12 +73,11 @@ const forgotPassword = catchAsync(async (req, res, next) => {
     return next(new ApiError('Please provide an email', 400));
   }
 
-  const resetToken = await authService.forgotPassword(email);
+  await authService.forgotPassword(email);
 
   res.status(200).json({
     success: true,
-    message: 'Password reset token generated',
-    token: resetToken, // dev only – would be emailed in production
+    message: 'Password reset link has been sent to your email',
   });
 });
 

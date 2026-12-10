@@ -10,10 +10,11 @@ const sendToken = (user, statusCode, res) => {
 
   const cookieExpireDays = parseInt(process.env.COOKIE_EXPIRE, 10) || 7;
 
+  const isProd = process.env.NODE_ENV === 'production';
   const options = {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
     maxAge: cookieExpireDays * 24 * 60 * 60 * 1000,
   };
 

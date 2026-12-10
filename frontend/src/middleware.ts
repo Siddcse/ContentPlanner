@@ -32,7 +32,8 @@ export function middleware(request: NextRequest) {
   }
 
   const token = request.cookies.get('token')?.value;
-  if (!token || token === 'none') {
+  const hasSessionFlag = request.cookies.get('sf_auth')?.value === '1';
+  if ((!token || token === 'none') && !hasSessionFlag) {
     const loginUrl = new URL('/login', request.url);
     loginUrl.searchParams.set('redirect', pathname);
     return NextResponse.redirect(loginUrl);

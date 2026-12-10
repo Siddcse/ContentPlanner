@@ -21,6 +21,20 @@ interface AuthState {
   clearUser: () => void;
 }
 
+const persistClientSession = (token?: string) => {
+  if (typeof window === 'undefined') return;
+  if (token) {
+    window.localStorage.setItem('socialflow_token', token);
+  }
+  document.cookie = 'sf_auth=1; path=/; max-age=604800; SameSite=Lax';
+};
+
+const clearClientSession = () => {
+  if (typeof window === 'undefined') return;
+  window.localStorage.removeItem('socialflow_token');
+  document.cookie = 'sf_auth=; path=/; max-age=0; SameSite=Lax';
+};
+
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   isAuthenticated: false,
@@ -38,6 +52,8 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       const response = await authApi.login({ email, password });
       const user = response?.data?.user || response?.user || response?.data || null;
+      const token = response?.token || response?.data?.token;
+      if (user) persistClientSession(token);
       set({
         user,
         isAuthenticated: !!user,
@@ -54,6 +70,8 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       const response = await authApi.register(data);
       const user = response?.data?.user || response?.user || response?.data || null;
+      const token = response?.token || response?.data?.token;
+      if (user) persistClientSession(token);
       set({
         user,
         isAuthenticated: !!user,
@@ -69,6 +87,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       await authApi.logout();
     } finally {
+      clearClientSession();
       set({
         user: null,
         isAuthenticated: false,
@@ -82,12 +101,14 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       const response = await authApi.getMe();
       const user = response?.data?.user || response?.data || response?.user || null;
+      if (user) persistClientSession();
       set({
         user,
         isAuthenticated: !!user,
         isLoading: false,
       });
     } catch {
+      clearClientSession();
       set({
         user: null,
         isAuthenticated: false,
@@ -96,10 +117,12 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 
-  clearUser: () =>
+  clearUser: () => {
+    clearClientSession();
     set({
       user: null,
       isAuthenticated: false,
       isLoading: false,
-    }),
+    });
+  },
 }));

@@ -24,7 +24,8 @@ const approve = catchAsync(async (req, res) => {
   const approval = await approvalService.approvePost(
     req.params.postId,
     req.user._id,
-    req.user.agencyId
+    req.user.agencyId,
+    req.user
   );
 
   res.status(200).json({
@@ -38,7 +39,8 @@ const reject = catchAsync(async (req, res) => {
     req.params.postId,
     req.user._id,
     req.body.feedback,
-    req.user.agencyId
+    req.user.agencyId,
+    req.user
   );
 
   res.status(200).json({
@@ -52,7 +54,8 @@ const requestRevision = catchAsync(async (req, res) => {
     req.params.postId,
     req.user._id,
     req.body.feedback,
-    req.user.agencyId
+    req.user.agencyId,
+    req.user
   );
 
   res.status(200).json({

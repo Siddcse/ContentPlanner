@@ -37,6 +37,13 @@ const protect = async (req, res, next) => {
       });
     }
 
+    if (req.user.status === 'inactive') {
+      return res.status(401).json({
+        success: false,
+        error: 'User account is inactive',
+      });
+    }
+
     next();
   } catch (err) {
     return res.status(401).json({

@@ -2,12 +2,25 @@ const { Approval, Post, Notification } = require('../models');
 const ApiError = require('../utils/ApiError');
 const ApiFeatures = require('../utils/apiFeatures');
 
+const assertClientOwnsPost = (post, user) => {
+  if (user && user.role === 'client') {
+    if (!user.clientId || !post.clientId || String(post.clientId) !== String(user.clientId)) {
+      throw new ApiError('Not authorized to review posts for another client', 403);
+    }
+  }
+};
+
 /**
- * Get all approvals for an agency.
+ * Get all approvals for an agency (scoped to clientId when provided).
  */
 const getApprovals = async (agencyId, queryStr = {}) => {
+  const baseFilter = { agencyId };
+  if (queryStr.clientId) {
+    baseFilter.clientId = queryStr.clientId;
+  }
+
   const features = new ApiFeatures(
-    Approval.find({ agencyId })
+    Approval.find(baseFilter)
       .populate('postId', 'title status')
       .populate('reviewedBy', 'name email')
       .populate('clientId', 'name'),
@@ -19,7 +32,7 @@ const getApprovals = async (agencyId, queryStr = {}) => {
     .paginate();
 
   const approvals = await features.query;
-  const total = await Approval.countDocuments({ agencyId });
+  const total = await Approval.countDocuments(baseFilter);
 
   return { approvals, pagination: { ...features.pagination, total } };
 };
@@ -27,12 +40,13 @@ const getApprovals = async (agencyId, queryStr = {}) => {
 /**
  * Approve a post.
  */
-const approvePost = async (postId, userId, agencyId) => {
+const approvePost = async (postId, userId, agencyId, user = null) => {
   const post = await Post.findOne({ _id: postId, agencyId });
 
   if (!post) {
     throw new ApiError('Post not found', 404);
   }
+  assertClientOwnsPost(post, user);
 
   const previousStatus = post.status;
 
@@ -70,12 +84,13 @@ const approvePost = async (postId, userId, agencyId) => {
 /**
  * Reject a post.
  */
-const rejectPost = async (postId, userId, feedback, agencyId) => {
+const rejectPost = async (postId, userId, feedback, agencyId, user = null) => {
   const post = await Post.findOne({ _id: postId, agencyId });
 
   if (!post) {
     throw new ApiError('Post not found', 404);
   }
+  assertClientOwnsPost(post, user);
 
   const previousStatus = post.status;
 
@@ -114,12 +129,13 @@ const rejectPost = async (postId, userId, feedback, agencyId) => {
 /**
  * Request revision on a post.
  */
-const requestRevision = async (postId, userId, feedback, agencyId) => {
+const requestRevision = async (postId, userId, feedback, agencyId, user = null) => {
   const post = await Post.findOne({ _id: postId, agencyId });
 
   if (!post) {
     throw new ApiError('Post not found', 404);
   }
+  assertClientOwnsPost(post, user);
 
   const previousStatus = post.status;
 

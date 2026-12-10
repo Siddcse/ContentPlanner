@@ -1,4 +1,5 @@
 const multer = require('multer');
+const ApiError = require('../utils/ApiError');
 
 const storage = multer.memoryStorage();
 
@@ -14,7 +15,7 @@ const fileFilter = (req, file, cb) => {
   if (allowedTypes.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error('Only images (jpg, jpeg, png, webp) and videos (mp4) are allowed'), false);
+    cb(new ApiError('Only images (jpg, jpeg, png, webp) and videos (mp4) are allowed', 400), false);
   }
 };
 
