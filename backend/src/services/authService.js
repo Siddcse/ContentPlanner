@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
-const { User, Agency } = require('../models');
+const { User, Agency, Client } = require('../models');
 const ApiError = require('../utils/ApiError');
 const {
   sendEmail,
@@ -128,9 +128,16 @@ const inviteTeamMember = async (data, agencyId, invitingUser = null) => {
  * Invite a client user to an agency.
  */
 const inviteClient = async (data, agencyId, clientId) => {
-  const existingUser = await User.findOne({ email: data.email.toLowerCase() });
+  const existingUser = await User.findOne({ email: String(data.email || '').toLowerCase() });
   if (existingUser) {
     throw new ApiError('A user with this email already exists', 400);
+  }
+
+  if (clientId) {
+    const clientDoc = await Client.findOne({ _id: clientId, agencyId }).select('_id').lean();
+    if (!clientDoc) {
+      throw new ApiError('Client not found in your agency', 404);
+    }
   }
 
   const rawPassword = data.password || crypto.randomBytes(6).toString('hex');
@@ -172,16 +179,21 @@ const inviteClient = async (data, agencyId, clientId) => {
  * Generate a password-reset token for the given email.
  */
 const forgotPassword = async (email) => {
-  const user = await User.findOne({ email });
+  if (typeof email !== 'string' || !email.trim()) {
+    throw new ApiError('Please provide a valid email', 400);
+  }
+
+  const user = await User.findOne({ email: email.trim().toLowerCase() });
 
   if (!user) {
     throw new ApiError('No user found with that email', 404);
   }
 
-  // Generate token
+  // Generate token and store SHA-256 hash in DB
   const resetToken = crypto.randomBytes(20).toString('hex');
+  const hashedToken = crypto.createHash('sha256').update(resetToken).digest('hex');
 
-  user.resetPasswordToken = resetToken;
+  user.resetPasswordToken = hashedToken;
   user.resetPasswordExpire = Date.now() + 10 * 60 * 1000; // 10 minutes
   await user.save({ validateModifiedOnly: true });
 
@@ -205,8 +217,16 @@ const forgotPassword = async (email) => {
  * Reset password using a valid reset token.
  */
 const resetPassword = async (token, newPassword) => {
+  if (typeof token !== 'string' || !token.trim()) {
+    throw new ApiError('Invalid or expired reset token', 400);
+  }
+  if (typeof newPassword !== 'string' || newPassword.length < 6) {
+    throw new ApiError('Password must be at least 6 characters', 400);
+  }
+
+  const hashedToken = crypto.createHash('sha256').update(token.trim()).digest('hex');
   const user = await User.findOne({
-    resetPasswordToken: token,
+    resetPasswordToken: hashedToken,
     resetPasswordExpire: { $gt: Date.now() },
   });
 
@@ -251,6 +271,9 @@ const updateProfile = async (userId, data = {}) => {
 const changePassword = async (userId, currentPassword, newPassword) => {
   if (!currentPassword || !newPassword) {
     throw new ApiError('Please provide currentPassword and newPassword', 400);
+  }
+  if (typeof newPassword !== 'string' || newPassword.length < 6) {
+    throw new ApiError('New password must be at least 6 characters', 400);
   }
 
   const user = await User.findById(userId).select('+password');

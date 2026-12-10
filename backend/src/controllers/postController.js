@@ -35,6 +35,7 @@ const ensurePostAccess = async (post, user) => {
 
 const getPosts = catchAsync(async (req, res) => {
   const query = { ...req.query };
+  delete query.$or;
 
   if (req.user.role === ROLES.CLIENT) {
     if (!req.user.clientId) {

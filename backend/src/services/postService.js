@@ -250,11 +250,81 @@ const resolveAutoAssignee = async (data, agencyId) => {
   return client.assignedMembers[0]._id;
 };
 
+const MANAGEMENT_EDITABLE_POST_FIELDS = [
+  'title',
+  'clientId',
+  'assignedTo',
+  'description',
+  'category',
+  'contentPillar',
+  'contentPillarSubtype',
+  'contentFormat',
+  'contentCopy',
+  'deptLead',
+  'stage',
+  'liveUrl',
+  'notes',
+  'postType',
+  'platforms',
+  'captions',
+  'media',
+  'hashtags',
+  'scheduledDate',
+  'scheduledEndDate',
+  'goLiveDate',
+  'scheduledTime',
+  'publishedAt',
+  'status',
+  'approvalStatus',
+  'priority',
+  'deadline',
+  'shotList',
+  'onScreenText',
+  'cta',
+  'weekLabel',
+  'workStatus',
+  'workNotes',
+];
+
+const validatePostAgencyRefs = async (data, agencyId) => {
+  if (data.clientId) {
+    const clientExists = await Client.findOne({ _id: data.clientId, agencyId })
+      .select('_id')
+      .lean();
+    if (!clientExists) {
+      throw new ApiError('Selected client not found in your agency', 404);
+    }
+  }
+  if (data.assignedTo) {
+    const assigneeExists = await User.findOne({
+      _id: data.assignedTo,
+      agencyId,
+      role: { $in: AGENCY_ROLES },
+      status: { $ne: 'inactive' },
+    })
+      .select('_id')
+      .lean();
+    if (!assigneeExists) {
+      throw new ApiError('Selected assignee not found in your agency', 400);
+    }
+  }
+};
+
 /**
  * Create a new post.
  */
 const createPost = async (data, agencyId, user = null) => {
-  const payload = { ...data, agencyId };
+  const payload = { agencyId };
+  for (const key of MANAGEMENT_EDITABLE_POST_FIELDS) {
+    if (data[key] !== undefined) {
+      payload[key] = data[key];
+    }
+  }
+  if (data.createdBy) {
+    payload.createdBy = data.createdBy;
+  }
+  await validatePostAgencyRefs(payload, agencyId);
+
   if (user && isWorkerRole(user.role)) {
     payload.assignedTo = user._id;
   } else if (!payload.assignedTo && payload.clientId) {
@@ -321,7 +391,12 @@ const updatePost = async (id, data, agencyId, user = null) => {
       }
     }
   } else {
-    Object.assign(updateOp, data);
+    for (const key of MANAGEMENT_EDITABLE_POST_FIELDS) {
+      if (data[key] !== undefined) {
+        updateOp[key] = data[key];
+      }
+    }
+    await validatePostAgencyRefs(updateOp, agencyId);
   }
 
   const changes = [];

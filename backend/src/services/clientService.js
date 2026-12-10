@@ -57,13 +57,39 @@ const createClient = async (data, agencyId) => {
   return client;
 };
 
+const CLIENT_EDITABLE_FIELDS = [
+  'name',
+  'companyName',
+  'email',
+  'phone',
+  'industry',
+  'tg',
+  'designer',
+  'videoEditor',
+  'smmLead',
+  'website',
+  'description',
+  'logo',
+  'brandColors',
+  'assignedMembers',
+  'socialPlatforms',
+  'status',
+];
+
 /**
  * Update a client.
  */
-const updateClient = async (id, data, agencyId) => {
+const updateClient = async (id, data = {}, agencyId) => {
+  const updates = {};
+  for (const field of CLIENT_EDITABLE_FIELDS) {
+    if (data[field] !== undefined) {
+      updates[field] = data[field];
+    }
+  }
+
   const client = await Client.findOneAndUpdate(
     { _id: id, agencyId },
-    data,
+    { $set: updates },
     { new: true, runValidators: true }
   );
 

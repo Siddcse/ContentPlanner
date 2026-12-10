@@ -87,6 +87,9 @@ const initSocket = (httpServer) => {
       if (!user) {
         return next(new Error('Authentication error: User not found'));
       }
+      if (user.status === 'inactive') {
+        return next(new Error('Authentication error: User account is inactive'));
+      }
 
       socket.userId = user._id.toString();
       socket.agencyId = user.agencyId ? user.agencyId.toString() : null;

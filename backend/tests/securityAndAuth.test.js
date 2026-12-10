@@ -9,7 +9,9 @@ const ApiFeatures = require('../src/utils/apiFeatures');
 const approvalService = require('../src/services/approvalService');
 const authService = require('../src/services/authService');
 const authController = require('../src/controllers/authController');
-const { User, Post, Approval } = require('../src/models');
+const { User, Post, Approval, Client, WorkActivity } = require('../src/models');
+const clientService = require('../src/services/clientService');
+const postService = require('../src/services/postService');
 const upload = require('../src/config/multer');
 
 const origJwtSecret = process.env.JWT_SECRET;
@@ -209,5 +211,99 @@ describe('Security, Auth, RBAC & Multi-Tenancy Suite', () => {
     });
     assert.ok(capturedErr);
     assert.equal(capturedErr.statusCode, 400);
+  });
+
+  it('resetPassword rejects NoSQL operator injection tokens and short passwords', async () => {
+    await assert.rejects(
+      () => authService.resetPassword({ $ne: null }, 'validPass123'),
+      (err) => err.statusCode === 400
+    );
+    await assert.rejects(
+      () => authService.resetPassword('abc123token', '123'),
+      (err) => err.statusCode === 400 && /6 characters/i.test(err.message)
+    );
+  });
+
+  it('forgotPassword rejects non-string email payloads', async () => {
+    await assert.rejects(
+      () => authService.forgotPassword({ $ne: '' }),
+      (err) => err.statusCode === 400
+    );
+  });
+
+  it('inviteClient rejects clientId belonging to another agency', async () => {
+    const origUserFindOne = User.findOne;
+    const origClientFindOne = Client.findOne;
+    User.findOne = async () => null;
+    Client.findOne = () => ({ select: () => ({ lean: async () => null }) });
+    try {
+      await assert.rejects(
+        () =>
+          authService.inviteClient(
+            { name: 'Client User', email: 'c@test.com' },
+            'agency-1',
+            'foreign-client-id'
+          ),
+        (err) => err.statusCode === 404
+      );
+    } finally {
+      User.findOne = origUserFindOne;
+      Client.findOne = origClientFindOne;
+    }
+  });
+
+  it('updateClient strips protected fields like agencyId via allowlist', async () => {
+    const origFindAndUpdate = Client.findOneAndUpdate;
+    let capturedUpdate = null;
+    Client.findOneAndUpdate = async (_filter, update) => {
+      capturedUpdate = update;
+      return { _id: 'c1', agencyId: 'agency-1', name: 'Updated' };
+    };
+    try {
+      await clientService.updateClient(
+        'c1',
+        { name: 'Updated', agencyId: 'evil-agency', _id: 'evil-id' },
+        'agency-1'
+      );
+      assert.equal(capturedUpdate.$set.name, 'Updated');
+      assert.equal(capturedUpdate.$set.agencyId, undefined);
+      assert.equal(capturedUpdate.$set._id, undefined);
+    } finally {
+      Client.findOneAndUpdate = origFindAndUpdate;
+    }
+  });
+
+  it('updatePost strips agencyId, createdBy, isDeleted, and activityLog', async () => {
+    const origFindOne = Post.findOne;
+    const origFindAndUpdate = Post.findOneAndUpdate;
+    let capturedUpdate = null;
+    Post.findOne = () => ({
+      lean: async () => ({ _id: 'p1', agencyId: 'agency-1', title: 'Old', workStatus: 'pending' }),
+    });
+    Post.findOneAndUpdate = async (_filter, update) => {
+      capturedUpdate = update;
+      return { _id: 'p1', agencyId: 'agency-1', title: 'New', workStatus: 'pending' };
+    };
+    try {
+      await postService.updatePost(
+        'p1',
+        {
+          title: 'New',
+          agencyId: 'evil-agency',
+          createdBy: 'evil-user',
+          isDeleted: true,
+          activityLog: [{ action: 'hacked' }],
+        },
+        'agency-1'
+      );
+      assert.equal(capturedUpdate.$set.title, 'New');
+      assert.equal(capturedUpdate.$set.agencyId, undefined);
+      assert.equal(capturedUpdate.$set.createdBy, undefined);
+      assert.equal(capturedUpdate.$set.isDeleted, undefined);
+      assert.equal(capturedUpdate.$set.activityLog, undefined);
+    } finally {
+      Post.findOne = origFindOne;
+      Post.findOneAndUpdate = origFindAndUpdate;
+    }
   });
 });
