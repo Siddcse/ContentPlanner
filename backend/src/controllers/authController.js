@@ -73,11 +73,18 @@ const forgotPassword = catchAsync(async (req, res, next) => {
     return next(new ApiError('Please provide an email', 400));
   }
 
-  await authService.forgotPassword(email);
+  try {
+    await authService.forgotPassword(email);
+  } catch (err) {
+    // Prevent account enumeration on unknown emails while preserving 400 validation errors
+    if (err.statusCode !== 404) {
+      return next(err);
+    }
+  }
 
   res.status(200).json({
     success: true,
-    message: 'Password reset link has been sent to your email',
+    message: 'If an account with that email exists, a password reset link has been sent.',
   });
 });
 

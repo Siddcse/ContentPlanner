@@ -12,6 +12,7 @@ const authController = require('../src/controllers/authController');
 const { User, Post, Approval, Client, WorkActivity } = require('../src/models');
 const clientService = require('../src/services/clientService');
 const postService = require('../src/services/postService');
+const mediaService = require('../src/services/mediaService');
 const upload = require('../src/config/multer');
 
 const origJwtSecret = process.env.JWT_SECRET;
@@ -59,11 +60,13 @@ describe('Security, Auth, RBAC & Multi-Tenancy Suite', () => {
     process.env.JWT_SECRET = 'test-secret-key';
     const token = jwt.sign({ id: 'user-inactive' }, process.env.JWT_SECRET);
     const origFindById = User.findById;
-    User.findById = async () => ({
-      _id: 'user-inactive',
-      role: 'editor_designer',
-      status: 'inactive',
-      agencyId: 'agency-1',
+    User.findById = () => ({
+      select: async () => ({
+        _id: 'user-inactive',
+        role: 'editor_designer',
+        status: 'inactive',
+        agencyId: 'agency-1',
+      }),
     });
 
     try {
@@ -85,11 +88,13 @@ describe('Security, Auth, RBAC & Multi-Tenancy Suite', () => {
     process.env.JWT_SECRET = 'test-secret-key';
     const token = jwt.sign({ id: 'user-active' }, process.env.JWT_SECRET);
     const origFindById = User.findById;
-    User.findById = async () => ({
-      _id: 'user-active',
-      role: 'manager',
-      status: 'active',
-      agencyId: 'agency-1',
+    User.findById = () => ({
+      select: async () => ({
+        _id: 'user-active',
+        role: 'manager',
+        status: 'active',
+        agencyId: 'agency-1',
+      }),
     });
 
     try {
@@ -305,5 +310,110 @@ describe('Security, Auth, RBAC & Multi-Tenancy Suite', () => {
       Post.findOne = origFindOne;
       Post.findOneAndUpdate = origFindAndUpdate;
     }
+  });
+
+  it('protect rejects tokens issued before passwordChangedAt (401)', async () => {
+    process.env.JWT_SECRET = 'test-secret-key';
+    const token = jwt.sign({ id: 'user-pw-changed', iat: 1000 }, process.env.JWT_SECRET);
+    const origFindById = User.findById;
+    User.findById = () => ({
+      select: async () => ({
+        _id: 'user-pw-changed',
+        role: 'agency_admin',
+        status: 'active',
+        agencyId: 'agency-1',
+        passwordChangedAt: new Date(2000 * 1000),
+      }),
+    });
+
+    try {
+      const req = { cookies: { token }, headers: {} };
+      const res = createMockRes();
+      let nextCalled = false;
+      await protect(req, res, () => {
+        nextCalled = true;
+      });
+      assert.equal(nextCalled, false);
+      assert.equal(res.statusCode, 401);
+      assert.match(res.body.error, /password/i);
+    } finally {
+      User.findById = origFindById;
+    }
+  });
+
+  it('forgotPassword returns generic 200 for unknown emails (no enumeration)', async () => {
+    const origForgot = authService.forgotPassword;
+    authService.forgotPassword = async () => {
+      const err = new Error('No user found with that email');
+      err.statusCode = 404;
+      throw err;
+    };
+    try {
+      const req = { body: { email: 'unknown@example.com' } };
+      const res = createMockRes();
+      await authController.forgotPassword(req, res, () => {});
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.body.success, true);
+    } finally {
+      authService.forgotPassword = origForgot;
+    }
+  });
+
+  it('approvalService rejects reviewing draft posts (400)', async () => {
+    const origFindOne = Post.findOne;
+    Post.findOne = async () => ({
+      _id: 'post-draft',
+      agencyId: 'agency-1',
+      clientId: 'client-A',
+      status: 'draft',
+    });
+    try {
+      await assert.rejects(
+        () =>
+          approvalService.approvePost('post-draft', 'user-client-A', 'agency-1', {
+            role: 'client',
+            clientId: 'client-A',
+          }),
+        (err) => err.statusCode === 400
+      );
+    } finally {
+      Post.findOne = origFindOne;
+    }
+  });
+
+  it('updateClient rejects assignedMembers from another agency (400)', async () => {
+    const origCount = User.countDocuments;
+    User.countDocuments = async () => 0;
+    try {
+      await assert.rejects(
+        () =>
+          clientService.updateClient(
+            'c1',
+            { assignedMembers: ['foreign-user-1'] },
+            'agency-1'
+          ),
+        (err) => err.statusCode === 400
+      );
+    } finally {
+      User.countDocuments = origCount;
+    }
+  });
+
+  it('mediaService.uploadMedia rejects spoofed MIME magic bytes (400)', async () => {
+    await assert.rejects(
+      () =>
+        mediaService.uploadMedia(
+          {
+            originalname: 'fake.png',
+            mimetype: 'image/png',
+            buffer: Buffer.from('MZ_NOT_A_REAL_PNG_FILE_CONTENT'),
+            size: 30,
+          },
+          'agency-1',
+          null,
+          'user-1'
+        ),
+      (err) => err.statusCode === 400 && /magic|declared media type/i.test(err.message)
+    );
   });
 });

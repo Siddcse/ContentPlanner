@@ -320,7 +320,9 @@ const createPost = async (data, agencyId, user = null) => {
       payload[key] = data[key];
     }
   }
-  if (data.createdBy) {
+  if (user?._id) {
+    payload.createdBy = user._id;
+  } else if (data.createdBy) {
     payload.createdBy = data.createdBy;
   }
   await validatePostAgencyRefs(payload, agencyId);

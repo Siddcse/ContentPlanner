@@ -235,6 +235,7 @@ const resetPassword = async (token, newPassword) => {
   }
 
   user.password = newPassword;
+  user.passwordChangedAt = new Date();
   user.resetPasswordToken = undefined;
   user.resetPasswordExpire = undefined;
   await user.save();
@@ -288,6 +289,7 @@ const changePassword = async (userId, currentPassword, newPassword) => {
   }
 
   user.password = newPassword;
+  user.passwordChangedAt = new Date();
   await user.save();
 
   return user;

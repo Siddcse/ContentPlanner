@@ -82,13 +82,20 @@ const initSocket = (httpServer) => {
       }
 
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      const user = await User.findById(decoded.id);
+      const user = await User.findById(decoded.id).select('+passwordChangedAt');
 
       if (!user) {
         return next(new Error('Authentication error: User not found'));
       }
-      if (user.status === 'inactive') {
-        return next(new Error('Authentication error: User account is inactive'));
+      if (user.status !== 'active') {
+        return next(new Error('Authentication error: User account is not active'));
+      }
+      if (
+        user.passwordChangedAt &&
+        decoded.iat &&
+        decoded.iat * 1000 < new Date(user.passwordChangedAt).getTime()
+      ) {
+        return next(new Error('Authentication error: Session expired after password change'));
       }
 
       socket.userId = user._id.toString();

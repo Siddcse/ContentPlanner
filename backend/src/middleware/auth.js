@@ -28,7 +28,7 @@ const protect = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = await User.findById(decoded.id);
+    req.user = await User.findById(decoded.id).select('+passwordChangedAt');
 
     if (!req.user) {
       return res.status(401).json({
@@ -41,6 +41,17 @@ const protect = async (req, res, next) => {
       return res.status(401).json({
         success: false,
         error: 'User account is inactive',
+      });
+    }
+
+    if (
+      req.user.passwordChangedAt &&
+      decoded.iat &&
+      decoded.iat * 1000 < new Date(req.user.passwordChangedAt).getTime()
+    ) {
+      return res.status(401).json({
+        success: false,
+        error: 'Password was recently changed. Please log in again.',
       });
     }
 

@@ -56,13 +56,41 @@ const apiLimiter = rateLimit({
 });
 app.use('/api/', apiLimiter);
 
-// Body parsers
+// Body parsers (JSON only; multipart handled by Multer)
 app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
 
-// Serve local dev uploads when Cloudinary is not configured
-app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+// CSRF Origin check for cookie-authenticated state-changing requests
+app.use((req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    return next();
+  }
+  const hasCookieToken = Boolean(req.cookies && req.cookies.token && req.cookies.token !== 'none');
+  const hasBearer = Boolean(req.headers.authorization && req.headers.authorization.startsWith('Bearer'));
+  if (hasCookieToken && !hasBearer && process.env.CLIENT_URL) {
+    const origin = req.headers.origin;
+    if (origin && origin !== process.env.CLIENT_URL) {
+      return res.status(403).json({
+        success: false,
+        error: 'Cross-site request blocked',
+      });
+    }
+  }
+  next();
+});
+
+// Serve local dev uploads only when Cloudinary is not configured
+const hasCloudinary =
+  process.env.CLOUDINARY_CLOUD_NAME &&
+  process.env.CLOUDINARY_API_KEY &&
+  process.env.CLOUDINARY_API_SECRET &&
+  process.env.CLOUDINARY_CLOUD_NAME !== 'demo' &&
+  process.env.CLOUDINARY_API_KEY !== 'demo' &&
+  process.env.CLOUDINARY_API_SECRET !== 'demo';
+
+if (!hasCloudinary) {
+  app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+}
 
 // Mount routes
 app.use('/api/auth', authRoutes);

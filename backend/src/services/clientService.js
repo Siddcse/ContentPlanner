@@ -1,4 +1,4 @@
-const { Client } = require('../models');
+const { Client, User } = require('../models');
 const ApiError = require('../utils/ApiError');
 const ApiFeatures = require('../utils/apiFeatures');
 const { isAdminRole } = require('../constants/roles');
@@ -76,6 +76,19 @@ const CLIENT_EDITABLE_FIELDS = [
   'status',
 ];
 
+const validateAssignedMembers = async (assignedMembers, agencyId) => {
+  if (!Array.isArray(assignedMembers) || assignedMembers.length === 0) return;
+  const uniqueIds = Array.from(new Set(assignedMembers.map(String)));
+  const count = await User.countDocuments({
+    _id: { $in: uniqueIds },
+    agencyId,
+    status: { $ne: 'inactive' },
+  });
+  if (count !== uniqueIds.length) {
+    throw new ApiError('One or more assigned members do not belong to your agency', 400);
+  }
+};
+
 /**
  * Update a client.
  */
@@ -85,6 +98,10 @@ const updateClient = async (id, data = {}, agencyId) => {
     if (data[field] !== undefined) {
       updates[field] = data[field];
     }
+  }
+
+  if (updates.assignedMembers !== undefined) {
+    await validateAssignedMembers(updates.assignedMembers, agencyId);
   }
 
   const client = await Client.findOneAndUpdate(

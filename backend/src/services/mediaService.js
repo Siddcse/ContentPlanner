@@ -13,10 +13,33 @@ const hasRealCloudinary = () => {
   return Boolean(name && key && secret && name !== 'demo' && key !== 'demo' && secret !== 'demo');
 };
 
+const verifyMagicBytes = (buffer, mimetype) => {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) {
+    throw new ApiError('Invalid or empty media file', 400);
+  }
+  const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  const isPng =
+    buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+  const isWebp =
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP';
+  const isMp4 = buffer.subarray(4, 8).toString('ascii') === 'ftyp';
+
+  if (
+    (mimetype === 'image/jpeg' || mimetype === 'image/jpg') && !isJpeg ||
+    mimetype === 'image/png' && !isPng ||
+    mimetype === 'image/webp' && !isWebp ||
+    mimetype === 'video/mp4' && !isMp4
+  ) {
+    throw new ApiError('File contents do not match the declared media type', 400);
+  }
+};
+
 /**
  * Upload media to Cloudinary (or local /uploads fallback in dev) and save to database.
  */
 const uploadMedia = async (file, agencyId, clientId, userId) => {
+  verifyMagicBytes(file.buffer, file.mimetype);
   const resourceType = file.mimetype.startsWith('video') ? 'video' : 'image';
   let fileUrl = '';
   let publicId = '';

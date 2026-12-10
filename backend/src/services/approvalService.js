@@ -8,6 +8,10 @@ const assertClientOwnsPost = (post, user) => {
       throw new ApiError('Not authorized to review posts for another client', 403);
     }
   }
+  const reviewableStatuses = ['pending_approval', 'revision_requested'];
+  if (!reviewableStatuses.includes(post.status)) {
+    throw new ApiError(`Post in '${post.status}' status cannot be reviewed`, 400);
+  }
 };
 
 /**
