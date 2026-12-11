@@ -17,7 +17,9 @@ import {
   Building2,
   ChevronRight,
   ClipboardCheck,
+  LayoutGrid,
   Search,
+  Table as TableIcon,
 } from 'lucide-react';
 import { workApi } from '@/services/api';
 import type { User } from '@/types';
@@ -34,6 +36,15 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { cn } from '@/utils/cn';
 
 interface CompanyCardItem {
   client: {
@@ -104,6 +115,7 @@ export function ManagerMonitoringView() {
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
   const [search, setSearch] = useState('');
   const [healthFilter, setHealthFilter] = useState<string>('all');
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
 
   const [dateFilterOpen, setDateFilterOpen] = useState(false);
   const [dateFilter, setDateFilter] = useState('');
@@ -320,12 +332,43 @@ export function ManagerMonitoringView() {
         </CardContent>
       </Card>
 
-      {/* Assigned Clients Overview (Moved from My Works) */}
+      {/* Assigned Clients Overview */}
       <div className="space-y-3">
-        <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-          <Building2 className="h-4 w-4 text-blue-600" />
-          Assigned Clients ({filteredClients.length})
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+            <Building2 className="h-4 w-4 text-blue-600" />
+            Assigned Clients ({filteredClients.length})
+          </h2>
+
+          <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition',
+                viewMode === 'cards'
+                  ? 'bg-slate-900 text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              )}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              Cards
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition',
+                viewMode === 'table'
+                  ? 'bg-slate-900 text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              )}
+            >
+              <TableIcon className="h-3.5 w-3.5" />
+              Table
+            </button>
+          </div>
+        </div>
 
         {monitoringQuery.isLoading ? (
           <div className="space-y-3">
@@ -340,6 +383,115 @@ export function ManagerMonitoringView() {
                 ? 'No clients are currently assigned to you.'
                 : 'No assigned clients match your current search or filter.'}
             </CardContent>
+          </Card>
+        ) : viewMode === 'table' ? (
+          <Card className="overflow-hidden rounded-2xl border-slate-200/80 shadow-2xs">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader className="bg-slate-50/80">
+                  <TableRow>
+                    <TableHead className="w-[28%]">Client</TableHead>
+                    <TableHead>Health</TableHead>
+                    <TableHead>Team</TableHead>
+                    <TableHead>Tasks</TableHead>
+                    <TableHead className="w-[180px]">Progress</TableHead>
+                    <TableHead className="text-right">Details</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredClients.map((item, idx) => {
+                    const clientName = item.client.companyName || item.client.name;
+                    const theme = ACCENT_THEMES[idx % ACCENT_THEMES.length];
+                    const visibleEmployeesList = item.assignedEmployees.slice(0, 3);
+                    const extraCount = Math.max(0, item.assignedEmployees.length - 3);
+                    return (
+                      <TableRow key={item.client._id} className="hover:bg-slate-50/60">
+                        <TableCell>
+                          <Link
+                            href={`/workspace/clients/${item.client._id}`}
+                            className="flex items-center gap-3 font-medium text-slate-900 hover:text-blue-700"
+                          >
+                            <div
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${theme.iconBg}`}
+                            >
+                              <Building2 className="h-4 w-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="truncate font-semibold">{clientName}</p>
+                              <p className="text-[11px] text-slate-500">
+                                {item.totalPlans} plan{item.totalPlans === 1 ? '' : 's'}
+                              </p>
+                            </div>
+                          </Link>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] ${HEALTH_BADGE[item.healthStatus] || ''}`}
+                          >
+                            {item.healthStatus}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {item.assignedEmployees.length === 0 ? (
+                            <span className="text-xs text-slate-400">No team</span>
+                          ) : (
+                            <div className="flex items-center -space-x-2">
+                              {visibleEmployeesList.map((emp, empIdx) => (
+                                <div
+                                  key={emp._id}
+                                  title={emp.name}
+                                  className={`flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-[10px] font-semibold shadow-2xs ${
+                                    AVATAR_BG[empIdx % AVATAR_BG.length]
+                                  }`}
+                                >
+                                  {getInitials(emp.name)}
+                                </div>
+                              ))}
+                              {extraCount > 0 && (
+                                <div className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-slate-700 text-[10px] font-semibold text-white">
+                                  +{extraCount}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-xs text-slate-600 whitespace-nowrap">
+                          {item.totalTasks} total • {item.completedTasks} done
+                          {item.overdueTasks > 0 ? (
+                            <span className="ml-1 font-semibold text-rose-600">
+                              • {item.overdueTasks} overdue
+                            </span>
+                          ) : null}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                              <div
+                                className={`h-full rounded-full ${theme.bar}`}
+                                style={{ width: `${item.progressPct}%` }}
+                              />
+                            </div>
+                            <span className={`text-xs font-semibold ${theme.pctText}`}>
+                              {item.progressPct}%
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Link
+                            href={`/workspace/clients/${item.client._id}`}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                          >
+                            View
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </Link>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           </Card>
         ) : (
           <div className="space-y-3">
