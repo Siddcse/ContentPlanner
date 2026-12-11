@@ -109,32 +109,42 @@ const APPROVAL_STATUS_BADGE: Record<TaskApprovalStatus, { badge: string; dot: st
 export const WORK_STAGE_OPTIONS = [
   {
     value: 'Posted',
-    pillClass: 'bg-emerald-700 text-white border-emerald-700',
+    dotClass: 'bg-emerald-500',
+    badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-700',
   },
   {
     value: 'In Process',
-    pillClass: 'bg-orange-200 text-orange-900 border-orange-200',
+    dotClass: 'bg-orange-500',
+    badgeClass: 'border-orange-200 bg-orange-50 text-orange-700',
   },
   {
     value: 'Design Is Ready',
-    pillClass: 'bg-amber-200 text-amber-900 border-amber-200',
+    dotClass: 'bg-amber-500',
+    badgeClass: 'border-amber-200 bg-amber-50 text-amber-800',
   },
   {
     value: 'VDO NOT RCVD',
-    pillClass: 'bg-rose-200 text-rose-800 border-rose-200',
+    dotClass: 'bg-rose-500',
+    badgeClass: 'border-rose-200 bg-rose-50 text-rose-700',
   },
   {
     value: 'Delayed',
-    pillClass: 'bg-pink-200 text-pink-900 border-pink-200',
+    dotClass: 'bg-pink-500',
+    badgeClass: 'border-pink-200 bg-pink-50 text-pink-700',
   },
 ] as const;
 
-function getStagePillClass(stage?: string): string {
-  if (!stage) return '';
-  const match = WORK_STAGE_OPTIONS.find(
-    (opt) => opt.value.toLowerCase() === stage.trim().toLowerCase()
+function getStageStyle(stage?: string) {
+  if (!stage) return null;
+  return (
+    WORK_STAGE_OPTIONS.find(
+      (opt) => opt.value.toLowerCase() === stage.trim().toLowerCase()
+    ) || {
+      value: stage,
+      dotClass: 'bg-slate-400',
+      badgeClass: 'border-slate-200 bg-slate-100 text-slate-700',
+    }
   );
-  return match?.pillClass || 'border-slate-200 bg-slate-100 text-slate-700';
 }
 
 function getDateBadgeParts(dateStr?: string | null): { dayNum: string; weekday: string } {
@@ -326,16 +336,22 @@ export function WorkspaceTaskCard({
                   </span>
                 )}
 
-                {task.stage && (
-                  <span
-                    className={cn(
-                      'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
-                      getStagePillClass(task.stage)
-                    )}
-                  >
-                    {task.stage}
-                  </span>
-                )}
+                {(() => {
+                  const stageStyle = getStageStyle(task.stage);
+                  if (!stageStyle) return null;
+                  return (
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'gap-1 rounded-full px-2 py-0 text-[11px] font-medium',
+                        stageStyle.badgeClass
+                      )}
+                    >
+                      <span className={cn('h-1.5 w-1.5 rounded-full', stageStyle.dotClass)} />
+                      {task.stage}
+                    </Badge>
+                  );
+                })()}
 
                 {formatLabel && (
                   <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium capitalize text-indigo-700">
@@ -395,17 +411,11 @@ export function WorkspaceTaskCard({
                     WORK_STAGE_OPTIONS.map((opt) => (
                       <DropdownMenuItem
                         key={opt.value}
+                        disabled={task.stage === opt.value}
                         onClick={() => onStageChange(opt.value)}
-                        className="py-1.5"
                       >
-                        <span
-                          className={cn(
-                            'inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold',
-                            opt.pillClass
-                          )}
-                        >
-                          {opt.value}
-                        </span>
+                        <span className={cn('mr-2 h-2 w-2 shrink-0 rounded-full', opt.dotClass)} />
+                        <span>{opt.value}</span>
                       </DropdownMenuItem>
                     ))}
                   {onStageChange && showApprovalWorkflow && canReview && onReviewAction && (
