@@ -33,7 +33,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
             href="/"
             className="inline-flex items-center gap-1.5 transition-opacity hover:opacity-90"
           >
-            <KvtLogo className="size-8" />
+            <KvtLogo className="size-10" />
             <span className="text-base font-semibold tracking-tight text-white">
               KVT Planner
             </span>
@@ -79,7 +79,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
             href="/"
             className="inline-flex items-center gap-1.5 lg:invisible lg:pointer-events-none"
           >
-            <KvtLogo className="size-8" />
+            <KvtLogo className="size-10" />
             <span className="text-base font-semibold tracking-tight text-slate-900">
               KVT Planner
             </span>

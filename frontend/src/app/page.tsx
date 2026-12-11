@@ -121,7 +121,7 @@ export default function HomePage() {
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-1.5 font-semibold tracking-tight">
-            <KvtLogo className="size-8" />
+            <KvtLogo className="size-10" />
             <span className="text-[17px] font-semibold tracking-tight text-slate-950">
               KVT Planner
             </span>
