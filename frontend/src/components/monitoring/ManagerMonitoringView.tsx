@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
   addDays,
@@ -15,11 +16,8 @@ import {
 import {
   Briefcase,
   Building2,
-  ChevronRight,
   ClipboardCheck,
-  LayoutGrid,
   Search,
-  Table as TableIcon,
 } from 'lucide-react';
 import { workApi } from '@/services/api';
 import type { User } from '@/types';
@@ -44,7 +42,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { cn } from '@/utils/cn';
 
 interface CompanyCardItem {
   client: {
@@ -112,10 +109,10 @@ function getInitials(name?: string) {
 }
 
 export function ManagerMonitoringView() {
+  const router = useRouter();
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
   const [search, setSearch] = useState('');
   const [healthFilter, setHealthFilter] = useState<string>('all');
-  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
 
   const [dateFilterOpen, setDateFilterOpen] = useState(false);
   const [dateFilter, setDateFilter] = useState('');
@@ -334,46 +331,15 @@ export function ManagerMonitoringView() {
 
       {/* Assigned Clients Overview */}
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-            <Building2 className="h-4 w-4 text-blue-600" />
-            Assigned Clients ({filteredClients.length})
-          </h2>
-
-          <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 shadow-2xs">
-            <button
-              type="button"
-              onClick={() => setViewMode('cards')}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition',
-                viewMode === 'cards'
-                  ? 'bg-slate-900 text-white shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              )}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              Cards
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition',
-                viewMode === 'table'
-                  ? 'bg-slate-900 text-white shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              )}
-            >
-              <TableIcon className="h-3.5 w-3.5" />
-              Table
-            </button>
-          </div>
-        </div>
+        <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+          <Building2 className="h-4 w-4 text-blue-600" />
+          Assigned Clients ({filteredClients.length})
+        </h2>
 
         {monitoringQuery.isLoading ? (
           <div className="space-y-3">
             {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-20 w-full rounded-2xl" />
+              <Skeleton key={i} className="h-16 w-full rounded-2xl" />
             ))}
           </div>
         ) : filteredClients.length === 0 ? (
@@ -384,18 +350,17 @@ export function ManagerMonitoringView() {
                 : 'No assigned clients match your current search or filter.'}
             </CardContent>
           </Card>
-        ) : viewMode === 'table' ? (
+        ) : (
           <Card className="overflow-hidden rounded-2xl border-slate-200/80 shadow-2xs">
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader className="bg-slate-50/80">
                   <TableRow>
-                    <TableHead className="w-[28%]">Client</TableHead>
+                    <TableHead className="w-[32%]">Client</TableHead>
                     <TableHead>Health</TableHead>
                     <TableHead>Team</TableHead>
                     <TableHead>Tasks</TableHead>
-                    <TableHead className="w-[180px]">Progress</TableHead>
-                    <TableHead className="text-right">Details</TableHead>
+                    <TableHead className="w-[220px]">Progress</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -404,13 +369,23 @@ export function ManagerMonitoringView() {
                     const theme = ACCENT_THEMES[idx % ACCENT_THEMES.length];
                     const visibleEmployeesList = item.assignedEmployees.slice(0, 3);
                     const extraCount = Math.max(0, item.assignedEmployees.length - 3);
+                    const clientHref = `/workspace/clients/${item.client._id}`;
                     return (
-                      <TableRow key={item.client._id} className="hover:bg-slate-50/60">
+                      <TableRow
+                        key={item.client._id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => router.push(clientHref)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            router.push(clientHref);
+                          }
+                        }}
+                        className="cursor-pointer transition-colors hover:bg-slate-50/70"
+                      >
                         <TableCell>
-                          <Link
-                            href={`/workspace/clients/${item.client._id}`}
-                            className="flex items-center gap-3 font-medium text-slate-900 hover:text-blue-700"
-                          >
+                          <div className="flex items-center gap-3 font-medium text-slate-900">
                             <div
                               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${theme.iconBg}`}
                             >
@@ -422,7 +397,7 @@ export function ManagerMonitoringView() {
                                 {item.totalPlans} plan{item.totalPlans === 1 ? '' : 's'}
                               </p>
                             </div>
-                          </Link>
+                          </div>
                         </TableCell>
                         <TableCell>
                           <Badge
@@ -477,15 +452,6 @@ export function ManagerMonitoringView() {
                             </span>
                           </div>
                         </TableCell>
-                        <TableCell className="text-right">
-                          <Link
-                            href={`/workspace/clients/${item.client._id}`}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                          >
-                            View
-                            <ChevronRight className="h-3.5 w-3.5" />
-                          </Link>
-                        </TableCell>
                       </TableRow>
                     );
                   })}
@@ -493,109 +459,6 @@ export function ManagerMonitoringView() {
               </Table>
             </div>
           </Card>
-        ) : (
-          <div className="space-y-3">
-            {filteredClients.map((item, idx) => {
-              const clientName = item.client.companyName || item.client.name;
-              const theme = ACCENT_THEMES[idx % ACCENT_THEMES.length];
-              const visibleEmployeesList = item.assignedEmployees.slice(0, 3);
-              const extraCount = Math.max(0, item.assignedEmployees.length - 3);
-
-              const subtitleParts =
-                item.totalTasks > 0
-                  ? [
-                      `${item.totalTasks} task${item.totalTasks === 1 ? '' : 's'}`,
-                      `${item.completedTasks} done`,
-                      `${item.inProgressTasks} in progress`,
-                      item.submittedTasks > 0 ? `${item.submittedTasks} review` : null,
-                      item.overdueTasks > 0 ? `${item.overdueTasks} overdue` : null,
-                    ].filter(Boolean)
-                  : ['No tasks created yet', `${item.totalPlans} plans`];
-
-              return (
-                <Link
-                  key={item.client._id}
-                  href={`/workspace/clients/${item.client._id}`}
-                  className="group block focus:outline-none"
-                >
-                  <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-2xs transition-all group-hover:-translate-y-0.5 group-hover:border-blue-300 group-hover:shadow-md md:flex-row md:items-center md:justify-between">
-                    {/* Left: Icon + Client Name + Summary */}
-                    <div className="flex min-w-0 flex-1 items-center gap-4">
-                      <div
-                        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${theme.iconBg}`}
-                      >
-                        <Building2 className="h-5 w-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="truncate text-base font-semibold text-slate-900 group-hover:text-blue-700">
-                            {clientName}
-                          </h3>
-                          <Badge
-                            variant="outline"
-                            className={`text-[10px] ${HEALTH_BADGE[item.healthStatus] || ''}`}
-                          >
-                            {item.healthStatus}
-                          </Badge>
-                        </div>
-                        <p className="mt-0.5 truncate text-xs text-slate-500">
-                          {subtitleParts.join(' • ')}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Middle: Overlapping Team Avatars */}
-                    <div className="flex items-center md:w-44 md:justify-center">
-                      {item.assignedEmployees.length === 0 ? (
-                        <span className="text-xs text-slate-400">No team assigned</span>
-                      ) : (
-                        <div className="flex items-center -space-x-2.5">
-                          {visibleEmployeesList.map((emp, empIdx) => (
-                            <div
-                              key={emp._id}
-                              title={emp.name}
-                              className={`flex h-9 w-9 items-center justify-center rounded-full border-2 border-white text-xs font-semibold shadow-2xs ${
-                                AVATAR_BG[empIdx % AVATAR_BG.length]
-                              }`}
-                            >
-                              {getInitials(emp.name)}
-                            </div>
-                          ))}
-                          {extraCount > 0 && (
-                            <div
-                              title={`${extraCount} more assigned`}
-                              className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-slate-700 text-xs font-semibold text-white shadow-2xs"
-                            >
-                              +{extraCount}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Right: Progress Bar + Percentage */}
-                    <div className="flex items-center gap-4 md:w-64">
-                      <div className="flex-1 space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-slate-700">Progress</span>
-                          <span className={`font-semibold ${theme.pctText}`}>
-                            {item.progressPct}%
-                          </span>
-                        </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                          <div
-                            className={`h-full rounded-full transition-all duration-300 ${theme.bar}`}
-                            style={{ width: `${item.progressPct}%` }}
-                          />
-                        </div>
-                      </div>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600" />
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
         )}
       </div>
     </div>
