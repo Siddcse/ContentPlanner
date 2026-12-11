@@ -4,7 +4,6 @@ import { format, parseISO } from 'date-fns';
 import {
   CheckCircle2,
   ChevronDown,
-  Eye,
   PlayCircle,
   Plus,
   RotateCcw,
@@ -13,7 +12,6 @@ import {
 import type { Client, ContentImportBatch, Post, User } from '@/types';
 import { cn } from '@/utils/cn';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   DropdownMenu,
@@ -103,7 +101,6 @@ interface WorkspaceTaskCardProps {
   onStatusChange: (workStatus: 'pending' | 'in_progress' | 'approved') => void;
   isStatusPending?: boolean;
   showAssignee?: boolean;
-  onOpenModal?: () => void;
 }
 
 export function WorkspaceTaskCard({
@@ -113,7 +110,6 @@ export function WorkspaceTaskCard({
   onStatusChange,
   isStatusPending = false,
   showAssignee = false,
-  onOpenModal,
 }: WorkspaceTaskCardProps) {
   const ws = task.workStatus || 'pending';
   const statusStyle = WORK_STATUS_BADGE[ws] || WORK_STATUS_BADGE.pending;
@@ -344,34 +340,19 @@ export function WorkspaceTaskCard({
                 </div>
               )}
 
-              {(task.contentCopy?.trim() || task.latestActivity?.comment || onOpenModal) && (
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0 flex-1 space-y-1 text-xs text-slate-600">
-                    {task.contentCopy?.trim() && (
-                      <p className="line-clamp-2">
-                        <span className="font-medium text-slate-800">Caption: </span>
-                        {task.contentCopy}
-                      </p>
-                    )}
-                    {task.latestActivity?.comment && (
-                      <p className="truncate text-[11px] text-slate-500">
-                        <span className="font-medium text-slate-700">Latest update: </span>
-                        {task.latestActivity.comment}
-                      </p>
-                    )}
-                  </div>
-
-                  {onOpenModal && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={onOpenModal}
-                      className="shrink-0 gap-1.5 bg-white text-xs"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                      Full Details
-                    </Button>
+              {(task.contentCopy?.trim() || task.latestActivity?.comment) && (
+                <div className="space-y-1 text-xs text-slate-600">
+                  {task.contentCopy?.trim() && (
+                    <p className="line-clamp-2">
+                      <span className="font-medium text-slate-800">Caption: </span>
+                      {task.contentCopy}
+                    </p>
+                  )}
+                  {task.latestActivity?.comment && (
+                    <p className="truncate text-[11px] text-slate-500">
+                      <span className="font-medium text-slate-700">Latest update: </span>
+                      {task.latestActivity.comment}
+                    </p>
                   )}
                 </div>
               )}

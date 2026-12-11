@@ -607,7 +607,6 @@ export function ManagerWorkspaceView() {
                   comment: commentMap[workStatus],
                 });
               }}
-              onOpenModal={() => openTaskModal(task, null)}
             />
           ))}
         </div>
