@@ -44,6 +44,31 @@ const UserSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    department: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    location: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    bio: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    skills: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    portfolioUrl: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     currentWork: {
       type: String,
       trim: true,

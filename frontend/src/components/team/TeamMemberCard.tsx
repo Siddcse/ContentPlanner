@@ -255,6 +255,45 @@ export function TeamMemberCard({
                     {member.profession || 'Not specified'}
                   </span>
                 </div>
+                {member.department && (
+                  <div>
+                    <span className="text-slate-400">Department:</span>{' '}
+                    <span className="font-semibold text-slate-800">{member.department}</span>
+                  </div>
+                )}
+                {member.location && (
+                  <div>
+                    <span className="text-slate-400">Location:</span>{' '}
+                    <span className="font-semibold text-slate-800">{member.location}</span>
+                  </div>
+                )}
+                {member.phone && (
+                  <div>
+                    <span className="text-slate-400">Phone:</span>{' '}
+                    <span className="font-semibold text-slate-800">{member.phone}</span>
+                  </div>
+                )}
+                {member.skills && (
+                  <div>
+                    <span className="text-slate-400">Skills:</span>{' '}
+                    <span className="font-medium text-slate-700">{member.skills}</span>
+                  </div>
+                )}
+                {member.bio && (
+                  <p className="pt-1 text-[11px] leading-relaxed text-slate-600">{member.bio}</p>
+                )}
+                {member.portfolioUrl && (
+                  <div>
+                    <a
+                      href={member.portfolioUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-medium text-blue-600 hover:underline"
+                    >
+                      View Portfolio / LinkedIn
+                    </a>
+                  </div>
+                )}
               </div>
 
               {canManageMember && (

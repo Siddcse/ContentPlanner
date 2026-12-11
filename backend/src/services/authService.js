@@ -248,7 +248,17 @@ const resetPassword = async (token, newPassword) => {
  */
 const updateProfile = async (userId, data = {}) => {
   const updates = {};
-  ['name', 'phone', 'avatar'].forEach((field) => {
+  [
+    'name',
+    'phone',
+    'avatar',
+    'profession',
+    'department',
+    'location',
+    'bio',
+    'skills',
+    'portfolioUrl',
+  ].forEach((field) => {
     if (data[field] !== undefined) {
       updates[field] = data[field];
     }

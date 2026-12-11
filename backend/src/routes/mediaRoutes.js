@@ -10,7 +10,7 @@ const { AGENCY_ROLES } = require('../constants/roles');
 
 router.use(protect, ensureAgencyAccess);
 
-router.post('/upload', authorize(...AGENCY_ROLES), upload.single('file'), mediaController.upload);
+router.post('/upload', upload.single('file'), mediaController.upload);
 
 router.get('/', mediaController.getAll);
 

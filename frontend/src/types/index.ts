@@ -49,7 +49,13 @@ export interface User {
   agencyId: string;
   clientId?: string;
   avatar?: string;
+  phone?: string;
   profession?: string;
+  department?: string;
+  location?: string;
+  bio?: string;
+  skills?: string;
+  portfolioUrl?: string;
   currentWork?: string;
   currentWorkUpdatedAt?: string;
   assignedWork?: string;

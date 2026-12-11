@@ -24,9 +24,11 @@ import {
   Save,
   ShieldCheck,
   Trash2,
+  Upload,
   User as UserIcon,
 } from 'lucide-react';
 import api from '@/lib/axios';
+import { mediaApi } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { canDeletePlans } from '@/utils/permissions';
 import type { Agency, SubscriptionPlan, User, UserRole } from '@/types';
@@ -133,9 +135,19 @@ const profileSchema = z.object({
   avatar: z
     .string()
     .trim()
+    .optional()
+    .or(z.literal('')),
+  profession: z.string().trim().max(80).optional().or(z.literal('')),
+  department: z.string().trim().max(80).optional().or(z.literal('')),
+  location: z.string().trim().max(100).optional().or(z.literal('')),
+  skills: z.string().trim().max(200).optional().or(z.literal('')),
+  portfolioUrl: z
+    .string()
+    .trim()
     .url('Please enter a valid URL (e.g. https://...)')
     .optional()
     .or(z.literal('')),
+  bio: z.string().trim().max(500).optional().or(z.literal('')),
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
@@ -279,6 +291,7 @@ export default function SettingsPage() {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   // Profile Form
   const profileForm = useForm<ProfileFormValues>({
@@ -288,6 +301,12 @@ export default function SettingsPage() {
       email: '',
       phone: '',
       avatar: '',
+      profession: '',
+      department: '',
+      location: '',
+      skills: '',
+      portfolioUrl: '',
+      bio: '',
     },
   });
 
@@ -298,6 +317,12 @@ export default function SettingsPage() {
         email: user.email ?? '',
         phone: user.phone ?? '',
         avatar: user.avatar ?? '',
+        profession: user.profession ?? '',
+        department: user.department ?? '',
+        location: user.location ?? '',
+        skills: user.skills ?? '',
+        portfolioUrl: user.portfolioUrl ?? '',
+        bio: user.bio ?? '',
       });
     }
   }, [user, profileForm]);
@@ -305,12 +330,76 @@ export default function SettingsPage() {
   const avatarPreview = profileForm.watch('avatar');
   const namePreview = profileForm.watch('name');
 
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingAvatar(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await mediaApi.uploadMedia(fd);
+      const uploadedUrl =
+        res?.data?.cloudinaryUrl ||
+        res?.data?.url ||
+        res?.data?.thumbnailUrl ||
+        res?.cloudinaryUrl ||
+        res?.url;
+      if (!uploadedUrl) {
+        toast.error('Upload succeeded but no image URL was returned');
+        return;
+      }
+      profileForm.setValue('avatar', uploadedUrl, { shouldDirty: true, shouldValidate: true });
+      const saveRes = await api.put('/auth/profile', { avatar: uploadedUrl });
+      const updatedUser =
+        saveRes?.data?.data?.user ||
+        saveRes?.data?.data ||
+        (user ? { ...user, avatar: uploadedUrl } : null);
+      if (updatedUser) {
+        setUser(updatedUser);
+      }
+      queryClient.invalidateQueries({ queryKey: ['team'] });
+      toast.success('Profile photo uploaded');
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'Failed to upload profile photo'));
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleAvatarRemove = async () => {
+    setUploadingAvatar(true);
+    try {
+      profileForm.setValue('avatar', '', { shouldDirty: true, shouldValidate: true });
+      const saveRes = await api.put('/auth/profile', { avatar: '' });
+      const updatedUser =
+        saveRes?.data?.data?.user ||
+        saveRes?.data?.data ||
+        (user ? { ...user, avatar: '' } : null);
+      if (updatedUser) {
+        setUser(updatedUser);
+      }
+      queryClient.invalidateQueries({ queryKey: ['team'] });
+      toast.success('Profile photo removed');
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'Failed to remove profile photo'));
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
   const updateProfileMutation = useMutation({
     mutationFn: async (values: ProfileFormValues) => {
       const payload = {
         name: values.name,
         phone: values.phone || '',
         avatar: values.avatar || '',
+        profession: values.profession || '',
+        department: values.department || '',
+        location: values.location || '',
+        skills: values.skills || '',
+        portfolioUrl: values.portfolioUrl || '',
+        bio: values.bio || '',
       };
       const res = await api.put('/auth/profile', payload);
       return res.data;
@@ -321,6 +410,7 @@ export default function SettingsPage() {
       if (updatedUser) {
         setUser(updatedUser);
       }
+      queryClient.invalidateQueries({ queryKey: ['team'] });
       toast.success('Profile updated successfully');
     },
     onError: (error) => {
@@ -539,21 +629,75 @@ export default function SettingsPage() {
                     )}
                     className="space-y-6"
                   >
-                    <div className="flex items-center gap-4">
-                      <Avatar className="h-16 w-16 border border-slate-200">
-                        <AvatarImage
-                          src={avatarPreview || undefined}
-                          alt={namePreview || user.name}
-                        />
-                        <AvatarFallback className="bg-indigo-50 text-base font-semibold text-indigo-700">
-                          {getInitials(namePreview || user.name)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="space-y-1">
-                        <p className="text-sm font-medium text-slate-900">
-                          {namePreview || user.name}
-                        </p>
-                        <p className="text-xs text-slate-500">{user.email}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="flex items-center gap-4">
+                        <label
+                          className="group relative cursor-pointer"
+                          title="Click to upload profile photo"
+                        >
+                          <Avatar className="h-16 w-16 border border-slate-200 transition group-hover:opacity-80">
+                            <AvatarImage
+                              src={avatarPreview || undefined}
+                              alt={namePreview || user.name}
+                              className="object-cover"
+                            />
+                            <AvatarFallback className="bg-indigo-50 text-base font-semibold text-indigo-700">
+                              {getInitials(namePreview || user.name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="absolute inset-0 flex items-center justify-center rounded-full bg-slate-900/45 text-white opacity-0 transition group-hover:opacity-100">
+                            {uploadingAvatar ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Upload className="h-4 w-4" />
+                            )}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleAvatarUpload}
+                            disabled={uploadingAvatar}
+                            className="hidden"
+                          />
+                        </label>
+                        <div className="space-y-1">
+                          <p className="text-sm font-medium text-slate-900">
+                            {namePreview || user.name}
+                          </p>
+                          <p className="text-xs text-slate-500">{user.email}</p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50">
+                          {uploadingAvatar ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
+                          ) : (
+                            <Upload className="h-3.5 w-3.5 text-blue-600" />
+                          )}
+                          {uploadingAvatar ? 'Uploading...' : 'Upload Photo'}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleAvatarUpload}
+                            disabled={uploadingAvatar}
+                            className="hidden"
+                          />
+                        </label>
+
+                        {avatarPreview && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={uploadingAvatar}
+                            onClick={handleAvatarRemove}
+                            className="h-8 gap-1.5 border-rose-200 text-xs text-rose-700 hover:bg-rose-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Remove
+                          </Button>
+                        )}
                       </div>
                     </div>
 
@@ -621,6 +765,82 @@ export default function SettingsPage() {
                             {profileForm.formState.errors.avatar.message}
                           </p>
                         )}
+                      </div>
+                    </div>
+
+                    <Separator />
+
+                    {/* Additional Details Section */}
+                    <div className="space-y-4">
+                      <div>
+                        <h3 className="text-sm font-semibold text-slate-900">
+                          Additional Details
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          Share your role details, skills, location, and bio with your team.
+                        </p>
+                      </div>
+
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-2">
+                          <Label htmlFor="profile-profession">Profession / Job Title</Label>
+                          <Input
+                            id="profile-profession"
+                            placeholder="e.g. Video Editor, Social Media Manager"
+                            {...profileForm.register('profession')}
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="profile-department">Department / Team</Label>
+                          <Input
+                            id="profile-department"
+                            placeholder="e.g. Creative, Content Strategy"
+                            {...profileForm.register('department')}
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="profile-location">Location / City</Label>
+                          <Input
+                            id="profile-location"
+                            placeholder="e.g. Mumbai, India"
+                            {...profileForm.register('location')}
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="profile-portfolio">Portfolio / LinkedIn URL</Label>
+                          <Input
+                            id="profile-portfolio"
+                            placeholder="https://linkedin.com/in/username"
+                            {...profileForm.register('portfolioUrl')}
+                          />
+                          {profileForm.formState.errors.portfolioUrl && (
+                            <p className="text-xs text-rose-600">
+                              {profileForm.formState.errors.portfolioUrl.message}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="profile-skills">Skills / Expertise</Label>
+                        <Input
+                          id="profile-skills"
+                          placeholder="e.g. Reels Editing, Copywriting, Premiere Pro, Meta Ads"
+                          {...profileForm.register('skills')}
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="profile-bio">Bio / About</Label>
+                        <Textarea
+                          id="profile-bio"
+                          rows={3}
+                          placeholder="Write a short bio about your experience and responsibilities..."
+                          {...profileForm.register('bio')}
+                        />
                       </div>
                     </div>
 

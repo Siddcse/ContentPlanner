@@ -111,13 +111,14 @@ export function TaskSubmitModal({ task, onClose }: TaskSubmitModalProps) {
         fd.append('file', file);
         const res = await mediaApi.uploadMedia(fd);
         const item = res?.data;
-        if (item?.url) {
+        const itemUrl = item?.cloudinaryUrl || item?.url || item?.thumbnailUrl;
+        if (itemUrl) {
           uploaded.push({
-            url: item.url,
-            publicId: item.publicId,
-            type: item.type || file.type,
-            thumbnail: item.thumbnail || item.url,
-            fileName: file.name,
+            url: itemUrl,
+            publicId: item.cloudinaryPublicId || item.publicId,
+            type: item.fileType || item.type || file.type,
+            thumbnail: item.thumbnailUrl || item.thumbnail || itemUrl,
+            fileName: item.fileName || file.name,
           });
         }
       }

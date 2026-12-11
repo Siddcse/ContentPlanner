@@ -25,6 +25,7 @@ import { UserRole } from '@/types';
 import { getRoleLabel } from '@/utils/permissions';
 import { useAuthStore } from '@/store/authStore';
 import { useAgencyFeatures } from '@/hooks/useAgencyFeatures';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   Tooltip,
   TooltipContent,
@@ -374,20 +375,27 @@ export function Sidebar({
               )}
               title={compact ? `${currentUser.name} (${currentUser.role})` : undefined}
             >
-              <div
-                className={cn(
-                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white',
-                  isTeal ? 'bg-teal-600' : 'bg-slate-900'
-                )}
-              >
-                {currentUser.name
-                  ?.split(' ')
-                  .filter(Boolean)
-                  .map((p) => p[0])
-                  .join('')
-                  .toUpperCase()
-                  .slice(0, 2) || 'U'}
-              </div>
+              <Avatar className="h-8 w-8 shrink-0 rounded-lg border border-slate-200">
+                <AvatarImage
+                  src={currentUser.avatar || undefined}
+                  alt={currentUser.name || 'User'}
+                  className="object-cover"
+                />
+                <AvatarFallback
+                  className={cn(
+                    'rounded-lg text-xs font-bold text-white',
+                    isTeal ? 'bg-teal-600' : 'bg-slate-900'
+                  )}
+                >
+                  {currentUser.name
+                    ?.split(' ')
+                    .filter(Boolean)
+                    .map((p) => p[0])
+                    .join('')
+                    .toUpperCase()
+                    .slice(0, 2) || 'U'}
+                </AvatarFallback>
+              </Avatar>
               {!compact && (
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-slate-800">
