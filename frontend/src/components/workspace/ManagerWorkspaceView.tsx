@@ -285,6 +285,20 @@ export function ManagerWorkspaceView() {
     onError: (err) => toast.error(extractErrorMessage(err, 'Failed to update status')),
   });
 
+  const stageMutation = useMutation({
+    mutationFn: ({ postId, stage }: { postId: string; stage: string }) =>
+      workApi.updateTaskStatus(postId, {
+        stage,
+        comment: `Stage updated to ${stage}`,
+      }),
+    onSuccess: (_res, vars) => {
+      toast.success(`Stage updated to ${vars.stage}`);
+      queryClient.invalidateQueries({ queryKey: ['work'] });
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
+    },
+    onError: (err) => toast.error(extractErrorMessage(err, 'Failed to update stage')),
+  });
+
   const reviewMutation = useMutation({
     mutationFn: ({
       postId,
@@ -622,6 +636,10 @@ export function ManagerWorkspaceView() {
               showApprovalWorkflow={taskApprovalEnabled}
               canReview={taskApprovalEnabled}
               isReviewPending={reviewMutation.isPending}
+              isStatusPending={stageMutation.isPending}
+              onStageChange={(stage) =>
+                stageMutation.mutate({ postId: task._id, stage })
+              }
               onReviewAction={(action, feedback) =>
                 reviewMutation.mutate({
                   postId: task._id,

@@ -31,6 +31,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
@@ -105,6 +106,37 @@ const APPROVAL_STATUS_BADGE: Record<TaskApprovalStatus, { badge: string; dot: st
   },
 };
 
+export const WORK_STAGE_OPTIONS = [
+  {
+    value: 'Posted',
+    pillClass: 'bg-emerald-700 text-white border-emerald-700',
+  },
+  {
+    value: 'In Process',
+    pillClass: 'bg-orange-200 text-orange-900 border-orange-200',
+  },
+  {
+    value: 'Design Is Ready',
+    pillClass: 'bg-amber-200 text-amber-900 border-amber-200',
+  },
+  {
+    value: 'VDO NOT RCVD',
+    pillClass: 'bg-rose-200 text-rose-800 border-rose-200',
+  },
+  {
+    value: 'Delayed',
+    pillClass: 'bg-pink-200 text-pink-900 border-pink-200',
+  },
+] as const;
+
+function getStagePillClass(stage?: string): string {
+  if (!stage) return '';
+  const match = WORK_STAGE_OPTIONS.find(
+    (opt) => opt.value.toLowerCase() === stage.trim().toLowerCase()
+  );
+  return match?.pillClass || 'border-slate-200 bg-slate-100 text-slate-700';
+}
+
 function getDateBadgeParts(dateStr?: string | null): { dayNum: string; weekday: string } {
   if (!dateStr) return { dayNum: '--', weekday: 'TBD' };
   try {
@@ -145,6 +177,7 @@ interface WorkspaceTaskCardProps {
     feedback?: string
   ) => void;
   onExecutionStatusChange?: (executionStatus: ExecutionStatus) => void;
+  onStageChange?: (stage: string) => void;
   onViewApprovalHistory?: () => void;
   onSubmitWork?: () => void;
 }
@@ -160,6 +193,7 @@ export function WorkspaceTaskCard({
   canReview = false,
   onReviewAction,
   onExecutionStatusChange,
+  onStageChange,
   onViewApprovalHistory,
   onSubmitWork,
 }: WorkspaceTaskCardProps) {
@@ -292,6 +326,17 @@ export function WorkspaceTaskCard({
                   </span>
                 )}
 
+                {task.stage && (
+                  <span
+                    className={cn(
+                      'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
+                      getStagePillClass(task.stage)
+                    )}
+                  >
+                    {task.stage}
+                  </span>
+                )}
+
                 {formatLabel && (
                   <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium capitalize text-indigo-700">
                     {formatLabel}
@@ -336,48 +381,72 @@ export function WorkspaceTaskCard({
               </Button>
             )}
 
-            {showApprovalWorkflow && canReview && onReviewAction ? (
+            {(onStageChange || (showApprovalWorkflow && canReview && onReviewAction)) ? (
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  disabled={isReviewPending}
+                  disabled={isReviewPending || isStatusPending}
                   aria-label="Task actions"
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50"
                 >
                   <MoreVertical className="h-4 w-4" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuItem
-                    disabled={approvalStatus === 'approved'}
-                    onClick={() => onReviewAction('approve')}
-                  >
-                    <CheckCircle2 className="mr-2 h-4 w-4 text-emerald-600" />
-                    Approved
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={approvalStatus === 'revision_required'}
-                    onClick={() => onReviewAction('request_changes')}
-                  >
-                    <MessageSquareWarning className="mr-2 h-4 w-4 text-orange-600" />
-                    Request Revision
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={approvalStatus === 'rejected'}
-                    onClick={() => onReviewAction('reject')}
-                  >
-                    <XCircle className="mr-2 h-4 w-4 text-rose-600" />
-                    Reject
-                  </DropdownMenuItem>
-                  {approvalStatus === 'submitted' && (
-                    <DropdownMenuItem onClick={() => onReviewAction('under_review')}>
-                      <Eye className="mr-2 h-4 w-4 text-indigo-600" />
-                      Mark Under Review
-                    </DropdownMenuItem>
+                  {onStageChange &&
+                    WORK_STAGE_OPTIONS.map((opt) => (
+                      <DropdownMenuItem
+                        key={opt.value}
+                        onClick={() => onStageChange(opt.value)}
+                        className="py-1.5"
+                      >
+                        <span
+                          className={cn(
+                            'inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold',
+                            opt.pillClass
+                          )}
+                        >
+                          {opt.value}
+                        </span>
+                      </DropdownMenuItem>
+                    ))}
+                  {onStageChange && showApprovalWorkflow && canReview && onReviewAction && (
+                    <DropdownMenuSeparator />
                   )}
-                  {onViewApprovalHistory && (
-                    <DropdownMenuItem onClick={onViewApprovalHistory}>
-                      <History className="mr-2 h-4 w-4 text-slate-500" />
-                      Approval History
-                    </DropdownMenuItem>
+                  {showApprovalWorkflow && canReview && onReviewAction && (
+                    <>
+                      <DropdownMenuItem
+                        disabled={approvalStatus === 'approved'}
+                        onClick={() => onReviewAction('approve')}
+                      >
+                        <CheckCircle2 className="mr-2 h-4 w-4 text-emerald-600" />
+                        Approved
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        disabled={approvalStatus === 'revision_required'}
+                        onClick={() => onReviewAction('request_changes')}
+                      >
+                        <MessageSquareWarning className="mr-2 h-4 w-4 text-orange-600" />
+                        Request Revision
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        disabled={approvalStatus === 'rejected'}
+                        onClick={() => onReviewAction('reject')}
+                      >
+                        <XCircle className="mr-2 h-4 w-4 text-rose-600" />
+                        Reject
+                      </DropdownMenuItem>
+                      {approvalStatus === 'submitted' && (
+                        <DropdownMenuItem onClick={() => onReviewAction('under_review')}>
+                          <Eye className="mr-2 h-4 w-4 text-indigo-600" />
+                          Mark Under Review
+                        </DropdownMenuItem>
+                      )}
+                      {onViewApprovalHistory && (
+                        <DropdownMenuItem onClick={onViewApprovalHistory}>
+                          <History className="mr-2 h-4 w-4 text-slate-500" />
+                          Approval History
+                        </DropdownMenuItem>
+                      )}
+                    </>
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>

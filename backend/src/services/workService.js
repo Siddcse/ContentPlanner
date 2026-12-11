@@ -910,6 +910,11 @@ const updateTaskWork = async (postId, data, user) => {
     post.workNotes = String(data.workNotes);
   }
 
+  if (data.stage !== undefined) {
+    post.stage = String(data.stage).trim();
+    action = 'status_updated';
+  }
+
   if (Array.isArray(data.media)) {
     const nextMediaCount = data.media.length;
     post.media = data.media;
