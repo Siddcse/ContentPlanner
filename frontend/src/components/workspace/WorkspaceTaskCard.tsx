@@ -3,15 +3,29 @@
 import { format, parseISO } from 'date-fns';
 import {
   CheckCircle2,
-  ChevronDown,
+  Eye,
+  History,
+  MessageSquareWarning,
+  MoreVertical,
   PlayCircle,
   Plus,
   RotateCcw,
+  Send,
   User as UserIcon,
+  XCircle,
 } from 'lucide-react';
-import type { Client, ContentImportBatch, Post, User } from '@/types';
+import type {
+  Client,
+  ContentImportBatch,
+  ExecutionStatus,
+  Post,
+  TaskApprovalStatus,
+  TaskSubmissionVersion,
+  User,
+} from '@/types';
 import { cn } from '@/utils/cn';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   DropdownMenu,
@@ -28,6 +42,11 @@ export type WorkspaceTaskItem = Omit<Post, 'clientId' | 'assignedTo' | 'importBa
     '_id' | 'campaignName' | 'dateRange' | 'brandName' | 'fileName' | 'totalPosts'
   >;
   isOverdue?: boolean;
+  executionStatus?: ExecutionStatus;
+  taskApprovalStatus?: TaskApprovalStatus;
+  publishingStatus?: string;
+  submissionVersion?: number;
+  submissions?: TaskSubmissionVersion[];
   latestActivity?: {
     action?: string;
     comment?: string;
@@ -35,7 +54,7 @@ export type WorkspaceTaskItem = Omit<Post, 'clientId' | 'assignedTo' | 'importBa
   } | null;
 };
 
-const WORK_STATUS_BADGE: Record<string, { badge: string; dot: string; label: string }> = {
+const EXECUTION_STATUS_BADGE: Record<ExecutionStatus, { badge: string; dot: string; label: string }> = {
   pending: {
     badge: 'border-slate-200 bg-slate-100 text-slate-700',
     dot: 'bg-slate-400',
@@ -46,20 +65,38 @@ const WORK_STATUS_BADGE: Record<string, { badge: string; dot: string; label: str
     dot: 'bg-blue-500',
     label: 'In Progress',
   },
+  completed: {
+    badge: 'border-teal-200 bg-teal-50 text-teal-700',
+    dot: 'bg-teal-500',
+    label: 'Completed',
+  },
+};
+
+const APPROVAL_STATUS_BADGE: Record<TaskApprovalStatus, { badge: string; dot: string; label: string }> = {
+  not_submitted: {
+    badge: 'border-slate-200 bg-slate-50 text-slate-600',
+    dot: 'bg-slate-400',
+    label: 'Not Submitted',
+  },
   submitted: {
     badge: 'border-amber-200 bg-amber-50 text-amber-800',
     dot: 'bg-amber-500',
     label: 'Submitted',
   },
+  under_review: {
+    badge: 'border-indigo-200 bg-indigo-50 text-indigo-700',
+    dot: 'bg-indigo-500',
+    label: 'Under Review',
+  },
+  revision_required: {
+    badge: 'border-orange-200 bg-orange-50 text-orange-800',
+    dot: 'bg-orange-500',
+    label: 'Revision Required',
+  },
   approved: {
     badge: 'border-emerald-200 bg-emerald-50 text-emerald-700',
     dot: 'bg-emerald-500',
-    label: 'Completed',
-  },
-  changes_requested: {
-    badge: 'border-orange-200 bg-orange-50 text-orange-800',
-    dot: 'bg-orange-500',
-    label: 'Changes Requested',
+    label: 'Approved',
   },
   rejected: {
     badge: 'border-rose-200 bg-rose-50 text-rose-700',
@@ -98,32 +135,71 @@ interface WorkspaceTaskCardProps {
   task: WorkspaceTaskItem;
   isExpanded: boolean;
   onToggleExpand: () => void;
-  onStatusChange: (workStatus: 'pending' | 'in_progress' | 'approved') => void;
+  isReviewPending?: boolean;
   isStatusPending?: boolean;
   showAssignee?: boolean;
+  showApprovalWorkflow?: boolean;
+  canReview?: boolean;
+  onReviewAction?: (
+    action: 'under_review' | 'approve' | 'request_changes' | 'reject',
+    feedback?: string
+  ) => void;
+  onExecutionStatusChange?: (executionStatus: ExecutionStatus) => void;
+  onViewApprovalHistory?: () => void;
+  onSubmitWork?: () => void;
 }
 
 export function WorkspaceTaskCard({
   task,
   isExpanded,
   onToggleExpand,
-  onStatusChange,
+  isReviewPending = false,
   isStatusPending = false,
   showAssignee = false,
+  showApprovalWorkflow = true,
+  canReview = false,
+  onReviewAction,
+  onExecutionStatusChange,
+  onViewApprovalHistory,
+  onSubmitWork,
 }: WorkspaceTaskCardProps) {
   const ws = task.workStatus || 'pending';
-  const statusStyle = WORK_STATUS_BADGE[ws] || WORK_STATUS_BADGE.pending;
+  const execStatus: ExecutionStatus =
+    task.executionStatus ||
+    (ws === 'approved' || ws === 'submitted'
+      ? 'completed'
+      : ws === 'in_progress'
+        ? 'in_progress'
+        : 'pending');
+  const approvalStatus: TaskApprovalStatus =
+    task.taskApprovalStatus ||
+    (ws === 'approved'
+      ? 'approved'
+      : ws === 'submitted'
+        ? 'submitted'
+        : ws === 'changes_requested'
+          ? 'revision_required'
+          : ws === 'rejected'
+            ? 'rejected'
+            : 'not_submitted');
+
+  const execStyle = EXECUTION_STATUS_BADGE[execStatus] || EXECUTION_STATUS_BADGE.pending;
+  const approvalStyle = APPROVAL_STATUS_BADGE[approvalStatus] || APPROVAL_STATUS_BADGE.not_submitted;
   const dateRef = task.deadline || task.scheduledDate;
   const { dayNum, weekday } = getDateBadgeParts(dateRef);
   const hasDate = Boolean(dateRef);
   const clientName = task.clientId?.companyName || task.clientId?.name || 'Internal / General';
   const empName = task.assignedTo?.name || 'Unassigned';
   const formatLabel = task.contentFormat || task.postType;
+  const submissionVersion = task.submissionVersion || (task.submittedAt ? 1 : 0);
+  const isResubmit = approvalStatus === 'revision_required' || approvalStatus === 'rejected';
 
   return (
     <Card
       className={cn(
         'overflow-hidden rounded-xl border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-blue-300/80 hover:shadow-md',
+        approvalStatus === 'revision_required' && 'border-l-4 border-l-orange-500',
+        approvalStatus === 'rejected' && 'border-l-4 border-l-rose-500',
         isExpanded && 'border-blue-300 shadow-md ring-1 ring-blue-500/25'
       )}
     >
@@ -189,12 +265,32 @@ export function WorkspaceTaskCard({
                   variant="outline"
                   className={cn(
                     'gap-1 rounded-full px-2 py-0 text-[11px] font-medium',
-                    statusStyle.badge
+                    execStyle.badge
                   )}
                 >
-                  <span className={cn('h-1.5 w-1.5 rounded-full', statusStyle.dot)} />
-                  {statusStyle.label}
+                  <span className={cn('h-1.5 w-1.5 rounded-full', execStyle.dot)} />
+                  Exec: {execStyle.label}
                 </Badge>
+
+                {showApprovalWorkflow && (
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'gap-1 rounded-full px-2 py-0 text-[11px] font-medium',
+                      approvalStyle.badge
+                    )}
+                  >
+                    <span className={cn('h-1.5 w-1.5 rounded-full', approvalStyle.dot)} />
+                    {approvalStyle.label}
+                  </Badge>
+                )}
+
+                {showApprovalWorkflow && submissionVersion > 0 && (
+                  <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                    v{submissionVersion}
+                    {task.submittedAt ? ` · ${formatWorkspaceDeadline(task.submittedAt)}` : ''}
+                  </span>
+                )}
 
                 {formatLabel && (
                   <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium capitalize text-indigo-700">
@@ -216,44 +312,135 @@ export function WorkspaceTaskCard({
             </div>
           </div>
 
-          {/* Right Status Dropdown + Accordion Toggle */}
+          {/* Right Actions: Submit (Employee) + Kebab Menu (Manager) + Accordion Toggle */}
           <div
-            className="flex shrink-0 items-center gap-2"
+            className="flex shrink-0 items-center gap-1.5"
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => e.stopPropagation()}
           >
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                disabled={isStatusPending}
-                className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50"
+            {showApprovalWorkflow && onSubmitWork && approvalStatus !== 'approved' && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onSubmitWork}
+                className={cn(
+                  'h-8 gap-1.5 px-2.5 text-xs font-medium',
+                  isResubmit
+                    ? 'border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100'
+                    : 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
+                )}
               >
-                Status
-                <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  disabled={ws === 'pending'}
-                  onClick={() => onStatusChange('pending')}
+                <Send className="h-3.5 w-3.5" />
+                {isResubmit ? 'Resubmit' : 'Submit'}
+              </Button>
+            )}
+
+            {showApprovalWorkflow && canReview && onReviewAction ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  disabled={isReviewPending}
+                  aria-label="Task actions"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50"
                 >
-                  <RotateCcw className="mr-2 h-3.5 w-3.5 text-slate-600" />
-                  Pending
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={ws === 'in_progress'}
-                  onClick={() => onStatusChange('in_progress')}
+                  <MoreVertical className="h-4 w-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem
+                    disabled={approvalStatus === 'approved'}
+                    onClick={() => onReviewAction('approve')}
+                  >
+                    <CheckCircle2 className="mr-2 h-4 w-4 text-emerald-600" />
+                    Approved
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={approvalStatus === 'revision_required'}
+                    onClick={() => onReviewAction('request_changes')}
+                  >
+                    <MessageSquareWarning className="mr-2 h-4 w-4 text-orange-600" />
+                    Request Revision
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={approvalStatus === 'rejected'}
+                    onClick={() => onReviewAction('reject')}
+                  >
+                    <XCircle className="mr-2 h-4 w-4 text-rose-600" />
+                    Reject
+                  </DropdownMenuItem>
+                  {approvalStatus === 'submitted' && (
+                    <DropdownMenuItem onClick={() => onReviewAction('under_review')}>
+                      <Eye className="mr-2 h-4 w-4 text-indigo-600" />
+                      Mark Under Review
+                    </DropdownMenuItem>
+                  )}
+                  {onViewApprovalHistory && (
+                    <DropdownMenuItem onClick={onViewApprovalHistory}>
+                      <History className="mr-2 h-4 w-4 text-slate-500" />
+                      Approval History
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : onExecutionStatusChange ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  disabled={isStatusPending}
+                  aria-label="Employee task actions"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50"
                 >
-                  <PlayCircle className="mr-2 h-3.5 w-3.5 text-blue-600" />
-                  In Progress
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={ws === 'approved'}
-                  onClick={() => onStatusChange('approved')}
+                  <MoreVertical className="h-4 w-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuItem
+                    disabled={execStatus === 'pending'}
+                    onClick={() => onExecutionStatusChange('pending')}
+                  >
+                    <RotateCcw className="mr-2 h-4 w-4 text-slate-500" />
+                    Mark Pending
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={execStatus === 'in_progress'}
+                    onClick={() => onExecutionStatusChange('in_progress')}
+                  >
+                    <PlayCircle className="mr-2 h-4 w-4 text-blue-600" />
+                    Mark In Progress
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={execStatus === 'completed'}
+                    onClick={() => onExecutionStatusChange('completed')}
+                  >
+                    <CheckCircle2 className="mr-2 h-4 w-4 text-teal-600" />
+                    Mark Execution Completed
+                  </DropdownMenuItem>
+                  {showApprovalWorkflow && onSubmitWork && approvalStatus !== 'approved' && (
+                    <DropdownMenuItem onClick={onSubmitWork}>
+                      <Send className="mr-2 h-4 w-4 text-indigo-600" />
+                      {isResubmit ? 'Resubmit Work' : 'Submit Work'}
+                    </DropdownMenuItem>
+                  )}
+                  {showApprovalWorkflow && onViewApprovalHistory && (
+                    <DropdownMenuItem onClick={onViewApprovalHistory}>
+                      <History className="mr-2 h-4 w-4 text-slate-500" />
+                      Approval History
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              showApprovalWorkflow &&
+              onViewApprovalHistory && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onViewApprovalHistory}
+                  title="Approval History"
+                  className="h-8 w-8 p-0 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
                 >
-                  <CheckCircle2 className="mr-2 h-3.5 w-3.5 text-emerald-600" />
-                  Complete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                  <History className="h-4 w-4" />
+                </Button>
+              )
+            )}
 
             <button
               type="button"

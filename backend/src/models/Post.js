@@ -170,6 +170,53 @@ const PostSchema = new mongoose.Schema(
       enum: ['pending', 'in_progress', 'submitted', 'approved', 'changes_requested', 'rejected'],
       default: 'pending',
     },
+    executionStatus: {
+      type: String,
+      enum: ['pending', 'in_progress', 'completed'],
+      default: 'pending',
+    },
+    taskApprovalStatus: {
+      type: String,
+      enum: [
+        'not_submitted',
+        'submitted',
+        'under_review',
+        'revision_required',
+        'approved',
+        'rejected',
+      ],
+      default: 'not_submitted',
+    },
+    publishingStatus: {
+      type: String,
+      default: 'planned',
+    },
+    submissionVersion: {
+      type: Number,
+      default: 0,
+    },
+    submissions: [
+      {
+        version: { type: Number, required: true },
+        submittedBy: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+          required: true,
+        },
+        submittedAt: { type: Date, default: Date.now },
+        notes: { type: String, default: '' },
+        contentCopy: { type: String, default: '' },
+        media: [
+          {
+            url: { type: String },
+            publicId: { type: String },
+            type: { type: String },
+            thumbnail: { type: String },
+            fileName: { type: String },
+          },
+        ],
+      },
+    ],
     workNotes: {
       type: String,
       default: '',
@@ -254,6 +301,12 @@ const PostSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+PostSchema.pre('save', function syncPublishingStatus() {
+  if (this.status) {
+    this.publishingStatus = this.status;
+  }
+});
 
 // Compound index on agencyId, clientId, status, scheduledDate
 PostSchema.index({ agencyId: 1, clientId: 1, status: 1, scheduledDate: 1 });

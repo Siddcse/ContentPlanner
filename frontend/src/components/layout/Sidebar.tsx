@@ -18,11 +18,13 @@ import {
   X,
   Briefcase,
   ClipboardCheck,
+  CheckSquare,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { UserRole } from '@/types';
 import { getRoleLabel } from '@/utils/permissions';
 import { useAuthStore } from '@/store/authStore';
+import { useAgencyFeatures } from '@/hooks/useAgencyFeatures';
 import {
   Tooltip,
   TooltipContent,
@@ -49,6 +51,12 @@ const DEFAULT_NAV_ITEMS: SidebarNavItem[] = [
     label: 'Work Monitoring',
     href: '/monitoring',
     icon: ClipboardCheck,
+    roles: ['super_admin', 'agency_admin', 'manager'],
+  },
+  {
+    label: 'Task Approvals',
+    href: '/task-approvals',
+    icon: CheckSquare,
     roles: ['super_admin', 'agency_admin', 'manager'],
   },
   {
@@ -83,6 +91,7 @@ const NAV_GROUP_BY_HREF: Record<string, string> = {
   '/dashboard': 'Overview',
   '/workspace': 'Overview',
   '/monitoring': 'Overview',
+  '/task-approvals': 'Overview',
   '/clients': 'Overview',
   '/client-dashboard': 'Overview',
   '/calendar': 'Content Planning',
@@ -122,6 +131,7 @@ export function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const currentUser = useAuthStore((state) => state.user);
+  const { taskApprovalEnabled } = useAgencyFeatures();
   const [internalCollapsed, setInternalCollapsed] = useState(false);
 
   const isCollapsed =
@@ -153,10 +163,13 @@ export function Sidebar({
   const visibleItems = useMemo(
     () =>
       items.filter((item) => {
+        if (item.href === '/task-approvals' && !taskApprovalEnabled) {
+          return false;
+        }
         if (!item.roles) return true;
         return item.roles.includes(userRole);
       }),
-    [items, userRole]
+    [items, userRole, taskApprovalEnabled]
   );
 
   const groupedItems = useMemo(() => {

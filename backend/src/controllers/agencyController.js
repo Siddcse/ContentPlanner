@@ -19,7 +19,17 @@ const updateAgency = catchAsync(async (req, res) => {
   });
 });
 
+const getAgencyFeatures = catchAsync(async (req, res) => {
+  const features = await agencyService.getAgencyFeatures(req.user.agencyId);
+
+  res.status(200).json({
+    success: true,
+    data: features,
+  });
+});
+
 module.exports = {
   getAgency,
   updateAgency,
+  getAgencyFeatures,
 };

@@ -318,6 +318,10 @@ export const agencyApi = {
     const res = await api.get('/agency');
     return res.data;
   },
+  getFeatures: async () => {
+    const res = await api.get('/agency/features');
+    return res.data;
+  },
   updateAgency: async (data: {
     agencyName?: string;
     email?: string;
@@ -326,6 +330,7 @@ export const agencyApi = {
     description?: string;
     address?: string;
     logo?: string;
+    taskApprovalEnabled?: boolean;
   }) => {
     const res = await api.put('/agency', data);
     return res.data;
@@ -393,9 +398,21 @@ export const workApi = {
   },
   reviewTask: async (
     postId: string,
-    data: { action: 'approve' | 'reject' | 'request_changes'; feedback?: string }
+    data: {
+      action: 'under_review' | 'approve' | 'reject' | 'request_changes';
+      feedback?: string;
+      checklist?: Array<{ label: string; checked: boolean }>;
+    }
   ) => {
     const res = await api.post(`/work/tasks/${postId}/review`, data);
+    return res.data;
+  },
+  getTaskApprovals: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/work/approvals', { params });
+    return res.data;
+  },
+  getTaskApprovalHistory: async (postId: string) => {
+    const res = await api.get(`/work/tasks/${postId}/approval-history`);
     return res.data;
   },
   reassignTask: async (postId: string, assignedTo: string) => {

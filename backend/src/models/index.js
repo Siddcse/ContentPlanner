@@ -10,6 +10,7 @@ const Notification = require('./Notification');
 const PublishingLog = require('./PublishingLog');
 const ContentImportBatch = require('./ContentImportBatch');
 const WorkActivity = require('./WorkActivity');
+const TaskApprovalLog = require('./TaskApprovalLog');
 const ImportMappingProfile = require('./ImportMappingProfile');
 
 module.exports = {
@@ -25,5 +26,6 @@ module.exports = {
   PublishingLog,
   ContentImportBatch,
   WorkActivity,
+  TaskApprovalLog,
   ImportMappingProfile,
 };

@@ -8,6 +8,8 @@ const { ROLES, ADMIN_ROLES } = require('../constants/roles');
 
 router.use(protect, ensureAgencyAccess);
 
+router.get('/features', agencyController.getAgencyFeatures);
+
 router
   .route('/')
   .get(authorize(...ADMIN_ROLES), agencyController.getAgency)

@@ -40,6 +40,10 @@ const AgencySchema = new mongoose.Schema(
       enum: ['active', 'inactive', 'suspended'],
       default: 'active',
     },
+    taskApprovalEnabled: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );

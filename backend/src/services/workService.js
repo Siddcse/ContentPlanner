@@ -1,9 +1,11 @@
 const {
+  Agency,
   Post,
   Client,
   User,
   ContentImportBatch,
   WorkActivity,
+  TaskApprovalLog,
 } = require('../models');
 const ApiError = require('../utils/ApiError');
 const notificationService = require('./notificationService');
@@ -16,6 +18,42 @@ const {
   isManagementRole,
   isWorkerRole,
 } = require('../constants/roles');
+
+const deriveTaskStatuses = (post) => {
+  const ws = post.workStatus || 'pending';
+  const executionStatus =
+    post.executionStatus ||
+    (ws === 'approved' || ws === 'submitted'
+      ? 'completed'
+      : ws === 'in_progress'
+        ? 'in_progress'
+        : 'pending');
+  const taskApprovalStatus =
+    post.taskApprovalStatus ||
+    (ws === 'approved'
+      ? 'approved'
+      : ws === 'submitted'
+        ? 'submitted'
+        : ws === 'changes_requested'
+          ? 'revision_required'
+          : ws === 'rejected'
+            ? 'rejected'
+            : 'not_submitted');
+  const publishingStatus = post.publishingStatus || post.status || 'planned';
+  const submissionVersion = post.submissionVersion || (post.submittedAt ? 1 : 0);
+
+  return {
+    executionStatus,
+    taskApprovalStatus,
+    publishingStatus,
+    submissionVersion,
+  };
+};
+
+const isTaskApprovalEnabled = async (agencyId) => {
+  const agency = await Agency.findById(agencyId).select('taskApprovalEnabled').lean();
+  return Boolean(agency?.taskApprovalEnabled);
+};
 
 const emitPlannerActivity = (agencyId, payload) => {
   try {
@@ -356,6 +394,7 @@ const getManagerWorkspaceTasks = async (user, query = {}) => {
     const ws = t.workStatus || 'pending';
     return {
       ...t,
+      ...deriveTaskStatuses(t),
       workStatus: ws,
       isOverdue: isPostOverdue(t),
       progressPct: getTaskProgressPct(ws),
@@ -691,6 +730,7 @@ const getMyWorkspaceTasks = async (user, query = {}) => {
 
   const enrichedTasks = tasks.map((t) => ({
     ...t,
+    ...deriveTaskStatuses(t),
     isOverdue: isPostOverdue(t),
   }));
 
@@ -702,12 +742,19 @@ const getMyWorkspaceTasks = async (user, query = {}) => {
 
   const stats = {
     total: rangeScopedTasks.length,
-    pending: rangeScopedTasks.filter((t) => t.workStatus === 'pending').length,
-    inProgress: rangeScopedTasks.filter((t) => t.workStatus === 'in_progress').length,
-    submitted: rangeScopedTasks.filter((t) => t.workStatus === 'submitted').length,
-    approved: rangeScopedTasks.filter((t) => t.workStatus === 'approved').length,
-    changesRequested: rangeScopedTasks.filter((t) => t.workStatus === 'changes_requested').length,
-    rejected: rangeScopedTasks.filter((t) => t.workStatus === 'rejected').length,
+    pending: rangeScopedTasks.filter((t) => t.executionStatus === 'pending').length,
+    inProgress: rangeScopedTasks.filter((t) => t.executionStatus === 'in_progress').length,
+    executionCompleted: rangeScopedTasks.filter((t) => t.executionStatus === 'completed').length,
+    submitted: rangeScopedTasks.filter((t) => t.taskApprovalStatus === 'submitted').length,
+    underReview: rangeScopedTasks.filter((t) => t.taskApprovalStatus === 'under_review').length,
+    revisionRequired: rangeScopedTasks.filter(
+      (t) => t.taskApprovalStatus === 'revision_required'
+    ).length,
+    approved: rangeScopedTasks.filter((t) => t.taskApprovalStatus === 'approved').length,
+    changesRequested: rangeScopedTasks.filter(
+      (t) => t.taskApprovalStatus === 'revision_required' || t.workStatus === 'changes_requested'
+    ).length,
+    rejected: rangeScopedTasks.filter((t) => t.taskApprovalStatus === 'rejected').length,
     overdue: rangeScopedTasks.filter((t) => t.isOverdue).length,
   };
 
@@ -715,6 +762,23 @@ const getMyWorkspaceTasks = async (user, query = {}) => {
   if (query.workStatus && query.workStatus !== 'all') {
     if (query.workStatus === 'overdue') {
       filteredTasks = filteredTasks.filter((t) => t.isOverdue);
+    } else if (query.workStatus === 'execution_completed') {
+      filteredTasks = filteredTasks.filter((t) => t.executionStatus === 'completed');
+    } else if (
+      query.workStatus === 'revision_required' ||
+      query.workStatus === 'changes_requested'
+    ) {
+      filteredTasks = filteredTasks.filter(
+        (t) => t.taskApprovalStatus === 'revision_required' || t.workStatus === 'changes_requested'
+      );
+    } else if (
+      ['not_submitted', 'submitted', 'under_review', 'approved', 'rejected'].includes(
+        query.workStatus
+      )
+    ) {
+      filteredTasks = filteredTasks.filter((t) => t.taskApprovalStatus === query.workStatus);
+    } else if (['pending', 'in_progress'].includes(query.workStatus)) {
+      filteredTasks = filteredTasks.filter((t) => t.executionStatus === query.workStatus);
     } else {
       filteredTasks = filteredTasks.filter((t) => t.workStatus === query.workStatus);
     }
@@ -762,23 +826,81 @@ const updateTaskWork = async (postId, data, user) => {
   }
 
   const prevWorkStatus = post.workStatus || 'pending';
+  const derivedBefore = deriveTaskStatuses(post);
+  const prevApprovalStatus = derivedBefore.taskApprovalStatus;
   const prevMediaCount = Array.isArray(post.media) ? post.media.length : 0;
   const now = new Date();
   let action = 'progress_saved';
 
+  if (data.taskApprovalStatus !== undefined && isWorkerRole(user.role)) {
+    throw new ApiError('Employees cannot directly modify approval status', 403);
+  }
+
+  if (data.executionStatus !== undefined) {
+    const allowedExec = ['pending', 'in_progress', 'completed'];
+    if (!allowedExec.includes(data.executionStatus)) {
+      throw new ApiError('Invalid executionStatus', 400);
+    }
+    post.executionStatus = data.executionStatus;
+    if (data.executionStatus === 'in_progress') {
+      if (post.status === 'planned') post.status = 'draft';
+      if (!data.workStatus && post.workStatus === 'pending') {
+        post.workStatus = 'in_progress';
+      }
+      action = 'status_updated';
+    } else if (data.executionStatus === 'pending') {
+      if (!data.workStatus && post.workStatus !== 'submitted') {
+        post.workStatus = 'pending';
+      }
+      action = 'status_updated';
+    } else if (data.executionStatus === 'completed') {
+      // Completing execution never auto-approves the task
+      if (!data.workStatus && !['submitted', 'approved', 'changes_requested', 'rejected'].includes(post.workStatus)) {
+        post.workStatus = 'in_progress';
+      }
+      action = 'status_updated';
+    }
+  }
+
   if (data.workStatus !== undefined) {
-    const allowedEmployeeStatuses = ['pending', 'in_progress', 'approved', 'submitted'];
-    if (isWorkerRole(user.role) && !allowedEmployeeStatuses.includes(data.workStatus)) {
-      throw new ApiError('Employees can only set status to pending, in_progress, or complete', 403);
+    if (isWorkerRole(user.role)) {
+      const allowedEmployeeStatuses = ['pending', 'in_progress', 'submitted'];
+      if (!allowedEmployeeStatuses.includes(data.workStatus)) {
+        throw new ApiError('Employees cannot set approval statuses such as approved or rejected', 403);
+      }
     }
     post.workStatus = data.workStatus;
-    if (data.workStatus === 'in_progress' && post.status === 'planned') {
-      post.status = 'draft';
+    if (data.workStatus === 'pending') {
+      post.executionStatus = 'pending';
+    } else if (data.workStatus === 'in_progress') {
+      post.executionStatus = 'in_progress';
+      if (post.status === 'planned') post.status = 'draft';
+    } else if (data.workStatus === 'approved' && !isWorkerRole(user.role)) {
+      post.executionStatus = 'completed';
+      post.taskApprovalStatus = 'approved';
     }
+
     if (data.workStatus === 'submitted') {
       closeActiveTimerSegment(post, now, 'stopped');
+      post.executionStatus = 'completed';
+      post.taskApprovalStatus = 'submitted';
       post.submittedAt = now;
-      action = prevWorkStatus === 'changes_requested' ? 'resubmitted' : 'submitted';
+      const nextVersion = (post.submissionVersion || 0) + 1;
+      post.submissionVersion = nextVersion;
+      const mediaPayload = Array.isArray(data.media) ? data.media : post.media || [];
+      post.submissions = post.submissions || [];
+      post.submissions.push({
+        version: nextVersion,
+        submittedBy: user._id,
+        submittedAt: now,
+        notes: data.workNotes !== undefined ? String(data.workNotes) : post.workNotes || '',
+        contentCopy: data.contentCopy !== undefined ? String(data.contentCopy) : post.contentCopy || '',
+        media: mediaPayload,
+      });
+      action =
+        prevWorkStatus === 'changes_requested' || prevApprovalStatus === 'revision_required'
+          ? 'resubmitted'
+          : 'submitted';
     } else if (data.workStatus !== prevWorkStatus) {
       action = 'status_updated';
     }
@@ -791,7 +913,7 @@ const updateTaskWork = async (postId, data, user) => {
   if (Array.isArray(data.media)) {
     const nextMediaCount = data.media.length;
     post.media = data.media;
-    if (!data.workStatus && nextMediaCount !== prevMediaCount) {
+    if (!data.workStatus && !data.executionStatus && nextMediaCount !== prevMediaCount) {
       action = nextMediaCount > prevMediaCount ? 'media_uploaded' : 'media_removed';
     }
   }
@@ -810,6 +932,21 @@ const updateTaskWork = async (postId, data, user) => {
 
   post.lastActivityAt = now;
   await post.save();
+
+  if (post.workStatus === 'submitted') {
+    await TaskApprovalLog.create({
+      agencyId,
+      clientId: post.clientId,
+      postId: post._id,
+      employeeId: post.assignedTo || user._id,
+      managerId: user._id,
+      decision: action === 'resubmitted' ? 'resubmitted' : 'submitted',
+      feedback: data.comment || data.workNotes || '',
+      submissionVersion: post.submissionVersion || 1,
+      previousStatus: prevApprovalStatus,
+      newStatus: 'submitted',
+    });
+  }
 
   await WorkActivity.create({
     agencyId,
@@ -881,6 +1018,10 @@ const updateTaskWork = async (postId, data, user) => {
  * Employee explicitly submits or resubmits work for Admin review.
  */
 const submitTaskWork = async (postId, data, user) => {
+  const enabled = await isTaskApprovalEnabled(user.agencyId);
+  if (!enabled) {
+    throw new ApiError('Task Approval workflow is currently disabled by Super Admin', 403);
+  }
   return updateTaskWork(
     postId,
     {
@@ -1034,8 +1175,12 @@ const getAdminMonitoring = async (agencyId, query = {}, requestingUser = null) =
 /**
  * Admin reviews an employee's submitted work (approve, reject, request_changes).
  */
-const reviewTaskWork = async (postId, { action, feedback = '' }, adminUser) => {
+const reviewTaskWork = async (postId, { action, feedback = '', checklist = [] }, adminUser) => {
   const agencyId = adminUser.agencyId;
+  const enabled = await isTaskApprovalEnabled(agencyId);
+  if (!enabled) {
+    throw new ApiError('Task Approval workflow is currently disabled by Super Admin', 403);
+  }
   const post = await Post.findOne({ _id: postId, agencyId });
 
   if (!post) {
@@ -1059,13 +1204,25 @@ const reviewTaskWork = async (postId, { action, feedback = '' }, adminUser) => {
   }
 
   const prevWorkStatus = post.workStatus || 'pending';
+  const prevApprovalStatus = deriveTaskStatuses(post).taskApprovalStatus;
   let nextWorkStatus;
+  let nextApprovalStatus;
+  let logDecision;
   let activityAction;
   let notifType;
   let notifTitle;
 
-  if (action === 'approve') {
+  if (action === 'under_review') {
+    nextWorkStatus = 'submitted';
+    nextApprovalStatus = 'under_review';
+    logDecision = 'under_review';
+    activityAction = 'under_review';
+    notifType = null;
+    notifTitle = 'Task Under Review';
+  } else if (action === 'approve') {
     nextWorkStatus = 'approved';
+    nextApprovalStatus = 'approved';
+    logDecision = 'approved';
     activityAction = 'approved';
     notifType = 'work_approved';
     notifTitle = 'Work Approved';
@@ -1073,46 +1230,66 @@ const reviewTaskWork = async (postId, { action, feedback = '' }, adminUser) => {
     if (post.status === 'planned') {
       post.status = 'draft';
     }
-  } else if (action === 'request_changes') {
-    if (!feedback.trim()) {
-      throw new ApiError('Feedback comment is required when requesting changes', 400);
-    }
+  } else if (action === 'request_changes' || action === 'revision_required') {
     nextWorkStatus = 'changes_requested';
+    nextApprovalStatus = 'revision_required';
+    logDecision = 'revision_required';
     activityAction = 'changes_requested';
     notifType = 'work_changes_requested';
-    notifTitle = 'Changes Requested on Task';
+    notifTitle = 'Revision Requested on Task';
   } else if (action === 'reject') {
-    if (adminUser.role === ROLES.MANAGER && !feedback.trim()) {
-      throw new ApiError('Rejection reason is required when rejecting a task', 400);
-    }
     nextWorkStatus = 'rejected';
+    nextApprovalStatus = 'rejected';
+    logDecision = 'rejected';
     activityAction = 'rejected';
     notifType = 'work_rejected';
     notifTitle = 'Work Rejected';
   } else {
-    throw new ApiError('Invalid review action. Use approve, request_changes, or reject', 400);
+    throw new ApiError('Invalid review action. Use under_review, approve, request_changes, or reject', 400);
   }
 
   const now = new Date();
   closeActiveTimerSegment(post, now, 'stopped');
   post.workStatus = nextWorkStatus;
+  post.taskApprovalStatus = nextApprovalStatus;
   post.reviewedAt = now;
   post.reviewedBy = adminUser._id;
   post.reviewFeedback = feedback.trim();
   post.lastActivityAt = now;
   await post.save();
 
-  await WorkActivity.create({
-    agencyId,
-    clientId: post.clientId,
-    postId: post._id,
-    actorId: adminUser._id,
-    assigneeId: post.assignedTo,
-    action: activityAction,
-    previousWorkStatus: prevWorkStatus,
-    newWorkStatus: nextWorkStatus,
-    comment: feedback.trim(),
-  });
+  const sanitizedChecklist = Array.isArray(checklist)
+    ? checklist
+        .filter((item) => item && typeof item.label === 'string' && item.label.trim())
+        .map((item) => ({ label: item.label.trim(), checked: Boolean(item.checked) }))
+    : [];
+
+  await Promise.all([
+    WorkActivity.create({
+      agencyId,
+      clientId: post.clientId,
+      postId: post._id,
+      actorId: adminUser._id,
+      assigneeId: post.assignedTo,
+      action: activityAction,
+      previousWorkStatus: prevWorkStatus,
+      newWorkStatus: nextWorkStatus,
+      comment: feedback.trim(),
+    }),
+    TaskApprovalLog.create({
+      agencyId,
+      clientId: post.clientId,
+      postId: post._id,
+      employeeId: post.assignedTo,
+      managerId: adminUser._id,
+      decision: logDecision,
+      feedback: feedback.trim(),
+      checklist: sanitizedChecklist,
+      submissionVersion: post.submissionVersion || 1,
+      previousStatus: prevApprovalStatus,
+      newStatus: nextApprovalStatus,
+    }),
+  ]);
 
   emitPlannerActivity(agencyId, {
     type: 'review',
@@ -1122,9 +1299,10 @@ const reviewTaskWork = async (postId, { action, feedback = '' }, adminUser) => {
     actorId: adminUser._id.toString(),
     actorName: adminUser.name,
     workStatus: post.workStatus,
+    taskApprovalStatus: post.taskApprovalStatus,
   });
 
-  if (post.assignedTo) {
+  if (post.assignedTo && notifType) {
     await notificationService.createNotification({
       agencyId,
       recipientId: post.assignedTo,
@@ -1132,7 +1310,7 @@ const reviewTaskWork = async (postId, { action, feedback = '' }, adminUser) => {
       title: notifTitle,
       message: feedback.trim()
         ? `${adminUser.name} reviewed "${post.title}": ${feedback.trim()}`
-        : `${adminUser.name} marked "${post.title}" as ${nextWorkStatus.replace('_', ' ')}.`,
+        : `${adminUser.name} marked "${post.title}" as ${nextApprovalStatus.replace('_', ' ')}.`,
       type: notifType,
       relatedPostId: post._id,
       relatedClientId: post.clientId,
@@ -1305,6 +1483,163 @@ const getLiveActivityFeed = async (agencyId, user, query = {}) => {
     .lean();
 };
 
+/**
+ * Manager / Admin Task Approvals Queue: scoped to assigned clients for Managers.
+ */
+const getTaskApprovals = async (user, query = {}) => {
+  const agencyId = user.agencyId;
+  const enabled = await isTaskApprovalEnabled(agencyId);
+  if (!enabled) {
+    throw new ApiError('Task Approval workflow is currently disabled by Super Admin', 403);
+  }
+  const isManager = user.role === ROLES.MANAGER;
+  const clientQuery = { agencyId, status: { $ne: 'archived' } };
+  if (isManager) {
+    clientQuery.assignedMembers = user._id;
+  }
+
+  const clients = await Client.find(clientQuery)
+    .select('name companyName assignedMembers')
+    .sort('name')
+    .lean();
+
+  const allowedClientIds = clients.map((c) => c._id);
+  if (
+    isManager &&
+    query.clientId &&
+    query.clientId !== 'all' &&
+    !allowedClientIds.some((id) => String(id) === String(query.clientId))
+  ) {
+    throw new ApiError('Managers can only view approvals for their assigned clients', 403);
+  }
+
+  const postQuery = {
+    agencyId,
+    isDeleted: { $ne: true },
+  };
+  if (isManager) {
+    postQuery.clientId = { $in: allowedClientIds };
+  }
+
+  const [posts, employees] = await Promise.all([
+    isManager && allowedClientIds.length === 0
+      ? []
+      : Post.find(postQuery)
+          .populate('clientId', 'name companyName')
+          .populate('assignedTo', 'name email role profession avatar')
+          .populate('reviewedBy', 'name email')
+          .populate('importBatchId', 'campaignName fileName')
+          .populate('submissions.submittedBy', 'name email')
+          .sort({ submittedAt: -1, updatedAt: -1 })
+          .lean(),
+    User.find({
+      agencyId,
+      role: { $in: AGENCY_ROLES },
+      status: { $ne: 'inactive' },
+    })
+      .select('name email role profession')
+      .sort('name')
+      .lean(),
+  ]);
+
+  const enriched = posts
+    .map((p) => ({
+      ...p,
+      ...deriveTaskStatuses(p),
+      isOverdue: isPostOverdue(p),
+    }))
+    .filter((p) => p.taskApprovalStatus !== 'not_submitted');
+
+  const dateScoped = filterTasksByDateRange(enriched, query.startDate, query.endDate);
+
+  const summary = {
+    total: dateScoped.length,
+    submitted: dateScoped.filter((t) => t.taskApprovalStatus === 'submitted').length,
+    underReview: dateScoped.filter((t) => t.taskApprovalStatus === 'under_review').length,
+    revisionRequired: dateScoped.filter((t) => t.taskApprovalStatus === 'revision_required').length,
+    approved: dateScoped.filter((t) => t.taskApprovalStatus === 'approved').length,
+    rejected: dateScoped.filter((t) => t.taskApprovalStatus === 'rejected').length,
+  };
+
+  let filtered = dateScoped;
+  if (query.approvalStatus && query.approvalStatus !== 'all') {
+    filtered = filtered.filter((t) => t.taskApprovalStatus === query.approvalStatus);
+  }
+  if (query.clientId && query.clientId !== 'all') {
+    filtered = filtered.filter(
+      (t) => t.clientId && String(t.clientId._id || t.clientId) === String(query.clientId)
+    );
+  }
+  if (query.assignedTo && query.assignedTo !== 'all') {
+    filtered = filtered.filter(
+      (t) => t.assignedTo && String(t.assignedTo._id || t.assignedTo) === String(query.assignedTo)
+    );
+  }
+  if (query.search) {
+    const q = String(query.search).toLowerCase();
+    filtered = filtered.filter(
+      (t) =>
+        (t.title || '').toLowerCase().includes(q) ||
+        (t.clientId?.companyName || t.clientId?.name || '').toLowerCase().includes(q) ||
+        (t.assignedTo?.name || '').toLowerCase().includes(q)
+    );
+  }
+
+  return {
+    summary,
+    tasks: filtered,
+    clients: clients.map((c) => ({ _id: c._id, name: c.name, companyName: c.companyName })),
+    employees,
+  };
+};
+
+/**
+ * Immutable Approval Audit Trail & Submission Versions for a specific task.
+ */
+const getTaskApprovalHistory = async (postId, user) => {
+  const post = await Post.findOne({ _id: postId, agencyId: user.agencyId })
+    .populate('submissions.submittedBy', 'name email role')
+    .lean();
+
+  if (!post) throw new ApiError('Task/post not found', 404);
+
+  if (
+    !isManagementRole(user.role) &&
+    (!post.assignedTo || post.assignedTo.toString() !== user._id.toString())
+  ) {
+    throw new ApiError('Unauthorized to view this task approval history', 403);
+  }
+
+  if (user.role === ROLES.MANAGER) {
+    const assignedClient = post.clientId
+      ? await Client.findOne({
+          _id: post.clientId,
+          agencyId: user.agencyId,
+          assignedMembers: user._id,
+        })
+          .select('_id')
+          .lean()
+      : null;
+    if (!assignedClient) {
+      throw new ApiError('Managers can only view approval history for their assigned clients', 403);
+    }
+  }
+
+  const logs = await TaskApprovalLog.find({ agencyId: user.agencyId, postId })
+    .populate('managerId', 'name email role')
+    .populate('employeeId', 'name email role')
+    .sort('-createdAt')
+    .lean();
+
+  return {
+    postId: post._id,
+    title: post.title,
+    ...deriveTaskStatuses(post),
+    submissions: [...(post.submissions || [])].sort((a, b) => b.version - a.version),
+    logs,
+  };
+};
+
 module.exports = {
   getMyWorkspaceTasks,
   updateTaskWork,
@@ -1314,6 +1649,8 @@ module.exports = {
   reviewTaskWork,
   reassignTask,
   getTaskHistory,
+  getTaskApprovals,
+  getTaskApprovalHistory,
   getEmployeeHistory,
   getLiveActivityFeed,
 };

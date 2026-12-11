@@ -419,6 +419,30 @@ export default function SettingsPage() {
     },
   });
 
+  const toggleTaskApprovalMutation = useMutation({
+    mutationFn: async (enabled: boolean) => {
+      const res = await api.put('/agency', { taskApprovalEnabled: enabled });
+      return res.data;
+    },
+    onSuccess: (res, enabled) => {
+      const updated = res?.data ?? res;
+      if (updated) {
+        queryClient.setQueryData(['agency'], updated);
+      }
+      queryClient.setQueryData(['agency', 'features'], { taskApprovalEnabled: enabled });
+      queryClient.invalidateQueries({ queryKey: ['agency'] });
+      queryClient.invalidateQueries({ queryKey: ['work'] });
+      toast.success(
+        enabled
+          ? 'Task Approval workflow turned ON'
+          : 'Task Approval workflow turned OFF'
+      );
+    },
+    onError: (error) => {
+      toast.error(getErrorMessage(error, 'Failed to update Task Approval setting'));
+    },
+  });
+
   const agency = agencyQuery.data;
   const planConfig = agency?.subscriptionPlan
     ? PLAN_CONFIG[agency.subscriptionPlan]
@@ -968,6 +992,57 @@ export default function SettingsPage() {
                     </div>
                   )}
                 </form>
+              </CardContent>
+            </Card>
+          )}
+
+          {canEditAgency && !agencyQuery.isLoading && !agencyQuery.isError && (
+            <Card className="border-slate-200/80 shadow-xs">
+              <CardHeader>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <CardTitle className="text-base">Task Approval Workflow</CardTitle>
+                    <CardDescription>
+                      Control whether Task Approvals, Submissions, and Manager Reviews are enabled across your agency workspace.
+                    </CardDescription>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'rounded-full px-2.5 py-0.5 text-xs font-semibold',
+                      agency?.taskApprovalEnabled
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        : 'border-slate-200 bg-slate-100 text-slate-600'
+                    )}
+                  >
+                    {agency?.taskApprovalEnabled ? 'ON' : 'OFF'}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-slate-500">
+                  When turned <strong>OFF</strong>, Task Approvals and Review actions are hidden from Managers, Admins, and Employees. Turn <strong>ON</strong> whenever your agency needs formal task review &amp; approval.
+                </p>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(agency?.taskApprovalEnabled)}
+                  disabled={toggleTaskApprovalMutation.isPending}
+                  onClick={() =>
+                    toggleTaskApprovalMutation.mutate(!Boolean(agency?.taskApprovalEnabled))
+                  }
+                  className={cn(
+                    'relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/30 disabled:opacity-50',
+                    agency?.taskApprovalEnabled ? 'bg-emerald-600' : 'bg-slate-300'
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform',
+                      agency?.taskApprovalEnabled ? 'translate-x-5' : 'translate-x-0.5'
+                    )}
+                  />
+                </button>
               </CardContent>
             </Card>
           )}

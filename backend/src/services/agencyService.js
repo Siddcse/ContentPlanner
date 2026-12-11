@@ -9,6 +9,7 @@ const ALLOWED_AGENCY_FIELDS = [
   'description',
   'address',
   'logo',
+  'taskApprovalEnabled',
 ];
 
 /**
@@ -47,7 +48,21 @@ const updateAgency = async (agencyId, data = {}) => {
   return agency;
 };
 
+/**
+ * Get agency feature flags accessible to all agency roles.
+ */
+const getAgencyFeatures = async (agencyId) => {
+  const agency = await Agency.findById(agencyId).select('taskApprovalEnabled').lean();
+  if (!agency) {
+    throw new ApiError('Agency not found', 404);
+  }
+  return {
+    taskApprovalEnabled: Boolean(agency.taskApprovalEnabled),
+  };
+};
+
 module.exports = {
   getAgency,
   updateAgency,
+  getAgencyFeatures,
 };

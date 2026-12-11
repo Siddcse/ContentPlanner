@@ -31,6 +31,14 @@ export type WorkStatus =
   | 'approved'
   | 'changes_requested'
   | 'rejected';
+export type ExecutionStatus = 'pending' | 'in_progress' | 'completed';
+export type TaskApprovalStatus =
+  | 'not_submitted'
+  | 'submitted'
+  | 'under_review'
+  | 'revision_required'
+  | 'approved'
+  | 'rejected';
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
 
 export interface User {
@@ -58,6 +66,7 @@ export interface Agency {
   logo?: string;
   subscriptionPlan: SubscriptionPlan;
   status: 'active' | 'inactive' | 'suspended';
+  taskApprovalEnabled?: boolean;
   createdAt: string;
 }
 
@@ -140,6 +149,11 @@ export interface Post {
   cta?: string;
   weekLabel?: string;
   workStatus?: WorkStatus;
+  executionStatus?: ExecutionStatus;
+  taskApprovalStatus?: TaskApprovalStatus;
+  publishingStatus?: string;
+  submissionVersion?: number;
+  submissions?: TaskSubmissionVersion[];
   workNotes?: string;
   submittedAt?: string;
   reviewedAt?: string;
@@ -162,6 +176,44 @@ export interface Post {
   }>;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface TaskSubmissionVersion {
+  _id?: string;
+  version: number;
+  submittedBy?: string | User;
+  submittedAt: string;
+  notes?: string;
+  contentCopy?: string;
+  media?: Array<{
+    url?: string;
+    publicId?: string;
+    type?: string;
+    thumbnail?: string;
+    fileName?: string;
+  }>;
+}
+
+export interface TaskApprovalLogItem {
+  _id: string;
+  agencyId: string;
+  clientId?: string;
+  postId: string;
+  employeeId?: string | User;
+  managerId?: string | User;
+  decision:
+    | 'submitted'
+    | 'resubmitted'
+    | 'under_review'
+    | 'approved'
+    | 'revision_required'
+    | 'rejected';
+  feedback?: string;
+  checklist?: Array<{ label: string; checked: boolean }>;
+  submissionVersion: number;
+  previousStatus: string;
+  newStatus: string;
+  createdAt: string;
 }
 
 export interface WorkSession {

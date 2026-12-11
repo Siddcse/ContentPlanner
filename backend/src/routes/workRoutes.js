@@ -40,7 +40,19 @@ router.get(
   workController.getTaskHistory
 );
 
-// Management Work Monitoring routes
+router.get(
+  '/tasks/:postId/approval-history',
+  authorize(...AGENCY_ROLES),
+  workController.getTaskApprovalHistory
+);
+
+// Management Work Monitoring & Task Approvals routes
+router.get(
+  '/approvals',
+  authorize(...MANAGEMENT_ROLES),
+  workController.getTaskApprovals
+);
+
 router.get(
   '/monitoring',
   authorize(...MANAGEMENT_ROLES),

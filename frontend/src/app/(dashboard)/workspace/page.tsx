@@ -22,15 +22,18 @@ import {
 } from 'lucide-react';
 import { workApi } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
+import { useAgencyFeatures } from '@/hooks/useAgencyFeatures';
 import { isManager } from '@/utils/permissions';
 import { ManagerWorkspaceView } from '@/components/workspace/ManagerWorkspaceView';
 import {
   WorkspaceTaskCard,
   type WorkspaceTaskItem,
 } from '@/components/workspace/WorkspaceTaskCard';
+import { TaskSubmitModal } from '@/components/workspace/TaskSubmitModal';
+import { TaskApprovalHistoryModal } from '@/components/workspace/TaskApprovalHistoryModal';
 import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
 import { PostsDateFilter } from '@/components/posts/PostsDateFilter';
-import type { Client, ContentImportBatch } from '@/types';
+import type { Client, ContentImportBatch, ExecutionStatus } from '@/types';
 import { extractErrorMessage } from '@/components/posts/postHelpers';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -58,6 +61,7 @@ export default function WorkspacePage() {
 
 function EmployeeWorkspaceView() {
   const queryClient = useQueryClient();
+  const { taskApprovalEnabled } = useAgencyFeatures();
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
 
   const [dateFilterOpen, setDateFilterOpen] = useState(false);
@@ -80,6 +84,8 @@ function EmployeeWorkspaceView() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
+  const [submitTask, setSubmitTask] = useState<WorkspaceTaskItem | null>(null);
+  const [historyTask, setHistoryTask] = useState<WorkspaceTaskItem | null>(null);
 
   const applySingleDay = (
     dateObj: Date,
@@ -181,19 +187,16 @@ function EmployeeWorkspaceView() {
   const statusMutation = useMutation({
     mutationFn: ({
       postId,
-      workStatus,
+      executionStatus,
       comment,
     }: {
       postId: string;
-      workStatus: string;
+      executionStatus: ExecutionStatus;
       comment: string;
-    }) => workApi.updateTaskStatus(postId, { workStatus, comment }),
+    }) => workApi.updateTaskStatus(postId, { executionStatus, comment }),
     onSuccess: (_res, vars) => {
-      const label =
-        vars.workStatus === 'approved'
-          ? 'Completed'
-          : vars.workStatus.replace('_', ' ');
-      toast.success(`Status updated to ${label}`);
+      const label = vars.executionStatus.replace('_', ' ');
+      toast.success(`Execution status updated to ${label}`);
       queryClient.invalidateQueries({ queryKey: ['work'] });
       queryClient.invalidateQueries({ queryKey: ['posts'] });
     },
@@ -208,7 +211,12 @@ function EmployeeWorkspaceView() {
     total: 0,
     pending: 0,
     inProgress: 0,
+    executionCompleted: 0,
+    submitted: 0,
+    underReview: 0,
+    revisionRequired: 0,
     approved: 0,
+    rejected: 0,
     overdue: 0,
   };
 
@@ -266,8 +274,8 @@ function EmployeeWorkspaceView() {
         </div>
       </div>
 
-      {/* 5-Card KPI Strip (Matching Manager Workspace) */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      {/* 6-Card KPI Strip */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {[
           {
             key: 'all',
@@ -297,13 +305,22 @@ function EmployeeWorkspaceView() {
             valueClass: 'text-blue-700',
           },
           {
-            key: 'approved',
+            key: 'execution_completed',
             label: 'Completed',
-            value: stats.approved,
+            value: stats.executionCompleted ?? stats.approved,
             cardClass: 'border-emerald-200 bg-emerald-50/40 hover:border-emerald-300',
             activeClass: 'ring-2 ring-emerald-500',
             labelClass: 'text-emerald-700',
             valueClass: 'text-emerald-700',
+          },
+          {
+            key: 'revision_required',
+            label: 'Revision Required',
+            value: stats.revisionRequired ?? 0,
+            cardClass: 'border-orange-200 bg-orange-50/40 hover:border-orange-300',
+            activeClass: 'ring-2 ring-orange-500',
+            labelClass: 'text-orange-700',
+            valueClass: 'text-orange-700',
           },
           {
             key: 'overdue',
@@ -445,20 +462,23 @@ function EmployeeWorkspaceView() {
               />
             </div>
             <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'all')}>
-              <SelectTrigger className="h-9 w-full shrink-0 sm:w-[160px]">
+              <SelectTrigger className="h-9 w-full shrink-0 sm:w-[170px]">
                 <SelectValue className="capitalize">
                   {statusFilter === 'all'
                     ? 'All Statuses'
-                    : statusFilter === 'approved'
+                    : statusFilter === 'execution_completed' || statusFilter === 'approved'
                       ? 'Completed'
-                      : statusFilter.replace('_', ' ')}
+                      : statusFilter === 'revision_required'
+                        ? 'Revision Required'
+                        : statusFilter.replace('_', ' ')}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Statuses</SelectItem>
                 <SelectItem value="pending">Pending</SelectItem>
                 <SelectItem value="in_progress">In Progress</SelectItem>
-                <SelectItem value="approved">Completed</SelectItem>
+                <SelectItem value="execution_completed">Completed</SelectItem>
+                <SelectItem value="revision_required">Revision Required</SelectItem>
                 <SelectItem value="overdue">Overdue</SelectItem>
               </SelectContent>
             </Select>
@@ -487,23 +507,29 @@ function EmployeeWorkspaceView() {
               task={task}
               isExpanded={Boolean(expandedCards[task._id])}
               onToggleExpand={() => toggleExpandCard(task._id)}
+              showApprovalWorkflow={taskApprovalEnabled}
               isStatusPending={statusMutation.isPending}
-              onStatusChange={(workStatus) => {
-                const commentMap = {
-                  pending: 'Marked Pending by Employee',
-                  in_progress: 'Marked In Progress by Employee',
-                  approved: 'Marked Complete by Employee',
+              onExecutionStatusChange={(executionStatus) => {
+                const commentMap: Record<ExecutionStatus, string> = {
+                  pending: 'Marked Execution Pending by Employee',
+                  in_progress: 'Marked Execution In Progress by Employee',
+                  completed: 'Marked Execution Completed by Employee',
                 };
                 statusMutation.mutate({
                   postId: task._id,
-                  workStatus,
-                  comment: commentMap[workStatus],
+                  executionStatus,
+                  comment: commentMap[executionStatus],
                 });
               }}
+              onSubmitWork={taskApprovalEnabled ? () => setSubmitTask(task) : undefined}
+              onViewApprovalHistory={taskApprovalEnabled ? () => setHistoryTask(task) : undefined}
             />
           ))}
         </div>
       )}
+
+      <TaskSubmitModal task={submitTask} onClose={() => setSubmitTask(null)} />
+      <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
     </div>
   );
 }

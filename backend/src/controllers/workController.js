@@ -105,6 +105,24 @@ exports.controlTimer = catchAsync(async (req, res) => {
   });
 });
 
+exports.getTaskApprovalHistory = catchAsync(async (req, res) => {
+  const data = await workService.getTaskApprovalHistory(req.params.postId, req.user);
+
+  res.status(200).json({
+    success: true,
+    data,
+  });
+});
+
+exports.getTaskApprovals = catchAsync(async (req, res) => {
+  const data = await workService.getTaskApprovals(req.user, req.query);
+
+  res.status(200).json({
+    success: true,
+    data,
+  });
+});
+
 exports.getLiveFeed = catchAsync(async (req, res) => {
   const feed = await workService.getLiveActivityFeed(
     req.user.agencyId,

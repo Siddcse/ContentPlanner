@@ -42,6 +42,7 @@ const WorkActivitySchema = new mongoose.Schema(
         'plan_updated',
         'published',
         'submitted',
+        'under_review',
         'approved',
         'changes_requested',
         'rejected',

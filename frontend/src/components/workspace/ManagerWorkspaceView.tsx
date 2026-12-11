@@ -18,23 +18,28 @@ import {
   Activity,
   Briefcase,
   CalendarDays,
+  ClipboardCheck,
   Search,
 } from 'lucide-react';
 import { workApi } from '@/services/api';
 import type {
   Client,
   ContentImportBatch,
+  ExecutionStatus,
   Post,
   User,
   WorkActivity,
 } from '@/types';
 import { extractErrorMessage } from '@/components/posts/postHelpers';
+import { useAgencyFeatures } from '@/hooks/useAgencyFeatures';
 import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
 import { PostsDateFilter } from '@/components/posts/PostsDateFilter';
 import {
   WorkspaceTaskCard,
+  type WorkspaceTaskItem,
   formatWorkspaceDeadline,
 } from '@/components/workspace/WorkspaceTaskCard';
+import { TaskApprovalHistoryModal } from '@/components/workspace/TaskApprovalHistoryModal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -124,6 +129,7 @@ function formatDateTimeSafe(dateStr?: string | null) {
 
 export function ManagerWorkspaceView() {
   const queryClient = useQueryClient();
+  const { taskApprovalEnabled } = useAgencyFeatures();
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
 
   const [dateFilterOpen, setDateFilterOpen] = useState(false);
@@ -148,6 +154,7 @@ export function ManagerWorkspaceView() {
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
 
   const [selectedTask, setSelectedTask] = useState<PlannerTask | null>(null);
+  const [historyTask, setHistoryTask] = useState<WorkspaceTaskItem | null>(null);
   const [reviewActionIntent, setReviewActionIntent] = useState<
     'request_changes' | 'reject' | null
   >(null);
@@ -258,20 +265,20 @@ export function ManagerWorkspaceView() {
   const statusMutation = useMutation({
     mutationFn: ({
       postId,
-      workStatus,
+      executionStatus,
       comment,
     }: {
       postId: string;
-      workStatus: string;
+      executionStatus: ExecutionStatus;
       comment: string;
-    }) => workApi.updateTaskStatus(postId, { workStatus, comment }),
+    }) => workApi.updateTaskStatus(postId, { executionStatus, comment }),
     onSuccess: (_res, vars) => {
-      toast.success(`Status updated to ${vars.workStatus.replace('_', ' ')}`);
+      toast.success(`Execution status updated to ${vars.executionStatus.replace('_', ' ')}`);
       queryClient.invalidateQueries({ queryKey: ['work'] });
       queryClient.invalidateQueries({ queryKey: ['posts'] });
       if (selectedTask && selectedTask._id === vars.postId) {
         setSelectedTask((prev) =>
-          prev ? { ...prev, workStatus: vars.workStatus as PlannerTask['workStatus'] } : null
+          prev ? { ...prev, executionStatus: vars.executionStatus } : null
         );
       }
     },
@@ -285,11 +292,12 @@ export function ManagerWorkspaceView() {
       feedback,
     }: {
       postId: string;
-      action: 'approve' | 'reject' | 'request_changes';
+      action: 'under_review' | 'approve' | 'reject' | 'request_changes';
       feedback?: string;
     }) => workApi.reviewTask(postId, { action, feedback }),
     onSuccess: (_res, vars) => {
       const msgMap = {
+        under_review: 'Task marked Under Review',
         approve: 'Task approved',
         request_changes: 'Changes requested and employee notified',
         reject: 'Task rejected with reason recorded',
@@ -415,15 +423,27 @@ export function ManagerWorkspaceView() {
             <CalendarDays className="h-4 w-4 text-blue-600" />
             Showing scheduled work for <strong className="text-slate-800">{selectedDateDisplay}</strong>
           </p>
-        </div>
+          <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
+    </div>
 
-        <Link href="/monitoring">
-          <Button variant="outline" size="sm" className="gap-1.5">
-            <Activity className="h-4 w-4 text-blue-600" />
-            Work Monitoring
-          </Button>
-        </Link>
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {taskApprovalEnabled && (
+            <Link href="/task-approvals">
+              <Button variant="outline" size="sm" className="gap-1.5">
+                <ClipboardCheck className="h-4 w-4 text-indigo-600" />
+                Task Approvals
+              </Button>
+            </Link>
+          )}
+          <Link href="/monitoring">
+            <Button variant="outline" size="sm" className="gap-1.5">
+              <Activity className="h-4 w-4 text-blue-600" />
+              Work Monitoring
+            </Button>
+          </Link>
+        </div>
+        <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
+    </div>
 
       {/* KPI Strip for Selected Date */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -504,7 +524,8 @@ export function ManagerWorkspaceView() {
             </Card>
           );
         })}
-      </div>
+        <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
+    </div>
 
       {/* Date & Search Filter Bar */}
       <Card className="border-slate-200 shadow-2xs">
@@ -517,7 +538,8 @@ export function ManagerWorkspaceView() {
               placeholder="Search tasks, clients, or employees..."
               className="h-9 pl-9"
             />
-          </div>
+            <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
+    </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <ClientFilterSelect
@@ -545,7 +567,8 @@ export function ManagerWorkspaceView() {
                 onSelectCustomMonthYear={handleSelectCustomMonthYear}
                 onSelectCustomRange={handleSelectCustomRange}
               />
-            </div>
+              <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
+    </div>
 
             <Select
               value={statusFilter}
@@ -568,7 +591,8 @@ export function ManagerWorkspaceView() {
                 <SelectItem value="overdue">Overdue</SelectItem>
               </SelectContent>
             </Select>
-          </div>
+            <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
+    </div>
         </CardContent>
       </Card>
 
@@ -578,7 +602,8 @@ export function ManagerWorkspaceView() {
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-[74px] w-full rounded-xl" />
           ))}
-        </div>
+          <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
+    </div>
       ) : filteredTasks.length === 0 ? (
         <Card className="border-slate-200">
           <CardContent className="py-12 text-center text-sm text-slate-500">
@@ -594,22 +619,21 @@ export function ManagerWorkspaceView() {
               isExpanded={Boolean(expandedCards[task._id])}
               onToggleExpand={() => toggleExpandCard(task._id)}
               showAssignee
-              isStatusPending={statusMutation.isPending || reviewMutation.isPending}
-              onStatusChange={(workStatus) => {
-                const commentMap = {
-                  pending: 'Marked Pending by Manager',
-                  in_progress: 'Marked In Progress by Manager',
-                  approved: 'Marked Complete by Manager',
-                };
-                statusMutation.mutate({
+              showApprovalWorkflow={taskApprovalEnabled}
+              canReview={taskApprovalEnabled}
+              isReviewPending={reviewMutation.isPending}
+              onReviewAction={(action, feedback) =>
+                reviewMutation.mutate({
                   postId: task._id,
-                  workStatus,
-                  comment: commentMap[workStatus],
-                });
-              }}
+                  action,
+                  feedback,
+                })
+              }
+              onViewApprovalHistory={() => setHistoryTask(task)}
             />
           ))}
-        </div>
+          <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
+    </div>
       )}
 
       {/* Task Detail, Employee Update & Review Modal */}
@@ -644,7 +668,8 @@ export function ManagerWorkspaceView() {
                   {selectedTask.isOverdue && (
                     <Badge className="bg-rose-100 text-rose-700">Overdue</Badge>
                   )}
-                </div>
+                  <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
+    </div>
                 <DialogTitle className="mt-1">{selectedTask.title}</DialogTitle>
                 <DialogDescription>
                   Assigned to: {selectedTask.assignedTo?.name || 'Unassigned'} • Deadline:{' '}
@@ -665,7 +690,8 @@ export function ManagerWorkspaceView() {
                     <p className="mt-0.5 font-medium capitalize text-slate-900">
                       {selectedTask.contentFormat || selectedTask.postType}
                     </p>
-                  </div>
+                    <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
+    </div>
                   <div>
                     <span className="text-slate-500">Platforms</span>
                     <p className="mt-0.5 font-medium capitalize text-slate-900">
@@ -673,14 +699,17 @@ export function ManagerWorkspaceView() {
                         ? selectedTask.platforms.join(', ')
                         : '—'}
                     </p>
-                  </div>
+                    <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
+    </div>
                   <div>
                     <span className="text-slate-500">Content Plan</span>
                     <p className="mt-0.5 truncate font-medium text-slate-900">
                       {selectedTask.importBatchId?.campaignName || '—'}
                     </p>
-                  </div>
-                </div>
+                    <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
+    </div>
+                  <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
+    </div>
 
                 {/* Brief */}
                 {(selectedTask.description ||
@@ -717,7 +746,8 @@ export function ManagerWorkspaceView() {
                         {selectedTask.notes}
                       </p>
                     )}
-                  </div>
+                    <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
+    </div>
                 )}
 
                 {/* Caption / Copy */}
@@ -731,9 +761,12 @@ export function ManagerWorkspaceView() {
                         ? Object.values(selectedTask.captions)[0]
                         : '') ||
                       'No caption provided yet.'}
-                  </div>
-                </div>
-              </div>
+                    <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
+    </div>
+                  <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
+    </div>
+                <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
+    </div>
 
               <DialogFooter>
                 <Button
@@ -752,6 +785,7 @@ export function ManagerWorkspaceView() {
           )}
         </DialogContent>
       </Dialog>
+      <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
     </div>
   );
 }
