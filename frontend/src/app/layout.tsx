@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   description: "Multi-tenant SaaS social media content planner for agencies and clients",
   icons: {
     icon: "/kvt-logo.jpg",
+    shortcut: "/kvt-logo.jpg",
+    apple: "/kvt-logo.jpg",
   },
 };
 
