@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  Workflow,
   LayoutDashboard,
   Users,
   Share2,
@@ -26,6 +25,7 @@ import { getRoleLabel } from '@/utils/permissions';
 import { useAuthStore } from '@/store/authStore';
 import { useAgencyFeatures } from '@/hooks/useAgencyFeatures';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { KvtLogo } from '@/components/common/KvtLogo';
 import {
   Tooltip,
   TooltipContent,
@@ -127,7 +127,7 @@ export function Sidebar({
   onCloseMobile,
   items = DEFAULT_NAV_ITEMS,
   accent = 'indigo',
-  brandTitle = 'SocialFlow',
+  brandTitle = 'KVT Planner',
   brandSubtitle,
 }: SidebarProps) {
   const pathname = usePathname();
@@ -226,15 +226,8 @@ export function Sidebar({
               compact && 'justify-center'
             )}
           >
-            <div
-              className={cn(
-                'relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white ring-1 ring-inset ring-white/15 shadow-[0_2px_6px_rgba(15,23,42,0.16),inset_0_1px_0_rgba(255,255,255,0.22)] transition-transform duration-200 group-hover:scale-[1.02]',
-                isTeal
-                  ? 'bg-gradient-to-br from-slate-900 via-teal-900 to-teal-600'
-                  : 'bg-gradient-to-br from-slate-900 via-blue-950 to-blue-600'
-              )}
-            >
-              <Workflow className="h-[18px] w-[18px]" />
+            <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white shadow-xs transition-transform duration-200 group-hover:scale-[1.02]">
+              <KvtLogo className="h-7 w-7" />
             </div>
 
             {!compact && (

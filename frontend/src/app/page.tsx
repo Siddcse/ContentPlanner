@@ -12,7 +12,6 @@ import {
   ChevronRight,
   Clock,
   FileUp,
-  Layers,
   MessageSquare,
   PenSquare,
   Send,
@@ -20,6 +19,7 @@ import {
   TrendingUp,
   UserPlus,
 } from 'lucide-react';
+import { KvtLogo } from '@/components/common/KvtLogo';
 import { useAuthStore } from '@/store/authStore';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from 'cn';
@@ -121,11 +121,11 @@ export default function HomePage() {
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-slate-950 text-white shadow-sm ring-1 ring-slate-900/10">
-              <Layers className="size-4 text-blue-400" />
+            <span className="flex size-9 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
+              <KvtLogo className="size-6" />
             </span>
             <span className="text-[17px] font-semibold tracking-tight text-slate-950">
-              SocialFlow
+              KVT Planner
             </span>
           </Link>
 
@@ -197,7 +197,7 @@ export default function HomePage() {
               </h1>
 
               <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
-                SocialFlow brings your agency strategists, designers, and clients into one
+                KVT Planner brings your agency strategists, designers, and clients into one
                 purpose-built operating system—from multi-channel drafting to one-click
                 approvals and scheduled publishing.
               </p>
@@ -585,10 +585,10 @@ export default function HomePage() {
       <footer className="border-t border-slate-200/80 bg-white py-7">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-xs text-slate-500 sm:flex-row sm:px-6">
           <div className="flex items-center gap-2">
-            <span className="flex size-5 items-center justify-center rounded-md bg-slate-950 text-white">
-              <Layers className="size-3 text-blue-400" />
+            <span className="flex size-5 items-center justify-center rounded-md bg-white ring-1 ring-slate-200">
+              <KvtLogo className="size-4" />
             </span>
-            <span>&copy; 2026 SocialFlow. All rights reserved.</span>
+            <span>&copy; 2026 KVT Planner. All rights reserved.</span>
           </div>
           <div className="flex items-center gap-5 font-medium">
             <Link href="/login" className="transition-colors hover:text-slate-900">

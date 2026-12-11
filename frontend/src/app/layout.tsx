@@ -3,7 +3,7 @@ import "./globals.css";
 import { Providers } from "@/lib/providers";
 
 export const metadata: Metadata = {
-  title: "SocialFlow — Agency Social Media Content Planner",
+  title: "KVT Planner — Agency Social Media Content Planner",
   description: "Multi-tenant SaaS social media content planner for agencies and clients",
 };
 

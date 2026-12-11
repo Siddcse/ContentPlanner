@@ -425,7 +425,7 @@ export function TopNav({
                 <div className="flex flex-col space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <p className="truncate text-sm font-semibold text-slate-900">
-                      {user?.name || 'SocialFlow User'}
+                      {user?.name || 'KVT Planner User'}
                     </p>
                     <span className="shrink-0 rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">
                       {roleLabel}

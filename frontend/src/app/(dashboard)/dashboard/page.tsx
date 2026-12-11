@@ -292,7 +292,7 @@ export default function AgencyDashboardPage() {
           Unable to load dashboard data
         </h2>
         <p className="mt-1 max-w-md text-sm text-slate-600">
-          There was a problem connecting to the SocialFlow server. Please check your
+          There was a problem connecting to the KVT Planner server. Please check your
           connection and try again.
         </p>
         <Button onClick={handleRetry} className="mt-4 gap-2" variant="outline">

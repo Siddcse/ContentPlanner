@@ -66,7 +66,7 @@ export default function LoginPage() {
           Welcome back
         </h1>
         <p className="text-sm text-slate-500">
-          Sign in to your SocialFlow agency or client workspace.
+          Sign in to your KVT Planner agency or client workspace.
         </p>
       </div>
 
@@ -157,7 +157,7 @@ export default function LoginPage() {
           <div className="w-full border-t border-slate-200/80" />
         </div>
         <div className="relative flex justify-center text-xs">
-          <span className="bg-white px-3 text-slate-400">New to SocialFlow?</span>
+          <span className="bg-white px-3 text-slate-400">New to KVT Planner?</span>
         </div>
       </div>
 

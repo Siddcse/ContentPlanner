@@ -2,7 +2,8 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Layers } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import { KvtLogo } from '@/components/common/KvtLogo';
 
 export interface AuthLayoutProps {
   children: React.ReactNode;
@@ -32,11 +33,11 @@ export function AuthLayout({ children }: AuthLayoutProps) {
             href="/"
             className="inline-flex items-center gap-3 transition-opacity hover:opacity-90"
           >
-            <span className="flex size-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm ring-1 ring-white/15">
-              <Layers className="size-4" />
+            <span className="flex size-9 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-white/15">
+              <KvtLogo className="size-6" />
             </span>
             <span className="text-base font-semibold tracking-tight text-white">
-              SocialFlow
+              KVT Planner
             </span>
           </Link>
         </div>
@@ -80,11 +81,11 @@ export function AuthLayout({ children }: AuthLayoutProps) {
             href="/"
             className="inline-flex items-center gap-2.5 lg:invisible lg:pointer-events-none"
           >
-            <span className="flex size-9 items-center justify-center rounded-xl bg-slate-950 text-white shadow-sm ring-1 ring-slate-900/10">
-              <Layers className="size-4 text-blue-400" />
+            <span className="flex size-9 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
+              <KvtLogo className="size-6" />
             </span>
             <span className="text-base font-semibold tracking-tight text-slate-900">
-              SocialFlow
+              KVT Planner
             </span>
           </Link>
 
@@ -104,7 +105,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
 
         {/* Subtle Footer */}
         <div className="flex items-center justify-between border-t border-slate-100 pt-5 text-xs text-slate-400">
-          <span>&copy; 2026 SocialFlow</span>
+          <span>&copy; 2026 KVT Planner</span>
           <span>Multi-tenant agency workspace</span>
         </div>
       </main>

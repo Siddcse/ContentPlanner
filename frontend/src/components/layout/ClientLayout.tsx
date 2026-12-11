@@ -102,7 +102,7 @@ export function ClientLayout({ children }: ClientLayoutProps) {
         items={CLIENT_NAV_ITEMS}
         accent="teal"
         brandTitle={companyName}
-        brandSubtitle="SocialFlow Client Portal"
+        brandSubtitle="KVT Planner Client Portal"
       />
 
       <div
