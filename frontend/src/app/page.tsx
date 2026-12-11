@@ -121,9 +121,7 @@ export default function HomePage() {
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
-              <KvtLogo className="size-6" />
-            </span>
+            <KvtLogo className="size-8" />
             <span className="text-[17px] font-semibold tracking-tight text-slate-950">
               KVT Planner
             </span>
@@ -585,9 +583,7 @@ export default function HomePage() {
       <footer className="border-t border-slate-200/80 bg-white py-7">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-xs text-slate-500 sm:flex-row sm:px-6">
           <div className="flex items-center gap-2">
-            <span className="flex size-5 items-center justify-center rounded-md bg-white ring-1 ring-slate-200">
-              <KvtLogo className="size-4" />
-            </span>
+            <KvtLogo className="size-5" />
             <span>&copy; 2026 KVT Planner. All rights reserved.</span>
           </div>
           <div className="flex items-center gap-5 font-medium">

@@ -226,9 +226,7 @@ export function Sidebar({
               compact && 'justify-center'
             )}
           >
-            <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white shadow-xs transition-transform duration-200 group-hover:scale-[1.02]">
-              <KvtLogo className="h-7 w-7" />
-            </div>
+            <KvtLogo className="h-8 w-8 transition-transform duration-200 group-hover:scale-[1.03]" />
 
             {!compact && (
               <div className="flex min-w-0 flex-col">
