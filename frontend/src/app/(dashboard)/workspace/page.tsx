@@ -315,7 +315,7 @@ function EmployeeWorkspaceView() {
           },
           {
             key: 'revision_required',
-            label: 'Revision Required',
+            label: 'Change Required',
             value: stats.revisionRequired ?? 0,
             cardClass: 'border-orange-200 bg-orange-50/40 hover:border-orange-300',
             activeClass: 'ring-2 ring-orange-500',
@@ -469,7 +469,7 @@ function EmployeeWorkspaceView() {
                     : statusFilter === 'execution_completed' || statusFilter === 'approved'
                       ? 'Completed'
                       : statusFilter === 'revision_required'
-                        ? 'Revision Required'
+                        ? 'Change Required'
                         : statusFilter.replace('_', ' ')}
                 </SelectValue>
               </SelectTrigger>
@@ -478,7 +478,7 @@ function EmployeeWorkspaceView() {
                 <SelectItem value="pending">Pending</SelectItem>
                 <SelectItem value="in_progress">In Progress</SelectItem>
                 <SelectItem value="execution_completed">Completed</SelectItem>
-                <SelectItem value="revision_required">Revision Required</SelectItem>
+                <SelectItem value="revision_required">Change Required</SelectItem>
                 <SelectItem value="overdue">Overdue</SelectItem>
               </SelectContent>
             </Select>

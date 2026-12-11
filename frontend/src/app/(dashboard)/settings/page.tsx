@@ -21,6 +21,7 @@ import {
   MapPin,
   Phone,
   RefreshCw,
+  RotateCcw,
   Save,
   ShieldCheck,
   Trash2,
@@ -28,10 +29,10 @@ import {
   User as UserIcon,
 } from 'lucide-react';
 import api from '@/lib/axios';
-import { mediaApi } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
-import { canDeletePlans } from '@/utils/permissions';
-import type { Agency, SubscriptionPlan, User, UserRole } from '@/types';
+import { canDeletePlans, canPermanentDelete } from '@/utils/permissions';
+import { mediaApi, postsApi } from '@/services/api';
+import type { Agency, Post, SubscriptionPlan, User, UserRole } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -534,6 +535,38 @@ export default function SettingsPage() {
   });
 
   const agency = agencyQuery.data;
+  const canUseTrash = canDeletePlans(user?.role);
+  const canPurgeTrash = canPermanentDelete(user?.role);
+
+  const trashQuery = useQuery({
+    queryKey: ['posts', 'settings-trash'],
+    queryFn: () => postsApi.getPosts({ onlyDeleted: true, limit: 50 }),
+    enabled: Boolean(user?._id && canUseTrash),
+  });
+
+  const trashedPosts: Array<
+    Omit<Post, 'clientId'> & {
+      clientId?: string | { _id: string; name?: string; companyName?: string };
+    }
+  > = trashQuery.data?.data ?? [];
+
+  const restorePostMutation = useMutation({
+    mutationFn: (id: string) => postsApi.restorePosts([id]),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
+      toast.success('Post restored from Trash');
+    },
+    onError: (err) => toast.error(getErrorMessage(err, 'Failed to restore post')),
+  });
+
+  const permanentDeleteMutation = useMutation({
+    mutationFn: (id: string) => postsApi.permanentDeletePosts([id]),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
+      toast.success('Post permanently deleted');
+    },
+    onError: (err) => toast.error(getErrorMessage(err, 'Failed to permanently delete post')),
+  });
   const planConfig = agency?.subscriptionPlan
     ? PLAN_CONFIG[agency.subscriptionPlan]
     : PLAN_CONFIG.free;
@@ -544,62 +577,52 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-10">
       {/* Header */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Settings
-            </h1>
-            {roleBadge ? (
-              <Badge
-                variant="outline"
-                className={cn('gap-1.5 font-medium', roleBadge.className)}
-              >
-                <ShieldCheck className="h-3.5 w-3.5" />
-                {roleBadge.label}
-              </Badge>
-            ) : isAuthLoading ? (
-              <Skeleton className="h-6 w-28 rounded-full" />
-            ) : null}
-          </div>
-          <p className="mt-1 text-sm text-slate-500">
-            {isAgencyAdmin
-              ? 'Manage your personal profile, security credentials, and agency workspace.'
-              : 'Manage your personal profile and security credentials.'}
-          </p>
+      <div>
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Settings
+          </h1>
+          {roleBadge ? (
+            <Badge
+              variant="outline"
+              className={cn('gap-1.5 font-medium', roleBadge.className)}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {roleBadge.label}
+            </Badge>
+          ) : isAuthLoading ? (
+            <Skeleton className="h-6 w-28 rounded-full" />
+          ) : null}
         </div>
-        {canDeletePlans(user?.role) && (
-          <Link
-            href="/posts?view=trash"
-            className="inline-flex h-9 shrink-0 items-center gap-2 self-start rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50 sm:self-auto"
-          >
-            <Trash2 className="h-4 w-4 text-rose-600" />
-            Trash
-          </Link>
-        )}
+        <p className="mt-1 text-sm text-slate-500">
+          {isAgencyAdmin
+            ? 'Manage your personal profile, security credentials, trash, and agency workspace.'
+            : 'Manage your personal profile, security credentials, and trash.'}
+        </p>
       </div>
 
       {/* Tabs */}
       <Tabs defaultValue="profile" className="space-y-6">
-        {isAgencyAdmin ? (
-          <TabsList className="grid w-full max-w-sm grid-cols-2">
-            <TabsTrigger value="profile" className="gap-2">
-              <UserIcon className="h-4 w-4" />
-              My Profile
-            </TabsTrigger>
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 bg-slate-100 p-1 sm:w-fit">
+          <TabsTrigger value="profile" className="gap-2">
+            <UserIcon className="h-4 w-4" />
+            My Profile
+          </TabsTrigger>
+          <TabsTrigger value="security" className="gap-2">
+            <KeyRound className="h-4 w-4" />
+            Security Changes
+          </TabsTrigger>
+          <TabsTrigger value="trash" className="gap-2">
+            <Trash2 className="h-4 w-4" />
+            Trash
+          </TabsTrigger>
+          {isAgencyAdmin && (
             <TabsTrigger value="agency" className="gap-2">
               <Building2 className="h-4 w-4" />
               Agency Workspace
             </TabsTrigger>
-          </TabsList>
-        ) : (
-          <TabsList className="grid w-full max-w-[200px] grid-cols-1">
-            <TabsTrigger value="profile" className="gap-2">
-              <UserIcon className="h-4 w-4" />
-              My Profile
-            </TabsTrigger>
-          </TabsList>
-        )}
+          )}
+        </TabsList>
 
         {/* Tab 1: My Profile */}
         <TabsContent value="profile" className="space-y-6">
@@ -861,25 +884,29 @@ export default function SettingsPage() {
                   </form>
                 </CardContent>
               </Card>
+            </>
+          )}
+        </TabsContent>
 
-              {/* Change Password Card */}
-              <Card className="border-slate-200/80 shadow-xs">
-                <CardHeader>
-                  <div className="flex items-center gap-2">
-                    <KeyRound className="h-5 w-5 text-slate-600" />
-                    <CardTitle className="text-lg">Change Password</CardTitle>
-                  </div>
-                  <CardDescription>
-                    Keep your account secure with a strong password.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <form
-                    onSubmit={passwordForm.handleSubmit((values) =>
-                      updatePasswordMutation.mutate(values)
-                    )}
-                    className="max-w-md space-y-4"
-                  >
+        {/* Tab 2: Security Changes */}
+        <TabsContent value="security" className="space-y-6">
+          <Card className="border-slate-200/80 shadow-xs">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <KeyRound className="h-5 w-5 text-slate-600" />
+                <CardTitle className="text-lg">Change Password</CardTitle>
+              </div>
+              <CardDescription>
+                Keep your account secure with a strong password.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form
+                onSubmit={passwordForm.handleSubmit((values) =>
+                  updatePasswordMutation.mutate(values)
+                )}
+                className="max-w-md space-y-4"
+              >
                     <div className="space-y-2">
                       <Label htmlFor="current-password">Current Password</Label>
                       <div className="relative">
@@ -998,8 +1025,97 @@ export default function SettingsPage() {
                   </form>
                 </CardContent>
               </Card>
-            </>
-          )}
+        </TabsContent>
+
+        {/* Tab 3: Trash */}
+        <TabsContent value="trash" className="space-y-6">
+          <Card className="border-slate-200/80 shadow-xs">
+            <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Trash2 className="h-5 w-5 text-rose-600" />
+                  <CardTitle className="text-lg">Trash</CardTitle>
+                </div>
+                <CardDescription>
+                  Soft-deleted content plans can be restored or permanently removed (auto-purged after 30 days).
+                </CardDescription>
+              </div>
+              {canUseTrash && (
+                <Link href="/posts?view=trash">
+                  <Button variant="outline" size="sm">
+                    Open Full Trash View
+                  </Button>
+                </Link>
+              )}
+            </CardHeader>
+            <CardContent>
+              {!canUseTrash ? (
+                <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
+                  Only Managers and Admins can view and restore items in Trash.
+                </p>
+              ) : trashQuery.isLoading ? (
+                <div className="space-y-2">
+                  <Skeleton className="h-14 w-full rounded-lg" />
+                  <Skeleton className="h-14 w-full rounded-lg" />
+                </div>
+              ) : trashedPosts.length === 0 ? (
+                <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
+                  Trash is empty. Deleted content plans will appear here.
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                  {trashedPosts.map((item) => {
+                    const clientName =
+                      typeof item.clientId === 'object'
+                        ? item.clientId?.companyName || item.clientId?.name
+                        : '';
+                    return (
+                      <div
+                        key={item._id}
+                        className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-900">
+                            {item.title}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {clientName ? `${clientName} • ` : ''}
+                            {item.contentFormat || item.postType}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={restorePostMutation.isPending}
+                            onClick={() => restorePostMutation.mutate(item._id)}
+                            className="gap-1.5 text-xs"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5 text-blue-600" />
+                            Restore
+                          </Button>
+                          {canPurgeTrash && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={permanentDeleteMutation.isPending}
+                              onClick={() => permanentDeleteMutation.mutate(item._id)}
+                              className="gap-1.5 border-rose-200 text-xs text-rose-700 hover:bg-rose-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete Permanently
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* Tab 2: Agency Workspace (Admin Only) */}

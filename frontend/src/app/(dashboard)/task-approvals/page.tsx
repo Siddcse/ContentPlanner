@@ -257,7 +257,7 @@ export default function TaskApprovalsPage() {
     },
     {
       key: 'revision_required',
-      label: 'Revision Required',
+      label: 'Change Required',
       value: summary.revisionRequired,
       cardClass: 'border-orange-200 bg-orange-50/40 hover:border-orange-300',
       activeClass: 'ring-2 ring-orange-500',

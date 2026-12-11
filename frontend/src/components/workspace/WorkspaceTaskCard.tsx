@@ -91,7 +91,7 @@ const APPROVAL_STATUS_BADGE: Record<TaskApprovalStatus, { badge: string; dot: st
   revision_required: {
     badge: 'border-orange-200 bg-orange-50 text-orange-800',
     dot: 'bg-orange-500',
-    label: 'Revision Required',
+    label: 'Change Required',
   },
   approved: {
     badge: 'border-emerald-200 bg-emerald-50 text-emerald-700',
@@ -269,7 +269,7 @@ export function WorkspaceTaskCard({
                   )}
                 >
                   <span className={cn('h-1.5 w-1.5 rounded-full', execStyle.dot)} />
-                  Exec: {execStyle.label}
+                  {execStyle.label}
                 </Badge>
 
                 {showApprovalWorkflow && (
