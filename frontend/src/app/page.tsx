@@ -120,7 +120,7 @@ export default function HomePage() {
       {/* Sticky Glassmorphic Navbar */}
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight">
+          <Link href="/" className="flex items-center gap-1.5 font-semibold tracking-tight">
             <KvtLogo className="size-8" />
             <span className="text-[17px] font-semibold tracking-tight text-slate-950">
               KVT Planner
@@ -371,7 +371,7 @@ export default function HomePage() {
                     <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs lg:col-span-5">
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1.5">
                             <span className="flex size-7 items-center justify-center rounded-lg bg-blue-50 text-xs font-semibold text-blue-700 ring-1 ring-blue-200/70">
                               AS
                             </span>
@@ -582,7 +582,7 @@ export default function HomePage() {
       {/* Footer */}
       <footer className="border-t border-slate-200/80 bg-white py-7">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-xs text-slate-500 sm:flex-row sm:px-6">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <KvtLogo className="size-5" />
             <span>&copy; 2026 KVT Planner. All rights reserved.</span>
           </div>

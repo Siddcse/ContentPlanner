@@ -222,7 +222,7 @@ export function Sidebar({
             href={isTeal ? '/client-dashboard' : '/dashboard'}
             onClick={onCloseMobile}
             className={cn(
-              'group flex items-center gap-3 overflow-hidden rounded-lg focus:outline-none',
+              'group flex items-center gap-1.5 overflow-hidden rounded-lg focus:outline-none',
               compact && 'justify-center'
             )}
           >

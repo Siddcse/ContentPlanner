@@ -31,7 +31,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
         <div className="relative z-10">
           <Link
             href="/"
-            className="inline-flex items-center gap-3 transition-opacity hover:opacity-90"
+            className="inline-flex items-center gap-1.5 transition-opacity hover:opacity-90"
           >
             <KvtLogo className="size-8" />
             <span className="text-base font-semibold tracking-tight text-white">
@@ -77,7 +77,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
         <div className="flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-2.5 lg:invisible lg:pointer-events-none"
+            className="inline-flex items-center gap-1.5 lg:invisible lg:pointer-events-none"
           >
             <KvtLogo className="size-8" />
             <span className="text-base font-semibold tracking-tight text-slate-900">
