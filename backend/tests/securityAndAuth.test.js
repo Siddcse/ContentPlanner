@@ -416,4 +416,132 @@ describe('Security, Auth, RBAC & Multi-Tenancy Suite', () => {
       (err) => err.statusCode === 400 && /magic|declared media type/i.test(err.message)
     );
   });
+
+  it('clientService.uploadClientLogo rejects spoofed image magic bytes (400)', async () => {
+    await assert.rejects(
+      () =>
+        clientService.uploadClientLogo(
+          '507f1f77bcf86cd799439011',
+          {
+            originalname: 'fake.png',
+            mimetype: 'image/png',
+            buffer: Buffer.from('NOT_A_REAL_PNG'),
+          },
+          'agency-1'
+        ),
+      (err) => err.statusCode === 400 && /not a valid JPG, PNG or WebP/i.test(err.message)
+    );
+  });
+
+  it('clientService.uploadClientLogo stores valid PNG and deleteClientLogo clears it', async () => {
+    const origFindOneAndUpdate = Client.findOneAndUpdate;
+    const pngBuf = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
+    const calls = [];
+    Client.findOneAndUpdate = (filter, update) => {
+      calls.push({ filter, update });
+      return {
+        select: () => ({
+          populate: async () => ({
+            _id: filter._id,
+            agencyId: filter.agencyId,
+            logo: update.$set ? update.$set.logo : update.logo,
+          }),
+        }),
+      };
+    };
+
+    try {
+      const clientId = '507f1f77bcf86cd799439011';
+      const uploaded = await clientService.uploadClientLogo(
+        clientId,
+        { originalname: 'logo.png', mimetype: 'image/png', buffer: pngBuf },
+        'agency-1'
+      );
+      assert.equal(calls[0].update.logoMimeType, 'image/png');
+      assert.equal(Buffer.isBuffer(calls[0].update.logoData), true);
+      assert.match(uploaded.logo, new RegExp(`^/api/clients/${clientId}/logo\\?v=\\d+$`));
+
+      const deleted = await clientService.deleteClientLogo(clientId, 'agency-1');
+      assert.equal(deleted.logo, '');
+      assert.deepEqual(calls[1].update.$set, { logo: '' });
+      assert.deepEqual(calls[1].update.$unset, { logoData: '', logoMimeType: '' });
+    } finally {
+      Client.findOneAndUpdate = origFindOneAndUpdate;
+    }
+  });
+
+  it('authorize(...ADMIN_ROLES) allows super_admin and agency_admin but blocks manager/editor', async () => {
+    const { ADMIN_ROLES } = require('../src/constants/roles');
+    const guard = authorize(...ADMIN_ROLES);
+
+    for (const allowedRole of ['super_admin', 'agency_admin']) {
+      let nextCalled = false;
+      const res = {
+        status() {
+          throw new Error('Unexpected status response for allowed role');
+        },
+      };
+      guard({ user: { role: allowedRole } }, res, () => {
+        nextCalled = true;
+      });
+      assert.equal(nextCalled, true);
+    }
+
+    for (const blockedRole of ['manager', 'editor_designer', 'client']) {
+      let statusCode;
+      let nextCalled = false;
+      const res = {
+        status(code) {
+          statusCode = code;
+          return {
+            json() {},
+          };
+        },
+      };
+      guard({ user: { role: blockedRole } }, res, () => {
+        nextCalled = true;
+      });
+      assert.equal(nextCalled, false);
+      assert.equal(statusCode, 403);
+    }
+  });
+
+  it('clientService.getClientLogo and authService.getAvatar convert BSON Binary to raw Node Buffer', async () => {
+    const { Binary } = require('mongodb');
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xde, 0xad]);
+    const origClientFindById = Client.findById;
+    const origUserFindById = User.findById;
+
+    Client.findById = () => ({
+      select: () => ({
+        lean: async () => ({
+          logoData: new Binary(pngBytes),
+          logoMimeType: 'image/png',
+        }),
+      }),
+    });
+    User.findById = () => ({
+      select: () => ({
+        lean: async () => ({
+          avatarData: new Binary(pngBytes),
+          avatarMimeType: 'image/png',
+        }),
+      }),
+    });
+
+    try {
+      const logo = await clientService.getClientLogo('507f1f77bcf86cd799439011');
+      assert.equal(Buffer.isBuffer(logo.data), true);
+      assert.equal(logo.data.equals(pngBytes), true);
+      assert.equal(logo.mimeType, 'image/png');
+
+      const avatar = await authService.getAvatar('507f1f77bcf86cd799439011');
+      assert.equal(Buffer.isBuffer(avatar.data), true);
+      assert.equal(avatar.data.equals(pngBytes), true);
+      assert.equal(avatar.mimeType, 'image/png');
+    } finally {
+      Client.findById = origClientFindById;
+      User.findById = origUserFindById;
+    }
+  });
 });

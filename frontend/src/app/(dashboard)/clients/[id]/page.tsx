@@ -20,6 +20,7 @@ import {
   Plus,
   Share2,
   Trash2,
+  Upload,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -52,6 +53,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ClientFormDialog } from '@/components/clients/ClientFormDialog';
+import { ClientLogo } from '@/components/clients/ClientLogo';
 import { InviteClientDialog } from '@/components/clients/InviteClientDialog';
 import { SocialAccountDialog } from '@/components/clients/SocialAccountDialog';
 import {
@@ -89,6 +91,7 @@ export default function ClientWorkspacePage({
 
   const [editOpen, setEditOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [socialDialogOpen, setSocialDialogOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<SocialAccount | null>(
     null
@@ -150,6 +153,46 @@ export default function ClientWorkspacePage({
   const recentPosts: Post[] = Array.isArray(postsResponse?.data)
     ? postsResponse.data
     : [];
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !isAdmin) return;
+    setUploadingLogo(true);
+    try {
+      await clientsApi.uploadLogo(id, file);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['client', id] }),
+        queryClient.invalidateQueries({ queryKey: ['clients'] }),
+        queryClient.invalidateQueries({ queryKey: ['work'] }),
+        queryClient.invalidateQueries({ queryKey: ['posts'] }),
+      ]);
+      toast.success('Client logo uploaded');
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'Failed to upload client logo'));
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const handleLogoRemove = async () => {
+    if (!isAdmin) return;
+    setUploadingLogo(true);
+    try {
+      await clientsApi.deleteLogo(id);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['client', id] }),
+        queryClient.invalidateQueries({ queryKey: ['clients'] }),
+        queryClient.invalidateQueries({ queryKey: ['work'] }),
+        queryClient.invalidateQueries({ queryKey: ['posts'] }),
+      ]);
+      toast.success('Client logo removed');
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'Failed to remove client logo'));
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
 
   if (isClientLoading) {
     return (
@@ -250,19 +293,41 @@ export default function ClientWorkspacePage({
         <CardContent className="p-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-start gap-4">
-              {client.logo ? (
-                <img
-                  src={client.logo}
-                  alt={client.companyName || client.name}
-                  className="h-16 w-16 shrink-0 rounded-2xl border border-slate-200 object-cover"
-                />
-              ) : (
-                <div
-                  className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-lg font-bold text-white shadow-sm"
-                  style={{ backgroundColor: primaryColor }}
+              {isAdmin ? (
+                <label
+                  className="group relative cursor-pointer"
+                  title="Click to upload client logo"
                 >
-                  {getInitials(client.companyName || client.name)}
-                </div>
+                  <ClientLogo
+                    logo={client.logo}
+                    name={client.companyName || client.name}
+                    color={primaryColor}
+                    sizeClassName="h-16 w-16 rounded-2xl transition group-hover:opacity-80"
+                    textClassName="text-lg"
+                  />
+                  <span className="absolute inset-0 flex items-center justify-center rounded-2xl bg-slate-900/45 text-white opacity-0 transition group-hover:opacity-100">
+                    {uploadingLogo ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Upload className="h-4 w-4" />
+                    )}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleLogoUpload}
+                    disabled={uploadingLogo}
+                    className="hidden"
+                  />
+                </label>
+              ) : (
+                <ClientLogo
+                  logo={client.logo}
+                  name={client.companyName || client.name}
+                  color={primaryColor}
+                  sizeClassName="h-16 w-16 rounded-2xl"
+                  textClassName="text-lg"
+                />
               )}
 
               <div className="min-w-0 space-y-2">
@@ -330,6 +395,33 @@ export default function ClientWorkspacePage({
             <div className="flex flex-wrap items-center gap-2.5">
               {isAdmin && (
                 <>
+                  <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50">
+                    {uploadingLogo ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5 text-blue-600" />
+                    )}
+                    {uploadingLogo ? 'Uploading...' : 'Upload Logo'}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleLogoUpload}
+                      disabled={uploadingLogo}
+                      className="hidden"
+                    />
+                  </label>
+                  {client.logo && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleLogoRemove}
+                      disabled={uploadingLogo}
+                      className="h-9 gap-1.5 border-rose-200 bg-white text-xs text-rose-700 hover:bg-rose-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Remove
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     onClick={() => setEditOpen(true)}

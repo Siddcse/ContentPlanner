@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import type { Client, Platform, PostMediaItem, PostType, SocialAccount } from '@/types';
 import { PLATFORMS } from '@/utils/constants';
 import { cn } from '@/utils/cn';
+import { resolveMediaUrl } from '@/lib/avatar';
 
 const PLATFORM_LABELS: Record<string, string> = Object.fromEntries(
   PLATFORMS.map((p) => [p.value, p.label])
@@ -161,7 +162,7 @@ export function SocialPreview({
       : `@${matchedAccount.username}`
     : `@${fallbackHandle}`;
   const accountDisplayName = matchedAccount?.accountName || displayName;
-  const avatarSrc = matchedAccount?.profileImage || client?.logo || '';
+  const avatarSrc = matchedAccount?.profileImage || resolveMediaUrl(client?.logo) || '';
   const brandAccent = client?.brandColors?.[0] || '#2563EB';
 
   const captionText =

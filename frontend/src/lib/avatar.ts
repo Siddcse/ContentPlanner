@@ -1,8 +1,8 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
 /**
- * Stored avatars are served by the API as `/api/auth/avatar/:id`.
- * Resolve them against the API origin; external URLs are returned unchanged.
+ * Stored avatars and client logos are served by the API under `/api/...`.
+ * Resolve them against the API origin; external or blob URLs are returned unchanged.
  */
 export function resolveAvatarUrl(src?: string | null): string | undefined {
   if (!src) return undefined;
@@ -15,3 +15,5 @@ export function resolveAvatarUrl(src?: string | null): string | undefined {
   }
   return src;
 }
+
+export const resolveMediaUrl = resolveAvatarUrl;

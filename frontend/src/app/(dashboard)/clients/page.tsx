@@ -75,6 +75,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { ClientFormDialog } from '@/components/clients/ClientFormDialog';
+import { ClientLogo } from '@/components/clients/ClientLogo';
 import { InviteClientDialog } from '@/components/clients/InviteClientDialog';
 import {
   CLIENT_STATUS_STYLES,
@@ -82,7 +83,6 @@ import {
   PLATFORM_LABEL_MAP,
   PLATFORM_PILL_STYLES,
   extractErrorMessage,
-  getInitials,
   resolveAssignedMembers,
 } from '@/components/clients/clientHelpers';
 
@@ -508,12 +508,13 @@ export default function ClientsPage() {
                         href={`/clients/${client._id}`}
                         className="group flex items-center gap-3"
                       >
-                        <div
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white shadow-2xs"
-                          style={{ backgroundColor: primaryColor }}
-                        >
-                          {getInitials(client.companyName || client.name)}
-                        </div>
+                        <ClientLogo
+                          logo={client.logo}
+                          name={client.companyName || client.name}
+                          color={primaryColor}
+                          sizeClassName="h-9 w-9 rounded-lg"
+                          textClassName="text-xs"
+                        />
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-slate-900 group-hover:text-blue-600">
                             {client.name}
@@ -621,12 +622,13 @@ export default function ClientsPage() {
                         href={`/clients/${client._id}`}
                         className="flex min-w-0 items-center gap-3"
                       >
-                        <div
-                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white shadow-xs"
-                          style={{ backgroundColor: primaryColor }}
-                        >
-                          {getInitials(client.companyName || client.name)}
-                        </div>
+                        <ClientLogo
+                          logo={client.logo}
+                          name={client.companyName || client.name}
+                          color={primaryColor}
+                          sizeClassName="h-11 w-11 rounded-xl"
+                          textClassName="text-sm"
+                        />
                         <div className="min-w-0">
                           <h3 className="truncate text-sm font-semibold text-slate-900 group-hover:text-blue-600">
                             {client.name}

@@ -1,7 +1,11 @@
+const mongoose = require('mongoose');
 const { Client, User } = require('../models');
 const ApiError = require('../utils/ApiError');
 const ApiFeatures = require('../utils/apiFeatures');
 const { isAdminRole } = require('../constants/roles');
+const { detectImageMime, toImageBuffer } = require('../utils/imageHelper');
+
+const CLIENT_LOGO_PATH_PREFIX = '/api/clients/';
 
 /**
  * Get all clients for an agency.
@@ -104,9 +108,15 @@ const updateClient = async (id, data = {}, agencyId) => {
     await validateAssignedMembers(updates.assignedMembers, agencyId);
   }
 
+  const updateOp = { $set: updates };
+  // Removing or replacing a stored logo with an external URL drops the stored image.
+  if (updates.logo !== undefined && !String(updates.logo).startsWith(CLIENT_LOGO_PATH_PREFIX)) {
+    updateOp.$unset = { logoData: '', logoMimeType: '' };
+  }
+
   const client = await Client.findOneAndUpdate(
     { _id: id, agencyId },
-    { $set: updates },
+    updateOp,
     { new: true, runValidators: true }
   );
 
@@ -115,6 +125,87 @@ const updateClient = async (id, data = {}, agencyId) => {
   }
 
   return client;
+};
+
+/**
+ * Store an uploaded logo image in the client document.
+ */
+const uploadClientLogo = async (id, file, agencyId) => {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new ApiError('Client not found', 404);
+  }
+  if (!file || !file.buffer) {
+    throw new ApiError('Please upload an image file', 400);
+  }
+
+  const mimeType = detectImageMime(file.buffer);
+  if (!mimeType) {
+    throw new ApiError('File content is not a valid JPG, PNG or WebP image', 400);
+  }
+
+  const client = await Client.findOneAndUpdate(
+    { _id: id, agencyId },
+    {
+      logoData: file.buffer,
+      logoMimeType: mimeType,
+      logo: `${CLIENT_LOGO_PATH_PREFIX}${id}/logo?v=${Date.now()}`,
+    },
+    { new: true, runValidators: true }
+  )
+    .select('-logoData -logoMimeType')
+    .populate('assignedMembers', 'name email avatar role status');
+
+  if (!client) {
+    throw new ApiError('Client not found', 404);
+  }
+
+  return client;
+};
+
+/**
+ * Remove a client's stored logo image.
+ */
+const deleteClientLogo = async (id, agencyId) => {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new ApiError('Client not found', 404);
+  }
+
+  const client = await Client.findOneAndUpdate(
+    { _id: id, agencyId },
+    {
+      $set: { logo: '' },
+      $unset: { logoData: '', logoMimeType: '' },
+    },
+    { new: true, runValidators: true }
+  )
+    .select('-logoData -logoMimeType')
+    .populate('assignedMembers', 'name email avatar role status');
+
+  if (!client) {
+    throw new ApiError('Client not found', 404);
+  }
+
+  return client;
+};
+
+/**
+ * Read a client's stored logo image.
+ */
+const getClientLogo = async (id) => {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new ApiError('Logo not found', 404);
+  }
+
+  const client = await Client.findById(id)
+    .select('+logoData +logoMimeType')
+    .lean();
+
+  const data = toImageBuffer(client?.logoData);
+  if (!client || !data || data.length === 0) {
+    throw new ApiError('Logo not found', 404);
+  }
+
+  return { data, mimeType: client.logoMimeType || 'application/octet-stream' };
 };
 
 /**
@@ -140,4 +231,7 @@ module.exports = {
   createClient,
   updateClient,
   deleteClient,
+  uploadClientLogo,
+  deleteClientLogo,
+  getClientLogo,
 };

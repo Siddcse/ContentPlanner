@@ -6,9 +6,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Check, Loader2, Palette, Plus, Search, X } from 'lucide-react';
+import { Check, Loader2, Palette, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { clientsApi, teamApi } from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
 import type { Client, Platform, User } from '@/types';
+import { ClientLogo } from './ClientLogo';
 import { INDUSTRIES, PLATFORMS } from '@/utils/constants';
 import { cn } from '@/utils/cn';
 import { Button } from '@/components/ui/button';
@@ -221,7 +223,24 @@ export function ClientFormDialog({
 }: ClientFormDialogProps) {
   const isEditing = Boolean(client?._id);
   const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
+  const canManageLogo = user?.role === 'super_admin' || user?.role === 'agency_admin';
   const [hexInput, setHexInput] = useState('#2563EB');
+  const [logoPreview, setLogoPreview] = useState('');
+  const [pendingLogoFile, setPendingLogoFile] = useState<File | null>(null);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const objectUrlRef = useRef<string | null>(null);
+
+  const revokeObjectUrl = () => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => revokeObjectUrl();
+  }, []);
 
   const { data: teamResponse, isLoading: isTeamLoading } = useQuery({
     queryKey: ['team'],
@@ -310,11 +329,84 @@ export function ClientFormDialog({
       });
     }
     setHexInput('#2563EB');
+    revokeObjectUrl();
+    setPendingLogoFile(null);
+    setLogoPreview(client?.logo ?? '');
   }, [open, client, reset]);
 
   const brandColors = watch('brandColors');
   const selectedPlatforms = watch('socialPlatforms');
   const selectedMembers = watch('assignedMembers');
+  const namePreview = watch('companyName') || watch('name') || client?.companyName || client?.name;
+
+  const invalidateClientQueries = async (targetId?: string) => {
+    await queryClient.invalidateQueries({ queryKey: ['clients'] });
+    if (targetId) {
+      await queryClient.invalidateQueries({ queryKey: ['client', targetId] });
+    }
+    await queryClient.invalidateQueries({ queryKey: ['work'] });
+    await queryClient.invalidateQueries({ queryKey: ['posts'] });
+  };
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !canManageLogo) return;
+
+    if (!['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(file.type)) {
+      toast.error('Logo must be a JPG, PNG or WebP image');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Logo must be 2 MB or smaller');
+      return;
+    }
+
+    if (!isEditing || !client?._id) {
+      revokeObjectUrl();
+      const previewUrl = URL.createObjectURL(file);
+      objectUrlRef.current = previewUrl;
+      setPendingLogoFile(file);
+      setLogoPreview(previewUrl);
+      return;
+    }
+
+    setUploadingLogo(true);
+    try {
+      const res = await clientsApi.uploadLogo(client._id, file);
+      const updatedLogo = res?.data?.logo || '';
+      setLogoPreview(updatedLogo);
+      await invalidateClientQueries(client._id);
+      toast.success('Client logo uploaded');
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'Failed to upload client logo'));
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const handleLogoRemove = async () => {
+    if (!canManageLogo) return;
+
+    if (!isEditing || !client?._id) {
+      revokeObjectUrl();
+      setPendingLogoFile(null);
+      setLogoPreview('');
+      return;
+    }
+
+    setUploadingLogo(true);
+    try {
+      await clientsApi.deleteLogo(client._id);
+      setLogoPreview('');
+      await invalidateClientQueries(client._id);
+      toast.success('Client logo removed');
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'Failed to remove client logo'));
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
 
   const handleAddColor = (colorToAdd?: string) => {
     const raw = (colorToAdd ?? hexInput).trim();
@@ -394,17 +486,31 @@ export function ClientFormDialog({
           ? await clientsApi.updateClient(client._id, payload)
           : await clientsApi.createClient(payload);
 
-      await queryClient.invalidateQueries({ queryKey: ['clients'] });
-      if (isEditing && client?._id) {
-        await queryClient.invalidateQueries({ queryKey: ['client', client._id] });
+      let savedClient = response?.data;
+      if (!isEditing && savedClient?._id && pendingLogoFile) {
+        try {
+          const logoRes = await clientsApi.uploadLogo(savedClient._id, pendingLogoFile);
+          savedClient = logoRes?.data || savedClient;
+        } catch (logoErr) {
+          toast.error(
+            extractErrorMessage(
+              logoErr,
+              'Client created, but logo upload failed. You can retry from Edit Client.'
+            )
+          );
+        }
       }
+
+      await invalidateClientQueries(savedClient?._id || client?._id);
       await queryClient.invalidateQueries({ queryKey: ['team'] });
 
       toast.success(
         isEditing ? 'Client updated successfully' : 'Client created successfully'
       );
+      revokeObjectUrl();
+      setPendingLogoFile(null);
       onOpenChange(false);
-      onSuccess?.(response?.data);
+      onSuccess?.(savedClient);
     } catch (err) {
       toast.error(
         extractErrorMessage(
@@ -430,6 +536,80 @@ export function ClientFormDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 px-6 py-5">
+          {/* Client Logo Upload (Admin & Super Admin only) */}
+          {canManageLogo && (
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
+              <div className="flex items-center gap-4">
+                <label
+                  className="group relative cursor-pointer"
+                  title="Click to upload client logo"
+                >
+                  <ClientLogo
+                    logo={logoPreview}
+                    name={namePreview}
+                    color={brandColors[0] || '#2563EB'}
+                    sizeClassName="h-16 w-16 rounded-2xl transition group-hover:opacity-80"
+                    textClassName="text-lg"
+                  />
+                  <span className="absolute inset-0 flex items-center justify-center rounded-2xl bg-slate-900/45 text-white opacity-0 transition group-hover:opacity-100">
+                    {uploadingLogo ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Upload className="h-4 w-4" />
+                    )}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleLogoUpload}
+                    disabled={uploadingLogo}
+                    className="hidden"
+                  />
+                </label>
+                <div className="space-y-0.5">
+                  <p className="text-sm font-medium text-slate-900">
+                    {namePreview || 'Client Brand Logo'}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    JPG, PNG or WebP (max 2 MB)
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50">
+                  {uploadingLogo ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5 text-blue-600" />
+                  )}
+                  {uploadingLogo ? 'Uploading...' : 'Upload Logo'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleLogoUpload}
+                    disabled={uploadingLogo}
+                    className="hidden"
+                  />
+                </label>
+
+                {logoPreview && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={uploadingLogo}
+                    onClick={handleLogoRemove}
+                    className="h-8 gap-1.5 border-rose-200 bg-white text-xs text-rose-700 hover:bg-rose-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Remove
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Basic Info */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">

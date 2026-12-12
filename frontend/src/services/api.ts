@@ -89,6 +89,18 @@ export const clientsApi = {
     const res = await api.delete(`/clients/${id}`);
     return res.data;
   },
+  uploadLogo: async (id: string, file: File) => {
+    const fd = new FormData();
+    fd.append('logo', file);
+    const res = await api.post(`/clients/${id}/logo`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+  deleteLogo: async (id: string) => {
+    const res = await api.delete(`/clients/${id}/logo`);
+    return res.data;
+  },
 };
 
 // Posts

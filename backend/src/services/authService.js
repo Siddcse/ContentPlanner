@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const mongoose = require('mongoose');
 const { User, Agency, Client } = require('../models');
 const ApiError = require('../utils/ApiError');
+const { detectImageMime, toImageBuffer } = require('../utils/imageHelper');
 const {
   sendEmail,
   buildInviteEmailHtml,
@@ -245,20 +246,6 @@ const resetPassword = async (token, newPassword) => {
 
 const AVATAR_PATH_PREFIX = '/api/auth/avatar/';
 
-// Magic-byte signatures so the stored type is based on file content, not the client MIME header.
-const detectImageMime = (buffer) => {
-  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
-    return 'image/jpeg';
-  }
-  if (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
-    return 'image/png';
-  }
-  if (buffer.length >= 12 && buffer.subarray(0, 4).toString('ascii') === 'RIFF' && buffer.subarray(8, 12).toString('ascii') === 'WEBP') {
-    return 'image/webp';
-  }
-  return null;
-};
-
 /**
  * Store an uploaded avatar image in the user document.
  */
@@ -280,7 +267,7 @@ const uploadAvatar = async (userId, file) => {
       avatar: `${AVATAR_PATH_PREFIX}${userId}?v=${Date.now()}`,
     },
     { new: true, runValidators: true }
-  );
+  ).select('-avatarData -avatarMimeType');
 
   if (!user) {
     throw new ApiError('User not found', 404);
@@ -301,11 +288,12 @@ const getAvatar = async (userId) => {
     .select('+avatarData +avatarMimeType')
     .lean();
 
-  if (!user || !user.avatarData) {
+  const data = toImageBuffer(user?.avatarData);
+  if (!user || !data || data.length === 0) {
     throw new ApiError('Avatar not found', 404);
   }
 
-  return { data: user.avatarData, mimeType: user.avatarMimeType || 'application/octet-stream' };
+  return { data, mimeType: user.avatarMimeType || 'application/octet-stream' };
 };
 
 /**

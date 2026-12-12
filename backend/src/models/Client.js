@@ -53,6 +53,14 @@ const ClientSchema = new mongoose.Schema(
     logo: {
       type: String,
     },
+    logoData: {
+      type: Buffer,
+      select: false,
+    },
+    logoMimeType: {
+      type: String,
+      select: false,
+    },
     brandColors: {
       type: [String],
     },
