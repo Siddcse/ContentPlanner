@@ -169,7 +169,37 @@ const changePassword = catchAsync(async (req, res, next) => {
   });
 });
 
+/**
+ * @desc    Upload current user's avatar (stored in the database)
+ * @route   POST /api/auth/avatar
+ * @access  Private
+ */
+const uploadAvatar = catchAsync(async (req, res, next) => {
+  const user = await authService.uploadAvatar(req.user._id, req.file);
+
+  res.status(200).json({
+    success: true,
+    data: user,
+  });
+});
+
+/**
+ * @desc    Serve a user's stored avatar image
+ * @route   GET /api/auth/avatar/:userId
+ * @access  Public (used by <img> tags, which cannot send the auth header)
+ */
+const getAvatar = catchAsync(async (req, res, next) => {
+  const { data, mimeType } = await authService.getAvatar(req.params.userId);
+
+  res.set('Content-Type', mimeType);
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.send(data);
+});
+
 module.exports = {
+  uploadAvatar,
+  getAvatar,
   register,
   login,
   logout,

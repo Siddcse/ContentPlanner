@@ -20,6 +20,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { resolveAvatarUrl } from '@/lib/avatar';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -401,7 +402,7 @@ export function TopNav({
             }
           >
             <Avatar className="h-6 w-6 ring-1 ring-slate-200/80">
-              <AvatarImage src={user?.avatar} alt={user?.name || 'User'} />
+              <AvatarImage src={resolveAvatarUrl(user?.avatar)} alt={user?.name || 'User'} />
               <AvatarFallback className="bg-blue-100 text-[10px] font-semibold text-blue-700">
                 {getInitials(user?.name)}
               </AvatarFallback>

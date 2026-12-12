@@ -24,7 +24,11 @@ const {
   inviteClient,
   updateProfile,
   changePassword,
+  uploadAvatar,
+  getAvatar,
 } = require('../controllers/authController');
+const { avatarUpload } = require('../config/multer');
+const ApiError = require('../utils/ApiError');
 
 const { protect, authorize } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
@@ -44,6 +48,17 @@ router.post('/logout', protect, logout);
 router.get('/me', protect, getMe);
 router.put('/profile', protect, updateProfile);
 router.put('/password', protect, changePassword);
+
+const uploadAvatarFile = (req, res, next) =>
+  avatarUpload.single('avatar')(req, res, (err) => {
+    if (err && err.code === 'LIMIT_FILE_SIZE') {
+      return next(new ApiError('Avatar must be 2 MB or smaller', 400));
+    }
+    return next(err);
+  });
+
+router.post('/avatar', protect, uploadAvatarFile, uploadAvatar);
+router.get('/avatar/:userId', getAvatar);
 
 const { ADMIN_ROLES } = require('../constants/roles');
 

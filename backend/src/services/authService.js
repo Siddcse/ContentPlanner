@@ -243,6 +243,71 @@ const resetPassword = async (token, newPassword) => {
   return user;
 };
 
+const AVATAR_PATH_PREFIX = '/api/auth/avatar/';
+
+// Magic-byte signatures so the stored type is based on file content, not the client MIME header.
+const detectImageMime = (buffer) => {
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return 'image/png';
+  }
+  if (buffer.length >= 12 && buffer.subarray(0, 4).toString('ascii') === 'RIFF' && buffer.subarray(8, 12).toString('ascii') === 'WEBP') {
+    return 'image/webp';
+  }
+  return null;
+};
+
+/**
+ * Store an uploaded avatar image in the user document.
+ */
+const uploadAvatar = async (userId, file) => {
+  if (!file || !file.buffer) {
+    throw new ApiError('Please upload an image file', 400);
+  }
+
+  const mimeType = detectImageMime(file.buffer);
+  if (!mimeType) {
+    throw new ApiError('File content is not a valid JPG, PNG or WebP image', 400);
+  }
+
+  const user = await User.findByIdAndUpdate(
+    userId,
+    {
+      avatarData: file.buffer,
+      avatarMimeType: mimeType,
+      avatar: `${AVATAR_PATH_PREFIX}${userId}?v=${Date.now()}`,
+    },
+    { new: true, runValidators: true }
+  );
+
+  if (!user) {
+    throw new ApiError('User not found', 404);
+  }
+
+  return user;
+};
+
+/**
+ * Read a stored avatar image.
+ */
+const getAvatar = async (userId) => {
+  if (!mongoose.isValidObjectId(userId)) {
+    throw new ApiError('Avatar not found', 404);
+  }
+
+  const user = await User.findById(userId)
+    .select('+avatarData +avatarMimeType')
+    .lean();
+
+  if (!user || !user.avatarData) {
+    throw new ApiError('Avatar not found', 404);
+  }
+
+  return { data: user.avatarData, mimeType: user.avatarMimeType || 'application/octet-stream' };
+};
+
 /**
  * Update logged-in user's profile fields.
  */
@@ -263,6 +328,11 @@ const updateProfile = async (userId, data = {}) => {
       updates[field] = data[field];
     }
   });
+
+  // Removing or replacing a stored avatar with an external URL drops the stored image.
+  if (updates.avatar !== undefined && !String(updates.avatar).startsWith(AVATAR_PATH_PREFIX)) {
+    updates.$unset = { avatarData: '', avatarMimeType: '' };
+  }
 
   const user = await User.findByIdAndUpdate(userId, updates, {
     new: true,
@@ -314,4 +384,6 @@ module.exports = {
   resetPassword,
   updateProfile,
   changePassword,
+  uploadAvatar,
+  getAvatar,
 };

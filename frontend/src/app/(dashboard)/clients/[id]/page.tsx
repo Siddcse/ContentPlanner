@@ -39,6 +39,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { resolveAvatarUrl } from '@/lib/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -583,7 +584,7 @@ export default function ClientWorkspacePage({
                       >
                         <Avatar>
                           <AvatarImage
-                            src={member.avatar}
+                            src={resolveAvatarUrl(member.avatar)}
                             alt={member.name}
                           />
                           <AvatarFallback className="bg-blue-100 text-xs font-semibold text-blue-700">

@@ -7,11 +7,13 @@ const upload = catchAsync(async (req, res) => {
     throw new ApiError('Please upload a file', 400);
   }
 
+  const requestBaseUrl = `${req.protocol}://${req.get('host')}`;
   const media = await mediaService.uploadMedia(
     req.file,
     req.user.agencyId,
     req.body.clientId,
-    req.user._id
+    req.user._id,
+    requestBaseUrl
   );
 
   res.status(201).json({

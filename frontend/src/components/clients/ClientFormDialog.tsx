@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { resolveAvatarUrl } from '@/lib/avatar';
 import {
   type ClientWithPopulatedMembers,
   PRESET_BRAND_COLORS,
@@ -189,7 +190,7 @@ function TeamMemberSearchInput({
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <Avatar className="h-6 w-6 shrink-0">
-                      <AvatarImage src={member.avatar} alt={member.name} />
+                      <AvatarImage src={resolveAvatarUrl(member.avatar)} alt={member.name} />
                       <AvatarFallback className="bg-blue-100 text-[10px] font-semibold text-blue-700">
                         {getInitials(member.name || member.email || 'U')}
                       </AvatarFallback>

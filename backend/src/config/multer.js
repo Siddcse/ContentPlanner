@@ -27,4 +27,19 @@ const upload = multer({
   },
 });
 
+const avatarUpload = multer({
+  storage,
+  fileFilter: (req, file, cb) => {
+    if (['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new ApiError('Avatar must be a JPG, PNG or WebP image', 400), false);
+    }
+  },
+  limits: {
+    fileSize: 2 * 1024 * 1024, // 2 MB
+  },
+});
+
 module.exports = upload;
+module.exports.avatarUpload = avatarUpload;

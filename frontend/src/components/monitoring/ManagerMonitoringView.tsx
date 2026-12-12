@@ -22,7 +22,9 @@ import {
 import { workApi } from '@/services/api';
 import type { User } from '@/types';
 import { PostsDateFilter } from '@/components/posts/PostsDateFilter';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { resolveAvatarUrl } from '@/lib/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -413,15 +415,20 @@ export function ManagerMonitoringView() {
                           ) : (
                             <div className="flex items-center -space-x-2">
                               {visibleEmployeesList.map((emp, empIdx) => (
-                                <div
+                                <Avatar
                                   key={emp._id}
                                   title={emp.name}
-                                  className={`flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-[10px] font-semibold shadow-2xs ${
-                                    AVATAR_BG[empIdx % AVATAR_BG.length]
-                                  }`}
+                                  className="h-7 w-7 border-2 border-white shadow-2xs"
                                 >
-                                  {getInitials(emp.name)}
-                                </div>
+                                  <AvatarImage src={resolveAvatarUrl(emp.avatar)} alt={emp.name} />
+                                  <AvatarFallback
+                                    className={`text-[10px] font-semibold ${
+                                      AVATAR_BG[empIdx % AVATAR_BG.length]
+                                    }`}
+                                  >
+                                    {getInitials(emp.name)}
+                                  </AvatarFallback>
+                                </Avatar>
                               ))}
                               {extraCount > 0 && (
                                 <div className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-slate-700 text-[10px] font-semibold text-white">

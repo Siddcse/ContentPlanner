@@ -23,6 +23,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { resolveAvatarUrl } from '@/lib/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -615,7 +616,7 @@ export default function ClientPostDetailPage() {
                         <div className="flex items-start gap-3">
                           <Avatar size="sm" className="mt-0.5">
                             {author?.avatar && (
-                              <AvatarImage src={author.avatar} alt={authorName} />
+                              <AvatarImage src={resolveAvatarUrl(author.avatar)} alt={authorName} />
                             )}
                             <AvatarFallback className="bg-teal-100 text-[11px] font-semibold text-teal-800">
                               {getInitials(authorName)}

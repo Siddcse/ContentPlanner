@@ -25,6 +25,7 @@ import { getRoleLabel } from '@/utils/permissions';
 import { useAuthStore } from '@/store/authStore';
 import { useAgencyFeatures } from '@/hooks/useAgencyFeatures';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { resolveAvatarUrl } from '@/lib/avatar';
 import { KvtLogo } from '@/components/common/KvtLogo';
 import {
   Tooltip,
@@ -368,7 +369,7 @@ export function Sidebar({
             >
               <Avatar className="h-8 w-8 shrink-0 rounded-lg border border-slate-200">
                 <AvatarImage
-                  src={currentUser.avatar || undefined}
+                  src={resolveAvatarUrl(currentUser.avatar) || undefined}
                   alt={currentUser.name || 'User'}
                   className="object-cover"
                 />

@@ -31,7 +31,8 @@ import {
 import api from '@/lib/axios';
 import { useAuthStore } from '@/store/authStore';
 import { canDeletePlans, canPermanentDelete } from '@/utils/permissions';
-import { mediaApi, postsApi } from '@/services/api';
+import { postsApi } from '@/services/api';
+import { resolveAvatarUrl } from '@/lib/avatar';
 import type { Agency, Post, SubscriptionPlan, User, UserRole } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -337,27 +338,17 @@ export default function SettingsPage() {
     setUploadingAvatar(true);
     try {
       const fd = new FormData();
-      fd.append('file', file);
-      const res = await mediaApi.uploadMedia(fd);
-      const uploadedUrl =
-        res?.data?.cloudinaryUrl ||
-        res?.data?.url ||
-        res?.data?.thumbnailUrl ||
-        res?.cloudinaryUrl ||
-        res?.url;
-      if (!uploadedUrl) {
+      fd.append('avatar', file);
+      const res = await api.post('/auth/avatar', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      const updatedUser = res?.data?.data;
+      if (!updatedUser?.avatar) {
         toast.error('Upload succeeded but no image URL was returned');
         return;
       }
-      profileForm.setValue('avatar', uploadedUrl, { shouldDirty: true, shouldValidate: true });
-      const saveRes = await api.put('/auth/profile', { avatar: uploadedUrl });
-      const updatedUser =
-        saveRes?.data?.data?.user ||
-        saveRes?.data?.data ||
-        (user ? { ...user, avatar: uploadedUrl } : null);
-      if (updatedUser) {
-        setUser(updatedUser);
-      }
+      profileForm.setValue('avatar', updatedUser.avatar, { shouldDirty: true, shouldValidate: true });
+      setUser(updatedUser);
       queryClient.invalidateQueries({ queryKey: ['team'] });
       toast.success('Profile photo uploaded');
     } catch (error) {
@@ -660,7 +651,7 @@ export default function SettingsPage() {
                         >
                           <Avatar className="h-16 w-16 border border-slate-200 transition group-hover:opacity-80">
                             <AvatarImage
-                              src={avatarPreview || undefined}
+                              src={resolveAvatarUrl(avatarPreview) || undefined}
                               alt={namePreview || user.name}
                               className="object-cover"
                             />

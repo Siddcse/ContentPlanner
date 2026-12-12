@@ -38,7 +38,7 @@ const verifyMagicBytes = (buffer, mimetype) => {
 /**
  * Upload media to Cloudinary (or local /uploads fallback in dev) and save to database.
  */
-const uploadMedia = async (file, agencyId, clientId, userId) => {
+const uploadMedia = async (file, agencyId, clientId, userId, requestBaseUrl = '') => {
   verifyMagicBytes(file.buffer, file.mimetype);
   const resourceType = file.mimetype.startsWith('video') ? 'video' : 'image';
   let fileUrl = '';
@@ -46,20 +46,27 @@ const uploadMedia = async (file, agencyId, clientId, userId) => {
   let thumbnailUrl = '';
 
   if (hasRealCloudinary()) {
-    const b64 = Buffer.from(file.buffer).toString('base64');
-    const dataURI = `data:${file.mimetype};base64,${b64}`;
+    try {
+      const b64 = Buffer.from(file.buffer).toString('base64');
+      const dataURI = `data:${file.mimetype};base64,${b64}`;
 
-    const result = await cloudinary.uploader.upload(dataURI, {
-      folder: `socialflow/${agencyId}`,
-      resource_type: resourceType,
-    });
+      const result = await cloudinary.uploader.upload(dataURI, {
+        folder: `socialflow/${agencyId}`,
+        resource_type: resourceType,
+      });
 
-    fileUrl = result.secure_url;
-    publicId = result.public_id;
-    thumbnailUrl =
-      resourceType === 'video'
-        ? result.secure_url.replace(/\.[^.]+$/, '.jpg')
-        : result.secure_url;
+      fileUrl = result.secure_url;
+      publicId = result.public_id;
+      thumbnailUrl =
+        resourceType === 'video'
+          ? result.secure_url.replace(/\.[^.]+$/, '.jpg')
+          : result.secure_url;
+    } catch (err) {
+      throw new ApiError(
+        `Cloudinary upload failed: ${err?.message || 'Check CLOUDINARY_* environment variables'}`,
+        502
+      );
+    }
   } else {
     // Local dev fallback when Cloudinary credentials are not configured
     const uploadsDir = path.join(__dirname, '..', '..', 'uploads', String(agencyId));
@@ -69,7 +76,10 @@ const uploadMedia = async (file, agencyId, clientId, userId) => {
     const fullPath = path.join(uploadsDir, filename);
     fs.writeFileSync(fullPath, file.buffer);
 
-    const baseUrl = process.env.API_PUBLIC_URL || `http://localhost:${process.env.PORT || 5000}`;
+    const baseUrl =
+      process.env.API_PUBLIC_URL ||
+      requestBaseUrl ||
+      `http://localhost:${process.env.PORT || 5000}`;
     fileUrl = `${baseUrl}/uploads/${agencyId}/${filename}`;
     publicId = `local:${agencyId}/${filename}`;
     thumbnailUrl = fileUrl;

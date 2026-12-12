@@ -36,6 +36,14 @@ const UserSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    avatarData: {
+      type: Buffer,
+      select: false,
+    },
+    avatarMimeType: {
+      type: String,
+      select: false,
+    },
     phone: {
       type: String,
     },
