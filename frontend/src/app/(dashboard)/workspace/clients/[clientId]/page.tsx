@@ -22,6 +22,7 @@ import {
   Image as ImageIcon,
   Loader2,
   MessageSquareWarning,
+  MoreVertical,
   PlayCircle,
   RotateCcw,
   User as UserIcon,
@@ -29,8 +30,14 @@ import {
   XCircle,
 } from 'lucide-react';
 import { workApi } from '@/services/api';
+import { useAgencyFeatures } from '@/hooks/useAgencyFeatures';
 import { useAuthStore } from '@/store/authStore';
 import { isManager } from '@/utils/permissions';
+import { cn } from '@/lib/utils';
+import {
+  WORK_STAGE_OPTIONS,
+  getStageStyle,
+} from '@/components/workspace/WorkspaceTaskCard';
 import type {
   Client,
   ContentImportBatch,
@@ -54,6 +61,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Label } from '@/components/ui/label';
@@ -167,6 +175,7 @@ export default function ManagerClientWorkDetailPage({
 }) {
   const { clientId } = use(params);
   const user = useAuthStore((state) => state.user);
+  const { taskApprovalEnabled } = useAgencyFeatures();
   const queryClient = useQueryClient();
 
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -205,12 +214,26 @@ export default function ManagerClientWorkDetailPage({
       queryClient.invalidateQueries({ queryKey: ['work'] });
       queryClient.invalidateQueries({ queryKey: ['posts'] });
       if (selectedTask && selectedTask._id === vars.postId) {
-        setSelectedTask((prev) =>
-          prev ? { ...prev, workStatus: vars.workStatus as ClientTask['workStatus'] } : null
-        );
+        setSelectedTask(null);
+        setReviewActionIntent(null);
+        setReviewFeedback('');
       }
     },
     onError: (err) => toast.error(extractErrorMessage(err, 'Failed to update status')),
+  });
+
+  const stageMutation = useMutation({
+    mutationFn: ({ postId, stage }: { postId: string; stage: string }) =>
+      workApi.updateTaskStatus(postId, {
+        stage,
+        comment: `Stage updated to ${stage}`,
+      }),
+    onSuccess: (_res, vars) => {
+      toast.success(`Stage updated to ${vars.stage}`);
+      queryClient.invalidateQueries({ queryKey: ['work'] });
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
+    },
+    onError: (err) => toast.error(extractErrorMessage(err, 'Failed to update stage')),
   });
 
   const reviewMutation = useMutation({
@@ -311,8 +334,42 @@ export default function ManagerClientWorkDetailPage({
     setReviewFeedback(task.reviewFeedback || '');
   };
 
+  const submitDecision = (
+    postId: string,
+    action: 'approve' | 'request_changes' | 'reject',
+    feedback = ''
+  ) => {
+    if (taskApprovalEnabled) {
+      reviewMutation.mutate({ postId, action, feedback });
+      return;
+    }
+
+    const fallbackMap: Record<
+      'approve' | 'request_changes' | 'reject',
+      { workStatus: string; comment: string }
+    > = {
+      approve: {
+        workStatus: 'approved',
+        comment: feedback || 'Marked Approved by Manager',
+      },
+      request_changes: {
+        workStatus: 'changes_requested',
+        comment: feedback || 'Changes requested by Manager',
+      },
+      reject: {
+        workStatus: 'rejected',
+        comment: feedback || 'Marked Rejected by Manager',
+      },
+    };
+
+    statusMutation.mutate({
+      postId,
+      ...fallbackMap[action],
+    });
+  };
+
   const handleReviewSubmit = (action: 'approve' | 'request_changes' | 'reject') => {
-    if (!selectedTask || reviewMutation.isPending) return;
+    if (!selectedTask || reviewMutation.isPending || statusMutation.isPending) return;
     const trimmed = reviewFeedback.trim();
     if (action === 'request_changes' && !trimmed) {
       toast.error('Please enter feedback explaining what needs to be corrected.');
@@ -322,11 +379,7 @@ export default function ManagerClientWorkDetailPage({
       toast.error('Please enter a rejection reason for the assigned employee.');
       return;
     }
-    reviewMutation.mutate({
-      postId: selectedTask._id,
-      action,
-      feedback: trimmed,
-    });
+    submitDecision(selectedTask._id, action, trimmed);
   };
 
   if (user && !isManager(user.role)) {
@@ -594,9 +647,14 @@ export default function ManagerClientWorkDetailPage({
                             key={task._id}
                             task={task}
                             isMutating={
-                              statusMutation.isPending || reviewMutation.isPending
+                              statusMutation.isPending ||
+                              reviewMutation.isPending ||
+                              stageMutation.isPending
                             }
                             onOpenDetails={(intent) => openTaskModal(task, intent)}
+                            onChangeStage={(stage) =>
+                              stageMutation.mutate({ postId: task._id, stage })
+                            }
                             onChangeStatus={(workStatus, comment) =>
                               statusMutation.mutate({
                                 postId: task._id,
@@ -604,13 +662,7 @@ export default function ManagerClientWorkDetailPage({
                                 comment,
                               })
                             }
-                            onApprove={() =>
-                              reviewMutation.mutate({
-                                postId: task._id,
-                                action: 'approve',
-                                feedback: '',
-                              })
-                            }
+                            onApprove={() => submitDecision(task._id, 'approve', '')}
                           />
                         ))
                       )}
@@ -655,9 +707,14 @@ export default function ManagerClientWorkDetailPage({
                         key={task._id}
                         task={task}
                         isMutating={
-                          statusMutation.isPending || reviewMutation.isPending
+                          statusMutation.isPending ||
+                          reviewMutation.isPending ||
+                          stageMutation.isPending
                         }
                         onOpenDetails={(intent) => openTaskModal(task, intent)}
+                        onChangeStage={(stage) =>
+                          stageMutation.mutate({ postId: task._id, stage })
+                        }
                         onChangeStatus={(workStatus, comment) =>
                           statusMutation.mutate({
                             postId: task._id,
@@ -665,13 +722,7 @@ export default function ManagerClientWorkDetailPage({
                             comment,
                           })
                         }
-                        onApprove={() =>
-                          reviewMutation.mutate({
-                            postId: task._id,
-                            action: 'approve',
-                            feedback: '',
-                          })
-                        }
+                        onApprove={() => submitDecision(task._id, 'approve', '')}
                       />
                     ))}
                   </CardContent>
@@ -811,8 +862,9 @@ export default function ManagerClientWorkDetailPage({
                   </div>
                 )}
 
-                {/* Review Actions (for Submitted tasks) */}
-                {(selectedTask.workStatus || 'pending') === 'submitted' && (
+                {/* Review Actions (for Submitted tasks or explicit review intent) */}
+                {((selectedTask.workStatus || 'pending') === 'submitted' ||
+                  reviewActionIntent !== null) && (
                   <div className="space-y-2 rounded-lg border border-slate-200 p-3.5">
                     <Label
                       htmlFor="client-detail-review-feedback"
@@ -948,17 +1000,20 @@ function TaskRow({
   task,
   isMutating,
   onOpenDetails,
+  onChangeStage,
   onChangeStatus,
   onApprove,
 }: {
   task: ClientTask;
   isMutating: boolean;
   onOpenDetails: (intent?: 'request_changes' | 'reject' | null) => void;
+  onChangeStage: (stage: string) => void;
   onChangeStatus: (workStatus: string, comment: string) => void;
   onApprove: () => void;
 }) {
   const ws = task.workStatus || 'pending';
   const progressPct = task.progressPct ?? 0;
+  const stageStyle = getStageStyle(task.stage);
 
   return (
     <div className="flex flex-col gap-3 p-4 transition hover:bg-slate-50/70 lg:flex-row lg:items-center lg:justify-between">
@@ -980,6 +1035,18 @@ function TaskRow({
           >
             {ws.replace('_', ' ')}
           </Badge>
+          {stageStyle && (
+            <Badge
+              variant="outline"
+              className={cn(
+                'gap-1 rounded-full px-2 py-0 text-[11px] font-medium',
+                stageStyle.badgeClass
+              )}
+            >
+              <span className={cn('h-1.5 w-1.5 rounded-full', stageStyle.dotClass)} />
+              {task.stage}
+            </Badge>
+          )}
           {task.isOverdue && (
             <Badge className="bg-rose-100 text-[11px] text-rose-700">Overdue</Badge>
           )}
@@ -1012,81 +1079,79 @@ function TaskRow({
         </div>
       </div>
 
-      {/* Valid Manager Actions for Current Status */}
+      {/* All Manager Actions in Kebab Menu */}
       <div className="flex flex-wrap items-center gap-2">
         <DropdownMenu>
           <DropdownMenuTrigger
             disabled={isMutating}
-            className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-xs transition hover:bg-slate-50 disabled:opacity-50"
+            aria-label="Task actions"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50"
           >
-            Actions
+            <MoreVertical className="h-4 w-4" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {ws === 'pending' && (
+          <DropdownMenuContent align="end" className="w-52">
+            {WORK_STAGE_OPTIONS.map((opt) => (
               <DropdownMenuItem
-                onClick={() =>
-                  onChangeStatus('in_progress', 'Marked In Progress by Manager')
-                }
+                key={opt.value}
+                disabled={task.stage === opt.value}
+                onClick={() => onChangeStage(opt.value)}
               >
-                <PlayCircle className="mr-2 h-3.5 w-3.5 text-blue-600" />
-                Mark In Progress
+                <span className={cn('mr-2 h-2 w-2 shrink-0 rounded-full', opt.dotClass)} />
+                <span>{opt.value}</span>
               </DropdownMenuItem>
-            )}
+            ))}
 
-            {ws === 'in_progress' && (
-              <DropdownMenuItem
-                onClick={() =>
-                  onChangeStatus('submitted', 'Marked Submitted by Manager')
-                }
-              >
-                <ClipboardCheck className="mr-2 h-3.5 w-3.5 text-amber-600" />
-                Mark Submitted
-              </DropdownMenuItem>
-            )}
+            <DropdownMenuSeparator />
 
-            {ws === 'submitted' && (
-              <>
-                <DropdownMenuItem onClick={onApprove}>
-                  <CheckCircle2 className="mr-2 h-3.5 w-3.5 text-emerald-600" />
-                  Approve
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onOpenDetails('request_changes')}>
-                  <MessageSquareWarning className="mr-2 h-3.5 w-3.5 text-orange-600" />
-                  Request Changes
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onOpenDetails('reject')}>
-                  <XCircle className="mr-2 h-3.5 w-3.5 text-rose-600" />
-                  Reject
-                </DropdownMenuItem>
-              </>
-            )}
+            <DropdownMenuItem
+              disabled={ws === 'pending'}
+              onClick={() => onChangeStatus('pending', 'Marked Pending by Manager')}
+            >
+              <RotateCcw className="mr-2 h-3.5 w-3.5 text-slate-500" />
+              Mark Pending
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={ws === 'in_progress'}
+              onClick={() => onChangeStatus('in_progress', 'Marked In Progress by Manager')}
+            >
+              <PlayCircle className="mr-2 h-3.5 w-3.5 text-blue-600" />
+              Mark In Progress
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={ws === 'submitted'}
+              onClick={() => onChangeStatus('submitted', 'Marked Submitted by Manager')}
+            >
+              <ClipboardCheck className="mr-2 h-3.5 w-3.5 text-amber-600" />
+              Mark Submitted
+            </DropdownMenuItem>
 
-            {ws === 'changes_requested' && (
-              <DropdownMenuItem
-                onClick={() =>
-                  onChangeStatus('in_progress', 'Marked In Progress by Manager')
-                }
-              >
-                <PlayCircle className="mr-2 h-3.5 w-3.5 text-blue-600" />
-                Mark In Progress
-              </DropdownMenuItem>
-            )}
+            <DropdownMenuSeparator />
 
-            {ws === 'approved' && (
-              <DropdownMenuItem onClick={() => onOpenDetails(null)}>
-                <Eye className="mr-2 h-3.5 w-3.5 text-emerald-600" />
-                View Approved Work
-              </DropdownMenuItem>
-            )}
+            <DropdownMenuItem disabled={ws === 'approved'} onClick={onApprove}>
+              <CheckCircle2 className="mr-2 h-3.5 w-3.5 text-emerald-600" />
+              Approve
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={ws === 'changes_requested'}
+              onClick={() => onOpenDetails('request_changes')}
+            >
+              <MessageSquareWarning className="mr-2 h-3.5 w-3.5 text-orange-600" />
+              Request Changes
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={ws === 'rejected'}
+              onClick={() => onOpenDetails('reject')}
+            >
+              <XCircle className="mr-2 h-3.5 w-3.5 text-rose-600" />
+              Reject
+            </DropdownMenuItem>
 
-            {ws === 'rejected' && (
-              <DropdownMenuItem
-                onClick={() => onChangeStatus('pending', 'Task reopened by Manager')}
-              >
-                <RotateCcw className="mr-2 h-3.5 w-3.5 text-blue-600" />
-                Reopen Task
-              </DropdownMenuItem>
-            )}
+            <DropdownMenuSeparator />
+
+            <DropdownMenuItem onClick={() => onOpenDetails(null)}>
+              <Eye className="mr-2 h-3.5 w-3.5 text-slate-600" />
+              View Details
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

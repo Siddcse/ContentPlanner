@@ -134,7 +134,7 @@ export const WORK_STAGE_OPTIONS = [
   },
 ] as const;
 
-function getStageStyle(stage?: string) {
+export function getStageStyle(stage?: string) {
   if (!stage) return null;
   return (
     WORK_STAGE_OPTIONS.find(
@@ -406,7 +406,7 @@ export function WorkspaceTaskCard({
                 >
                   <MoreVertical className="h-4 w-4" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuContent align="end" className="w-52">
                   {onStageChange &&
                     WORK_STAGE_OPTIONS.map((opt) => (
                       <DropdownMenuItem
@@ -418,9 +418,36 @@ export function WorkspaceTaskCard({
                         <span>{opt.value}</span>
                       </DropdownMenuItem>
                     ))}
-                  {onStageChange && showApprovalWorkflow && canReview && onReviewAction && (
-                    <DropdownMenuSeparator />
+                  {onStageChange && onExecutionStatusChange && <DropdownMenuSeparator />}
+                  {onExecutionStatusChange && (
+                    <>
+                      <DropdownMenuItem
+                        disabled={execStatus === 'pending'}
+                        onClick={() => onExecutionStatusChange('pending')}
+                      >
+                        <RotateCcw className="mr-2 h-4 w-4 text-slate-500" />
+                        Mark Pending
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        disabled={execStatus === 'in_progress'}
+                        onClick={() => onExecutionStatusChange('in_progress')}
+                      >
+                        <PlayCircle className="mr-2 h-4 w-4 text-blue-600" />
+                        Mark In Progress
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        disabled={execStatus === 'completed'}
+                        onClick={() => onExecutionStatusChange('completed')}
+                      >
+                        <CheckCircle2 className="mr-2 h-4 w-4 text-teal-600" />
+                        Mark Execution Completed
+                      </DropdownMenuItem>
+                    </>
                   )}
+                  {(onStageChange || onExecutionStatusChange) &&
+                    showApprovalWorkflow &&
+                    canReview &&
+                    onReviewAction && <DropdownMenuSeparator />}
                   {showApprovalWorkflow && canReview && onReviewAction && (
                     <>
                       <DropdownMenuItem
@@ -444,12 +471,13 @@ export function WorkspaceTaskCard({
                         <XCircle className="mr-2 h-4 w-4 text-rose-600" />
                         Reject
                       </DropdownMenuItem>
-                      {approvalStatus === 'submitted' && (
-                        <DropdownMenuItem onClick={() => onReviewAction('under_review')}>
-                          <Eye className="mr-2 h-4 w-4 text-indigo-600" />
-                          Mark Under Review
-                        </DropdownMenuItem>
-                      )}
+                      <DropdownMenuItem
+                        disabled={approvalStatus === 'under_review'}
+                        onClick={() => onReviewAction('under_review')}
+                      >
+                        <Eye className="mr-2 h-4 w-4 text-indigo-600" />
+                        Mark Under Review
+                      </DropdownMenuItem>
                       {onViewApprovalHistory && (
                         <DropdownMenuItem onClick={onViewApprovalHistory}>
                           <History className="mr-2 h-4 w-4 text-slate-500" />

@@ -872,12 +872,21 @@ const updateTaskWork = async (postId, data, user) => {
     post.workStatus = data.workStatus;
     if (data.workStatus === 'pending') {
       post.executionStatus = 'pending';
+      if (!isWorkerRole(user.role) && ['approved', 'rejected', 'changes_requested'].includes(prevWorkStatus)) {
+        post.taskApprovalStatus = 'not_submitted';
+      }
     } else if (data.workStatus === 'in_progress') {
       post.executionStatus = 'in_progress';
       if (post.status === 'planned') post.status = 'draft';
     } else if (data.workStatus === 'approved' && !isWorkerRole(user.role)) {
       post.executionStatus = 'completed';
       post.taskApprovalStatus = 'approved';
+    } else if (data.workStatus === 'changes_requested' && !isWorkerRole(user.role)) {
+      post.taskApprovalStatus = 'revision_required';
+      if (data.comment) post.reviewFeedback = String(data.comment).trim();
+    } else if (data.workStatus === 'rejected' && !isWorkerRole(user.role)) {
+      post.taskApprovalStatus = 'rejected';
+      if (data.comment) post.reviewFeedback = String(data.comment).trim();
     }
 
     if (data.workStatus === 'submitted') {

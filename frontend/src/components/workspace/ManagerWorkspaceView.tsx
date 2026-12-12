@@ -636,10 +636,22 @@ export function ManagerWorkspaceView() {
               showApprovalWorkflow={taskApprovalEnabled}
               canReview={taskApprovalEnabled}
               isReviewPending={reviewMutation.isPending}
-              isStatusPending={stageMutation.isPending}
+              isStatusPending={stageMutation.isPending || statusMutation.isPending}
               onStageChange={(stage) =>
                 stageMutation.mutate({ postId: task._id, stage })
               }
+              onExecutionStatusChange={(executionStatus) => {
+                const commentMap: Record<ExecutionStatus, string> = {
+                  pending: 'Marked Pending by Manager',
+                  in_progress: 'Marked In Progress by Manager',
+                  completed: 'Marked Execution Completed by Manager',
+                };
+                statusMutation.mutate({
+                  postId: task._id,
+                  executionStatus,
+                  comment: commentMap[executionStatus],
+                });
+              }}
               onReviewAction={(action, feedback) =>
                 reviewMutation.mutate({
                   postId: task._id,
