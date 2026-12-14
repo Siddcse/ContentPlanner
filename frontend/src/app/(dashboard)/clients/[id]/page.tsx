@@ -88,6 +88,7 @@ export default function ClientWorkspacePage({
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
   const isAdmin = user?.role === 'super_admin' || user?.role === 'agency_admin';
+  const canManageClientLogo = isAdmin || user?.role === 'manager';
 
   const [editOpen, setEditOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -157,7 +158,7 @@ export default function ClientWorkspacePage({
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file || !isAdmin) return;
+    if (!file || !canManageClientLogo) return;
     setUploadingLogo(true);
     try {
       await clientsApi.uploadLogo(id, file);
@@ -176,7 +177,7 @@ export default function ClientWorkspacePage({
   };
 
   const handleLogoRemove = async () => {
-    if (!isAdmin) return;
+    if (!canManageClientLogo) return;
     setUploadingLogo(true);
     try {
       await clientsApi.deleteLogo(id);
@@ -293,7 +294,7 @@ export default function ClientWorkspacePage({
         <CardContent className="p-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-start gap-4">
-              {isAdmin ? (
+              {canManageClientLogo ? (
                 <label
                   className="group relative cursor-pointer"
                   title="Click to upload client logo"
@@ -393,35 +394,37 @@ export default function ClientWorkspacePage({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
+              {canManageClientLogo && (
+                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50">
+                  {uploadingLogo ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5 text-blue-600" />
+                  )}
+                  {uploadingLogo ? 'Uploading...' : 'Upload Logo'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleLogoUpload}
+                    disabled={uploadingLogo}
+                    className="hidden"
+                  />
+                </label>
+              )}
+              {canManageClientLogo && client.logo && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleLogoRemove}
+                  disabled={uploadingLogo}
+                  className="h-9 gap-1.5 border-rose-200 bg-white text-xs text-rose-700 hover:bg-rose-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Remove
+                </Button>
+              )}
               {isAdmin && (
                 <>
-                  <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50">
-                    {uploadingLogo ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
-                    ) : (
-                      <Upload className="h-3.5 w-3.5 text-blue-600" />
-                    )}
-                    {uploadingLogo ? 'Uploading...' : 'Upload Logo'}
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={handleLogoUpload}
-                      disabled={uploadingLogo}
-                      className="hidden"
-                    />
-                  </label>
-                  {client.logo && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={handleLogoRemove}
-                      disabled={uploadingLogo}
-                      className="h-9 gap-1.5 border-rose-200 bg-white text-xs text-rose-700 hover:bg-rose-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Remove
-                    </Button>
-                  )}
                   <Button
                     variant="outline"
                     onClick={() => setEditOpen(true)}

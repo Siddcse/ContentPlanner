@@ -25,7 +25,6 @@ import { workApi } from '@/services/api';
 import type {
   Client,
   ContentImportBatch,
-  ExecutionStatus,
   Post,
   User,
   WorkActivity,
@@ -260,29 +259,6 @@ export function ManagerWorkspaceView() {
     queryKey: ['work', 'task-history', selectedTask?._id],
     queryFn: () => workApi.getTaskHistory(selectedTask!._id),
     enabled: Boolean(selectedTask?._id),
-  });
-
-  const statusMutation = useMutation({
-    mutationFn: ({
-      postId,
-      executionStatus,
-      comment,
-    }: {
-      postId: string;
-      executionStatus: ExecutionStatus;
-      comment: string;
-    }) => workApi.updateTaskStatus(postId, { executionStatus, comment }),
-    onSuccess: (_res, vars) => {
-      toast.success(`Execution status updated to ${vars.executionStatus.replace('_', ' ')}`);
-      queryClient.invalidateQueries({ queryKey: ['work'] });
-      queryClient.invalidateQueries({ queryKey: ['posts'] });
-      if (selectedTask && selectedTask._id === vars.postId) {
-        setSelectedTask((prev) =>
-          prev ? { ...prev, executionStatus: vars.executionStatus } : null
-        );
-      }
-    },
-    onError: (err) => toast.error(extractErrorMessage(err, 'Failed to update status')),
   });
 
   const stageMutation = useMutation({
@@ -636,22 +612,10 @@ export function ManagerWorkspaceView() {
               showApprovalWorkflow={taskApprovalEnabled}
               canReview={taskApprovalEnabled}
               isReviewPending={reviewMutation.isPending}
-              isStatusPending={stageMutation.isPending || statusMutation.isPending}
+              isStatusPending={stageMutation.isPending}
               onStageChange={(stage) =>
                 stageMutation.mutate({ postId: task._id, stage })
               }
-              onExecutionStatusChange={(executionStatus) => {
-                const commentMap: Record<ExecutionStatus, string> = {
-                  pending: 'Marked Pending by Manager',
-                  in_progress: 'Marked In Progress by Manager',
-                  completed: 'Marked Execution Completed by Manager',
-                };
-                statusMutation.mutate({
-                  postId: task._id,
-                  executionStatus,
-                  comment: commentMap[executionStatus],
-                });
-              }}
               onReviewAction={(action, feedback) =>
                 reviewMutation.mutate({
                   postId: task._id,

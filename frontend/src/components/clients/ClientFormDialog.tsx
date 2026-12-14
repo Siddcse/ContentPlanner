@@ -224,7 +224,8 @@ export function ClientFormDialog({
   const isEditing = Boolean(client?._id);
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
-  const canManageLogo = user?.role === 'super_admin' || user?.role === 'agency_admin';
+  const isAdmin = user?.role === 'super_admin' || user?.role === 'agency_admin';
+  const canManageLogo = isAdmin || user?.role === 'manager';
   const [hexInput, setHexInput] = useState('#2563EB');
   const [logoPreview, setLogoPreview] = useState('');
   const [pendingLogoFile, setPendingLogoFile] = useState<File | null>(null);
@@ -536,7 +537,7 @@ export function ClientFormDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 px-6 py-5">
-          {/* Client Logo Upload (Admin & Super Admin only) */}
+          {/* Client Logo Upload (Admin, Super Admin & Manager) */}
           {canManageLogo && (
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
               <div className="flex items-center gap-4">
