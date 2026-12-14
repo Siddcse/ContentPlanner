@@ -117,8 +117,10 @@ const UserSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Index on email and agencyId
-UserSchema.index({ email: 1 });
+// agencyId index. Email uniqueness is already declared via
+// `unique: true` on the email field above — declaring
+// `UserSchema.index({ email: 1 })` again creates a duplicate
+// index definition, which Mongoose warns about and MongoDB ignores.
 UserSchema.index({ agencyId: 1 });
 
 // Pre-save hook to hash password

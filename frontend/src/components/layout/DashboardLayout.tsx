@@ -94,7 +94,20 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   }, [isLoading, isAuthenticated, user, router]);
 
   if (isLoading || !isAuthenticated || !user || user.role === 'client') {
-    return <DashboardSkeleton />;
+    // Keep rendering the page segment (hidden) while auth resolves.
+    // Returning only the skeleton dropped {children} from rendering,
+    // so the page segments below this shared layout never rendered
+    // during prerendering and Next.js instant-navigation validation
+    // reported them as dropped/unvalidatable segments. The skeleton
+    // stays the only visible UI; auth redirects above still apply.
+    return (
+      <>
+        <DashboardSkeleton />
+        <div hidden aria-hidden="true">
+          <Suspense fallback={null}>{children}</Suspense>
+        </div>
+      </>
+    );
   }
 
   return (
