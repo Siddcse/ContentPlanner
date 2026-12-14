@@ -551,14 +551,32 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
     mutationFn: ({ postId, stage }: { postId: string; stage: string }) =>
       postsApi.updatePost(postId, { stage }),
     onSuccess: (_res, variables) => {
+      const posted = variables.stage.trim().toLowerCase() === 'posted';
       setSelectedPost((prev) =>
         prev && prev._id === variables.postId
-          ? { ...prev, stage: variables.stage }
+          ? {
+              ...prev,
+              stage: variables.stage,
+              ...(posted
+                ? {
+                    status: 'published' as const,
+                    workStatus: 'approved' as const,
+                    executionStatus: 'completed' as const,
+                    taskApprovalStatus: 'approved' as const,
+                  }
+                : {}),
+            }
           : prev
       );
-      toast.success(`Stage updated to "${variables.stage}"`);
+      toast.success(
+        posted
+          ? 'Task Posted — marked Completed & Published'
+          : `Stage updated to "${variables.stage}"`
+      );
       queryClient.invalidateQueries({ queryKey: ['calendar'] });
       queryClient.invalidateQueries({ queryKey: ['posts'] });
+      queryClient.invalidateQueries({ queryKey: ['work'] });
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
     },
     onError: () => {
       toast.error('Failed to update stage');

@@ -231,9 +231,14 @@ export default function ManagerClientWorkDetailPage({
         comment: `Stage updated to ${stage}`,
       }),
     onSuccess: (_res, vars) => {
-      toast.success(`Stage updated to ${vars.stage}`);
+      toast.success(
+        vars.stage.trim().toLowerCase() === 'posted'
+          ? 'Task Posted — marked Completed & Published'
+          : `Stage updated to ${vars.stage}`
+      );
       queryClient.invalidateQueries({ queryKey: ['work'] });
       queryClient.invalidateQueries({ queryKey: ['posts'] });
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
     },
     onError: (err) => toast.error(extractErrorMessage(err, 'Failed to update stage')),
   });
@@ -1007,8 +1012,10 @@ function TaskRow({
   onChangeStage: (stage: string) => void;
   onApprove: () => void;
 }) {
-  const ws = task.workStatus || 'pending';
-  const progressPct = task.progressPct ?? 0;
+  const isPostedStage =
+    typeof task.stage === 'string' && task.stage.trim().toLowerCase() === 'posted';
+  const ws = isPostedStage ? 'approved' : task.workStatus || 'pending';
+  const progressPct = task.progressPct ?? (isPostedStage ? 100 : 0);
   const stageStyle = getStageStyle(task.stage);
 
   return (

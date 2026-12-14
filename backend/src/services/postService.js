@@ -3,6 +3,10 @@ const ApiError = require('../utils/ApiError');
 const ApiFeatures = require('../utils/apiFeatures');
 const { ROLES, AGENCY_ROLES, isWorkerRole } = require('../constants/roles');
 const { emitToAgency } = require('../sockets/socket');
+const {
+  isPostedStage,
+  applyStageCompletionSync,
+} = require('../utils/postStage');
 
 const emitPlannerActivity = (agencyId, payload) => {
   try {
@@ -335,6 +339,9 @@ const createPost = async (data, agencyId, user = null) => {
       payload.assignedTo = autoAssigned;
     }
   }
+  if (payload.stage !== undefined && !(user && isWorkerRole(user.role))) {
+    applyStageCompletionSync(payload, payload.stage, {});
+  }
   payload.lastActivityAt = new Date();
   payload.activityLog = [
     buildActivityEntry('created', user, `Created plan "${payload.title || ''}"`),
@@ -399,6 +406,38 @@ const updatePost = async (id, data, agencyId, user = null) => {
       }
     }
     await validatePostAgencyRefs(updateOp, agencyId);
+  }
+
+  // Stage "Posted" (management only) = task Completed + post Published,
+  // so Workspace KPIs/badges and Dashboard counts stay in sync no matter
+  // which screen (My Works, Calendar, Content Plan edit) marks it Posted.
+  // explicit = fields actually changed vs the stored post, so stale form
+  // values resubmitted unchanged don't block the revert when un-Posting.
+  if (updateOp.stage !== undefined && !(user && isWorkerRole(user.role))) {
+    const merged = { ...existingPost, ...updateOp };
+    applyStageCompletionSync(merged, updateOp.stage, {
+      prevStage: existingPost.stage || '',
+      explicit: {
+        workStatus:
+          updateOp.workStatus !== undefined &&
+          String(updateOp.workStatus) !== String(existingPost.workStatus || 'pending'),
+        status:
+          updateOp.status !== undefined &&
+          String(updateOp.status) !== String(existingPost.status || '') &&
+          !isPostedStage(updateOp.stage),
+      },
+    });
+    for (const key of [
+      'stage',
+      'workStatus',
+      'executionStatus',
+      'taskApprovalStatus',
+      'status',
+      'publishingStatus',
+      'publishedAt',
+    ]) {
+      if (merged[key] !== undefined) updateOp[key] = merged[key];
+    }
   }
 
   const changes = [];
@@ -644,10 +683,31 @@ const updatePostStatus = async (id, status, agencyId, user = null) => {
         ]
       : [];
 
+  // Publishing a post is the same terminal state as stage "Posted":
+  // keep the stage + work completion in sync the other way round.
+  const publishedSync =
+    status === 'published'
+      ? {
+          stage: 'Posted',
+          workStatus: 'approved',
+          executionStatus: 'completed',
+          taskApprovalStatus: 'approved',
+          publishedAt: existingPost.publishedAt || new Date(),
+        }
+      : isPostedStage(existingPost.stage) && existingPost.status === 'published'
+        ? {
+            stage: '',
+            workStatus: 'pending',
+            executionStatus: 'pending',
+            taskApprovalStatus: 'not_submitted',
+            publishedAt: null,
+          }
+        : {};
+
   const post = await Post.findOneAndUpdate(
     { _id: id, agencyId },
     {
-      $set: { status, lastActivityAt: new Date() },
+      $set: { status, publishingStatus: status, ...publishedSync, lastActivityAt: new Date() },
       $push: {
         activityLog: buildActivityEntry(
           'status_changed',

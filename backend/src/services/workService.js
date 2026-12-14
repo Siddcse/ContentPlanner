@@ -18,28 +18,40 @@ const {
   isManagementRole,
   isWorkerRole,
 } = require('../constants/roles');
+const {
+  isPostedStage,
+  getEffectiveWorkStatus,
+  applyStageCompletionSync,
+} = require('../utils/postStage');
 
 const deriveTaskStatuses = (post) => {
   const ws = post.workStatus || 'pending';
-  const executionStatus =
-    post.executionStatus ||
-    (ws === 'approved' || ws === 'submitted'
-      ? 'completed'
-      : ws === 'in_progress'
-        ? 'in_progress'
-        : 'pending');
-  const taskApprovalStatus =
-    post.taskApprovalStatus ||
-    (ws === 'approved'
-      ? 'approved'
-      : ws === 'submitted'
-        ? 'submitted'
-        : ws === 'changes_requested'
-          ? 'revision_required'
-          : ws === 'rejected'
-            ? 'rejected'
-            : 'not_submitted');
-  const publishingStatus = post.publishingStatus || post.status || 'planned';
+  // A Posted stage means the task is live: always surface it as
+  // completed + approved, even for rows saved before the sync existed.
+  const posted = isPostedStage(post.stage);
+  const executionStatus = posted
+    ? 'completed'
+    : post.executionStatus ||
+      (ws === 'approved' || ws === 'submitted'
+        ? 'completed'
+        : ws === 'in_progress'
+          ? 'in_progress'
+          : 'pending');
+  const taskApprovalStatus = posted
+    ? 'approved'
+    : post.taskApprovalStatus ||
+      (ws === 'approved'
+        ? 'approved'
+        : ws === 'submitted'
+          ? 'submitted'
+          : ws === 'changes_requested'
+            ? 'revision_required'
+            : ws === 'rejected'
+              ? 'rejected'
+              : 'not_submitted');
+  const publishingStatus = posted
+    ? 'published'
+    : post.publishingStatus || post.status || 'planned';
   const submissionVersion = post.submissionVersion || (post.submittedAt ? 1 : 0);
 
   return {
@@ -244,6 +256,7 @@ const controlWorkTimer = async (postId, action, user) => {
 const isPostOverdue = (post) => {
   const due = post.deadline || post.scheduledDate;
   if (!due) return false;
+  if (isPostedStage(post.stage)) return false;
   if (['approved'].includes(post.workStatus) || post.status === 'published') return false;
   const dueDate = new Date(due);
   if (Number.isNaN(dueDate.getTime())) return false;
@@ -253,7 +266,8 @@ const isPostOverdue = (post) => {
   return dueDay.getTime() < startOfToday.getTime();
 };
 
-const getTaskProgressPct = (workStatus) => {
+const getTaskProgressPct = (workStatus, stage) => {
+  if (isPostedStage(stage)) return 100;
   switch (workStatus) {
     case 'approved':
       return 100;
@@ -391,13 +405,13 @@ const getManagerWorkspaceTasks = async (user, query = {}) => {
   );
 
   const enrichedTasks = allPosts.map((t) => {
-    const ws = t.workStatus || 'pending';
+    const ws = getEffectiveWorkStatus(t);
     return {
       ...t,
       ...deriveTaskStatuses(t),
       workStatus: ws,
       isOverdue: isPostOverdue(t),
-      progressPct: getTaskProgressPct(ws),
+      progressPct: getTaskProgressPct(ws, t.stage),
       latestActivity: latestActivityMap.get(String(t._id)) || null,
     };
   });
@@ -732,6 +746,7 @@ const getMyWorkspaceTasks = async (user, query = {}) => {
   const enrichedTasks = tasks.map((t) => ({
     ...t,
     ...deriveTaskStatuses(t),
+    workStatus: getEffectiveWorkStatus(t),
     isOverdue: isPostOverdue(t),
   }));
 
@@ -827,11 +842,13 @@ const updateTaskWork = async (postId, data, user) => {
   }
 
   const prevWorkStatus = post.workStatus || 'pending';
+  const prevStage = post.stage || '';
   const derivedBefore = deriveTaskStatuses(post);
   const prevApprovalStatus = derivedBefore.taskApprovalStatus;
   const prevMediaCount = Array.isArray(post.media) ? post.media.length : 0;
   const now = new Date();
   let action = 'progress_saved';
+  let justPosted = false;
 
   if (data.taskApprovalStatus !== undefined && isWorkerRole(user.role)) {
     throw new ApiError('Employees cannot directly modify approval status', 403);
@@ -921,8 +938,33 @@ const updateTaskWork = async (postId, data, user) => {
   }
 
   if (data.stage !== undefined) {
-    post.stage = String(data.stage).trim();
-    action = 'status_updated';
+    // Posted is terminal: also mark the task Completed (approved) and
+    // the post Published so Workspace KPIs/card badges and the
+    // Dashboard "Published Posts" card all update together.
+    // Employees cannot self-approve via stage (same guard as workStatus).
+    const canCompleteViaStage = !isWorkerRole(user.role);
+    if (canCompleteViaStage) {
+      justPosted = applyStageCompletionSync(post, String(data.stage), {
+        prevStage,
+        now,
+        explicit: {
+          workStatus: data.workStatus !== undefined,
+          executionStatus: data.executionStatus !== undefined,
+          // Stage sync owns status when marking Posted; an explicit
+          // status in the same payload only wins on the revert path.
+          status: data.status !== undefined && !isPostedStage(String(data.stage)),
+        },
+      });
+      if (justPosted) {
+        closeActiveTimerSegment(post, now, 'stopped');
+        action = 'published';
+      } else {
+        action = 'status_updated';
+      }
+    } else {
+      post.stage = String(data.stage).trim();
+      action = 'status_updated';
+    }
   }
 
   if (Array.isArray(data.media)) {
@@ -983,7 +1025,22 @@ const updateTaskWork = async (postId, data, user) => {
     actorId: user._id.toString(),
     actorName: user.name,
     workStatus: post.workStatus,
+    stage: post.stage,
+    status: post.status,
   });
+
+  if (justPosted && post.assignedTo && post.assignedTo.toString() !== user._id.toString()) {
+    await notificationService.createNotification({
+      agencyId,
+      recipientId: post.assignedTo,
+      senderId: user._id,
+      title: 'Task Posted',
+      message: `${user.name} marked "${post.title}" as Posted. Task completed and published.`,
+      type: 'post_published',
+      relatedPostId: post._id,
+      relatedClientId: post.clientId,
+    });
+  }
 
   if (post.workStatus === 'submitted') {
     const recipientIds = new Set();
@@ -1099,7 +1156,7 @@ const getAdminMonitoring = async (agencyId, query = {}, requestingUser = null) =
 
   const enrichedAll = allPosts.map((p) => ({
     ...p,
-    workStatus: p.workStatus || 'pending',
+    workStatus: getEffectiveWorkStatus(p),
     isOverdue: isPostOverdue(p),
   }));
 
@@ -1561,6 +1618,7 @@ const getTaskApprovals = async (user, query = {}) => {
     .map((p) => ({
       ...p,
       ...deriveTaskStatuses(p),
+      workStatus: getEffectiveWorkStatus(p),
       isOverdue: isPostOverdue(p),
     }))
     .filter((p) => p.taskApprovalStatus !== 'not_submitted');

@@ -273,9 +273,15 @@ export function ManagerWorkspaceView() {
         comment: `Stage updated to ${stage}`,
       }),
     onSuccess: (_res, vars) => {
-      toast.success(`Stage updated to ${vars.stage}`);
+      toast.success(
+        vars.stage.trim().toLowerCase() === 'posted'
+          ? 'Task Posted — marked Completed & Published'
+          : `Stage updated to ${vars.stage}`
+      );
       queryClient.invalidateQueries({ queryKey: ['work'] });
       queryClient.invalidateQueries({ queryKey: ['posts'] });
+      // Dashboard "Published Posts" + employee/client overview cards
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
     },
     onError: (err) => toast.error(extractErrorMessage(err, 'Failed to update stage')),
   });

@@ -214,24 +214,30 @@ export function WorkspaceTaskCard({
   onSubmitWork,
 }: WorkspaceTaskCardProps) {
   const ws = task.workStatus || 'pending';
-  const execStatus: ExecutionStatus =
-    task.executionStatus ||
-    (ws === 'approved' || ws === 'submitted'
-      ? 'completed'
-      : ws === 'in_progress'
-        ? 'in_progress'
-        : 'pending');
-  const approvalStatus: TaskApprovalStatus =
-    task.taskApprovalStatus ||
-    (ws === 'approved'
-      ? 'approved'
-      : ws === 'submitted'
-        ? 'submitted'
-        : ws === 'changes_requested'
-          ? 'revision_required'
-          : ws === 'rejected'
-            ? 'rejected'
-            : 'not_submitted');
+  // Posted is terminal: show Completed/Approved right away, even if a
+  // cached task still carries the old pending workStatus.
+  const isPostedStage =
+    typeof task.stage === 'string' && task.stage.trim().toLowerCase() === 'posted';
+  const execStatus: ExecutionStatus = isPostedStage
+    ? 'completed'
+    : task.executionStatus ||
+      (ws === 'approved' || ws === 'submitted'
+        ? 'completed'
+        : ws === 'in_progress'
+          ? 'in_progress'
+          : 'pending');
+  const approvalStatus: TaskApprovalStatus = isPostedStage
+    ? 'approved'
+    : task.taskApprovalStatus ||
+      (ws === 'approved'
+        ? 'approved'
+        : ws === 'submitted'
+          ? 'submitted'
+          : ws === 'changes_requested'
+            ? 'revision_required'
+            : ws === 'rejected'
+              ? 'rejected'
+              : 'not_submitted');
 
   const execStyle = EXECUTION_STATUS_BADGE[execStatus] || EXECUTION_STATUS_BADGE.pending;
   const approvalStyle = APPROVAL_STATUS_BADGE[approvalStatus] || APPROVAL_STATUS_BADGE.not_submitted;
@@ -252,6 +258,7 @@ export function WorkspaceTaskCard({
         'overflow-hidden rounded-xl border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-blue-300/80 hover:shadow-md',
         approvalStatus === 'revision_required' && 'border-l-4 border-l-orange-500',
         approvalStatus === 'rejected' && 'border-l-4 border-l-rose-500',
+        isPostedStage && 'border-l-4 border-l-emerald-500',
         isExpanded && 'border-blue-300 shadow-md ring-1 ring-blue-500/25'
       )}
     >

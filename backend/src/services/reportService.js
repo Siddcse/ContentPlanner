@@ -57,6 +57,20 @@ const buildPostDateFilter = (query = {}) => {
 
 const { ROLES, isAdminRole, isWorkerRole } = require('../constants/roles');
 
+// Legacy rows may carry stage="Posted" before status/workStatus were
+// synced to published/approved — count them as published/completed too.
+const POSTED_STAGE_COND = {
+  $regexMatch: {
+    input: { $ifNull: ['$stage', ''] },
+    regex: '^\\s*posted\\s*$',
+    options: 'i',
+  },
+};
+const PUBLISHED_COND = {
+  $or: [{ $eq: ['$status', 'published'] }, POSTED_STAGE_COND],
+};
+const notPosted = { $not: POSTED_STAGE_COND };
+
 const parseObjectId = (value) =>
   value && mongoose.Types.ObjectId.isValid(value)
     ? new mongoose.Types.ObjectId(value)
@@ -149,7 +163,12 @@ const getOverview = async (agencyId, query = {}, user = null) => {
   ] = await Promise.all([
     Post.aggregate([
       { $match: postMatch },
-      { $group: { _id: '$status', count: { $sum: 1 } } },
+      {
+        $group: {
+          _id: { $cond: [POSTED_STAGE_COND, 'published', '$status'] },
+          count: { $sum: 1 },
+        },
+      },
     ]),
     Client.countDocuments(
       clientObjectId ? { ...clientCountFilter, _id: clientObjectId } : clientCountFilter
@@ -175,7 +194,7 @@ const getOverview = async (agencyId, query = {}, user = null) => {
           _id: { $dateToString: { format: '%Y-%m', date: '$createdAt' } },
           created: { $sum: 1 },
           published: {
-            $sum: { $cond: [{ $eq: ['$status', 'published'] }, 1, 0] },
+            $sum: { $cond: [PUBLISHED_COND, 1, 0] },
           },
         },
       },
@@ -203,19 +222,49 @@ const getOverview = async (agencyId, query = {}, user = null) => {
           _id: '$assignedTo',
           total: { $sum: 1 },
           pending: {
-            $sum: { $cond: [{ $eq: [{ $ifNull: ['$workStatus', 'pending'] }, 'pending'] }, 1, 0] },
+            $sum: {
+              $cond: [
+                { $and: [{ $eq: [{ $ifNull: ['$workStatus', 'pending'] }, 'pending'] }, notPosted] },
+                1,
+                0,
+              ],
+            },
           },
           inProgress: {
-            $sum: { $cond: [{ $eq: ['$workStatus', 'in_progress'] }, 1, 0] },
+            $sum: {
+              $cond: [
+                { $and: [{ $eq: ['$workStatus', 'in_progress'] }, notPosted] },
+                1,
+                0,
+              ],
+            },
           },
           submitted: {
-            $sum: { $cond: [{ $eq: ['$workStatus', 'submitted'] }, 1, 0] },
+            $sum: {
+              $cond: [
+                { $and: [{ $eq: ['$workStatus', 'submitted'] }, notPosted] },
+                1,
+                0,
+              ],
+            },
           },
           approved: {
-            $sum: { $cond: [{ $eq: ['$workStatus', 'approved'] }, 1, 0] },
+            $sum: {
+              $cond: [
+                { $or: [{ $eq: ['$workStatus', 'approved'] }, POSTED_STAGE_COND] },
+                1,
+                0,
+              ],
+            },
           },
           changesRequested: {
-            $sum: { $cond: [{ $eq: ['$workStatus', 'changes_requested'] }, 1, 0] },
+            $sum: {
+              $cond: [
+                { $and: [{ $eq: ['$workStatus', 'changes_requested'] }, notPosted] },
+                1,
+                0,
+              ],
+            },
           },
         },
       },
@@ -318,7 +367,7 @@ const getClientReport = async (agencyId, query = {}, user = null) => {
           $sum: { $cond: [{ $eq: ['$status', 'scheduled'] }, 1, 0] },
         },
         publishedPosts: {
-          $sum: { $cond: [{ $eq: ['$status', 'published'] }, 1, 0] },
+          $sum: { $cond: [PUBLISHED_COND, 1, 0] },
         },
       },
     },
@@ -375,15 +424,26 @@ const getPlatformReport = async (agencyId, query = {}, user = null) => {
         _id: '$platforms',
         totalPosts: { $sum: 1 },
         publishedPosts: {
-          $sum: { $cond: [{ $eq: ['$status', 'published'] }, 1, 0] },
+          $sum: { $cond: [PUBLISHED_COND, 1, 0] },
         },
         scheduledPosts: {
-          $sum: { $cond: [{ $eq: ['$status', 'scheduled'] }, 1, 0] },
+          $sum: {
+            $cond: [
+              { $and: [{ $eq: ['$status', 'scheduled'] }, notPosted] },
+              1,
+              0,
+            ],
+          },
         },
         pendingPosts: {
           $sum: {
             $cond: [
-              { $in: ['$status', ['idea', 'planned', 'draft', 'pending_approval', 'revision_requested']] },
+              {
+                $and: [
+                  { $in: ['$status', ['idea', 'planned', 'draft', 'pending_approval', 'revision_requested']] },
+                  notPosted,
+                ],
+              },
               1,
               0,
             ],
