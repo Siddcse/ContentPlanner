@@ -34,6 +34,10 @@ import { useAgencyFeatures } from '@/hooks/useAgencyFeatures';
 import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
 import { PostsDateFilter } from '@/components/posts/PostsDateFilter';
 import {
+  ManagerClientBadgeToggle,
+  useManagerClientBadge,
+} from '@/components/clients/ClientLogo';
+import {
   WorkspaceTaskCard,
   type WorkspaceTaskItem,
   formatWorkspaceDeadline,
@@ -129,6 +133,7 @@ function formatDateTimeSafe(dateStr?: string | null) {
 export function ManagerWorkspaceView() {
   const queryClient = useQueryClient();
   const { taskApprovalEnabled } = useAgencyFeatures();
+  const [showClientBadge, setShowClientBadge] = useManagerClientBadge(true);
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
 
   const [dateFilterOpen, setDateFilterOpen] = useState(false);
@@ -417,6 +422,11 @@ export function ManagerWorkspaceView() {
     </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <ManagerClientBadgeToggle
+            checked={showClientBadge}
+            onCheckedChange={setShowClientBadge}
+            id="manager-workspace-client-badge-toggle"
+          />
           {taskApprovalEnabled && (
             <Link href="/task-approvals">
               <Button variant="outline" size="sm" className="gap-1.5">
@@ -609,6 +619,7 @@ export function ManagerWorkspaceView() {
               isExpanded={Boolean(expandedCards[task._id])}
               onToggleExpand={() => toggleExpandCard(task._id)}
               showAssignee
+              showClientBadgeWithLogo={showClientBadge}
               showApprovalWorkflow={taskApprovalEnabled}
               canReview={taskApprovalEnabled}
               isReviewPending={reviewMutation.isPending}

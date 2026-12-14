@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { resolveMediaUrl } from '@/lib/avatar';
 import { cn } from '@/utils/cn';
+import { Switch } from '@/components/ui/switch';
 import { getInitials } from './clientHelpers';
 
 interface ClientLogoProps {
@@ -70,6 +71,87 @@ export function useFailedMediaUrls() {
   };
 
   return { getValidUrl, markFailed };
+}
+
+const MANAGER_CLIENT_BADGE_STORAGE_KEY = 'socialflow_manager_show_client_badge';
+const MANAGER_CLIENT_BADGE_EVENT = 'sf-manager-client-badge-change';
+
+function subscribeManagerClientBadge(callback: () => void) {
+  if (typeof window === 'undefined') return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === MANAGER_CLIENT_BADGE_STORAGE_KEY || e.key === null) callback();
+  };
+  window.addEventListener('storage', onStorage);
+  window.addEventListener(MANAGER_CLIENT_BADGE_EVENT, callback);
+  return () => {
+    window.removeEventListener('storage', onStorage);
+    window.removeEventListener(MANAGER_CLIENT_BADGE_EVENT, callback);
+  };
+}
+
+function getManagerClientBadgeSnapshot() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(MANAGER_CLIENT_BADGE_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function getManagerClientBadgeServerSnapshot() {
+  return false;
+}
+
+/**
+ * Persisted toggle state for whether Managers also see the client name badge alongside uploaded logos.
+ */
+export function useManagerClientBadge(enabled: boolean) {
+  const stored = useSyncExternalStore(
+    subscribeManagerClientBadge,
+    getManagerClientBadgeSnapshot,
+    getManagerClientBadgeServerSnapshot
+  );
+
+  const setShowClientBadge = (next: boolean) => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(MANAGER_CLIENT_BADGE_STORAGE_KEY, String(next));
+    } catch {
+      // Ignore storage quota/privacy mode errors
+    }
+    window.dispatchEvent(new Event(MANAGER_CLIENT_BADGE_EVENT));
+  };
+
+  return [enabled ? stored : false, setShowClientBadge] as const;
+}
+
+/**
+ * Manager-only switch to optionally show the client name badge alongside an uploaded client logo.
+ */
+export function ManagerClientBadgeToggle({
+  checked,
+  onCheckedChange,
+  id = 'manager-client-badge-toggle',
+}: {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  id?: string;
+}) {
+  return (
+    <label
+      htmlFor={id}
+      className="inline-flex h-8 cursor-pointer select-none items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50"
+    >
+      <Switch
+        id={id}
+        size="sm"
+        checked={checked}
+        onCheckedChange={(val) => onCheckedChange(val)}
+        className="data-checked:bg-blue-600 data-unchecked:bg-slate-300"
+      />
+      <span>Show Client Badge</span>
+    </label>
+  );
 }
 
 export function ClientLogo({

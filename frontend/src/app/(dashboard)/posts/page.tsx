@@ -41,8 +41,10 @@ import { useAuthStore } from '@/store/authStore';
 import { ImportHtmlDialog } from '@/components/imports/ImportHtmlDialog';
 import { ContentCalendar } from '@/components/calendar/ContentCalendar';
 import {
+  ManagerClientBadgeToggle,
   UploadedClientLogo,
   useFailedMediaUrls,
+  useManagerClientBadge,
 } from '@/components/clients/ClientLogo';
 import type { ApiResponse, Client, Platform, Post, User } from '@/types';
 import { PLATFORMS, POST_STATUSES } from '@/utils/constants';
@@ -51,6 +53,7 @@ import {
   canDeletePlans,
   canImportHtml,
   canPermanentDelete,
+  isManager,
 } from '@/utils/permissions';
 import { cn } from '@/utils/cn';
 import {
@@ -251,6 +254,8 @@ export default function PostsPage() {
   const [reassignTargetId, setReassignTargetId] = useState<string>('');
   const { getValidUrl, markFailed } = useFailedMediaUrls();
   const currentUser = useAuthStore((state) => state.user);
+  const isManagerUser = isManager(currentUser?.role);
+  const [showClientBadge, setShowClientBadge] = useManagerClientBadge(isManagerUser);
   const isAdmin = canImportHtml(currentUser?.role);
   const canDelete = canDeletePlans(currentUser?.role);
   const canPermDelete = canPermanentDelete(currentUser?.role);
@@ -662,6 +667,13 @@ export default function PostsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {isManagerUser && displayTab === 'plans' && (
+            <ManagerClientBadgeToggle
+              checked={showClientBadge}
+              onCheckedChange={setShowClientBadge}
+              id="manager-planner-client-badge-toggle"
+            />
+          )}
           <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5">
             <button
               type="button"
@@ -1216,7 +1228,7 @@ export default function PostsPage() {
                               </h3>
 
                               <div className="flex flex-wrap items-center gap-1.5">
-                                {!clientLogoUrl && (
+                                {(!clientLogoUrl || showClientBadge) && (
                                   <Badge
                                     variant="outline"
                                     className="rounded-full border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700"

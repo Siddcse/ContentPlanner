@@ -184,6 +184,7 @@ interface WorkspaceTaskCardProps {
   isReviewPending?: boolean;
   isStatusPending?: boolean;
   showAssignee?: boolean;
+  showClientBadgeWithLogo?: boolean;
   showApprovalWorkflow?: boolean;
   canReview?: boolean;
   onReviewAction?: (
@@ -203,6 +204,7 @@ export function WorkspaceTaskCard({
   isReviewPending = false,
   isStatusPending = false,
   showAssignee = false,
+  showClientBadgeWithLogo = false,
   showApprovalWorkflow = true,
   canReview = false,
   onReviewAction,
@@ -304,7 +306,7 @@ export function WorkspaceTaskCard({
               </h3>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                {!clientLogoUrl && (
+                {(!clientLogoUrl || showClientBadgeWithLogo) && (
                   <Badge
                     variant="outline"
                     className="rounded-full border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700"
