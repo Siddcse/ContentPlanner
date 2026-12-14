@@ -40,6 +40,10 @@ import { PostsDateFilter } from '@/components/posts/PostsDateFilter';
 import { useAuthStore } from '@/store/authStore';
 import { ImportHtmlDialog } from '@/components/imports/ImportHtmlDialog';
 import { ContentCalendar } from '@/components/calendar/ContentCalendar';
+import {
+  UploadedClientLogo,
+  useFailedMediaUrls,
+} from '@/components/clients/ClientLogo';
 import type { ApiResponse, Client, Platform, Post, User } from '@/types';
 import { PLATFORMS, POST_STATUSES } from '@/utils/constants';
 import {
@@ -78,6 +82,7 @@ import {
   extractErrorMessage,
   formatScheduledDateTime,
   getClientDisplayName,
+  getClientLogo,
   getPlatformLabel,
   getStatusBadgeClass,
   getStatusDotClass,
@@ -244,6 +249,7 @@ export default function PostsPage() {
   const [customMonth, setCustomMonth] = useState<number>(() => new Date().getMonth());
   const [customYear, setCustomYear] = useState<number>(() => new Date().getFullYear());
   const [reassignTargetId, setReassignTargetId] = useState<string>('');
+  const { getValidUrl, markFailed } = useFailedMediaUrls();
   const currentUser = useAuthStore((state) => state.user);
   const isAdmin = canImportHtml(currentUser?.role);
   const canDelete = canDeletePlans(currentUser?.role);
@@ -1131,6 +1137,7 @@ export default function PostsPage() {
                   const clientName = post.clientId
                     ? getClientDisplayName(post.clientId, clients)
                     : 'Internal / General';
+                  const clientLogoUrl = getValidUrl(getClientLogo(post.clientId, clients));
                   const assignee = getAssigneeInfo(post.assignedTo);
                   const { dayNum, weekday } = getDateBadgeParts(post.scheduledDate);
                   const hasDate = Boolean(post.scheduledDate);
@@ -1193,6 +1200,15 @@ export default function PostsPage() {
                               </span>
                             </div>
 
+                            {clientLogoUrl && (
+                              <UploadedClientLogo
+                                src={clientLogoUrl}
+                                name={clientName}
+                                sizeClassName="h-[46px] w-[46px] rounded-full"
+                                onError={() => markFailed(clientLogoUrl)}
+                              />
+                            )}
+
                             {/* Center Title & Metadata Pills */}
                             <div className="min-w-0 flex-1 space-y-1.5">
                               <h3 className="truncate text-sm font-bold text-slate-900 sm:text-base">
@@ -1200,12 +1216,14 @@ export default function PostsPage() {
                               </h3>
 
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <Badge
-                                  variant="outline"
-                                  className="rounded-full border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700"
-                                >
-                                  {clientName}
-                                </Badge>
+                                {!clientLogoUrl && (
+                                  <Badge
+                                    variant="outline"
+                                    className="rounded-full border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700"
+                                  >
+                                    {clientName}
+                                  </Badge>
+                                )}
                                 {isOverdueCheck(post) && (
                                   <Badge
                                     variant="outline"

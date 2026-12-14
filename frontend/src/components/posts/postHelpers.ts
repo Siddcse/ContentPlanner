@@ -74,7 +74,9 @@ export function getPostTypeLabel(postType: PostType | string): string {
   return POST_TYPES.find((t) => t.value === postType)?.label ?? postType;
 }
 
-export type PopulatedClientRef = string | Pick<Client, '_id' | 'name' | 'companyName'>;
+export type PopulatedClientRef =
+  | string
+  | Pick<Client, '_id' | 'name' | 'companyName' | 'logo'>;
 
 export function getClientDisplayName(
   clientRef: PopulatedClientRef | undefined,
@@ -86,6 +88,20 @@ export function getClientDisplayName(
   }
   const match = clientsList?.find((c) => c._id === clientRef);
   return match ? match.companyName || match.name : 'Client';
+}
+
+export function getClientLogo(
+  clientRef: PopulatedClientRef | undefined,
+  clientsList?: Client[]
+): string | undefined {
+  if (!clientRef) return undefined;
+  if (typeof clientRef === 'object') {
+    if (clientRef.logo !== undefined) return clientRef.logo || undefined;
+    const match = clientsList?.find((c) => c._id === clientRef._id);
+    return match?.logo || undefined;
+  }
+  const match = clientsList?.find((c) => c._id === clientRef);
+  return match?.logo || undefined;
 }
 
 export function getCaptionPreview(post: Pick<Post, 'captions' | 'platforms'>): string {

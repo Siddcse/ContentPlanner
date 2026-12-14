@@ -24,6 +24,10 @@ import type {
   User,
 } from '@/types';
 import { cn } from '@/utils/cn';
+import {
+  UploadedClientLogo,
+  useFailedMediaUrls,
+} from '@/components/clients/ClientLogo';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -36,7 +40,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 
 export type WorkspaceTaskItem = Omit<Post, 'clientId' | 'assignedTo' | 'importBatchId'> & {
-  clientId?: Pick<Client, '_id' | 'name' | 'companyName'>;
+  clientId?: Pick<Client, '_id' | 'name' | 'companyName' | 'logo'>;
   assignedTo?: Pick<User, '_id' | 'name' | 'email' | 'profession' | 'role'>;
   importBatchId?: Pick<
     ContentImportBatch,
@@ -237,6 +241,8 @@ export function WorkspaceTaskCard({
   const formatLabel = task.contentFormat || task.postType;
   const submissionVersion = task.submissionVersion || (task.submittedAt ? 1 : 0);
   const isResubmit = approvalStatus === 'revision_required' || approvalStatus === 'rejected';
+  const { getValidUrl, markFailed } = useFailedMediaUrls();
+  const clientLogoUrl = getValidUrl(task.clientId?.logo);
 
   return (
     <Card
@@ -282,19 +288,30 @@ export function WorkspaceTaskCard({
               </span>
             </div>
 
-            {/* Center Title & Clean Metadata Pills (Client Name shown once) */}
+            {clientLogoUrl && (
+              <UploadedClientLogo
+                src={clientLogoUrl}
+                name={clientName}
+                sizeClassName="h-[46px] w-[46px] rounded-full"
+                onError={() => markFailed(clientLogoUrl)}
+              />
+            )}
+
+            {/* Center Title & Clean Metadata Pills */}
             <div className="min-w-0 flex-1 space-y-1.5">
               <h3 className="truncate text-sm font-bold text-slate-900 sm:text-base">
                 {task.title}
               </h3>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                <Badge
-                  variant="outline"
-                  className="rounded-full border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700"
-                >
-                  {clientName}
-                </Badge>
+                {!clientLogoUrl && (
+                  <Badge
+                    variant="outline"
+                    className="rounded-full border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700"
+                  >
+                    {clientName}
+                  </Badge>
+                )}
 
                 {task.isOverdue && (
                   <Badge

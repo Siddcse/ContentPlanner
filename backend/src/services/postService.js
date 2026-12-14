@@ -178,7 +178,7 @@ const getPosts = async (agencyId, queryStr = {}) => {
 
   const features = new ApiFeatures(
     Post.find(baseFilter)
-      .populate('clientId', 'name companyName')
+      .populate('clientId', 'name companyName logo')
       .populate('createdBy', 'name email')
       .populate('assignedTo', 'name email profession'),
     cleanQuery
@@ -204,7 +204,7 @@ const getPosts = async (agencyId, queryStr = {}) => {
  */
 const getPost = async (id, agencyId) => {
   const post = await Post.findOne({ _id: id, agencyId, isDeleted: { $ne: true } })
-    .populate('clientId', 'name companyName')
+    .populate('clientId', 'name companyName logo')
     .populate('createdBy', 'name email')
     .populate('assignedTo', 'name email profession');
 

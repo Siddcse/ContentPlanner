@@ -22,6 +22,10 @@ import {
 import { workApi } from '@/services/api';
 import type { User } from '@/types';
 import { PostsDateFilter } from '@/components/posts/PostsDateFilter';
+import {
+  UploadedClientLogo,
+  useFailedMediaUrls,
+} from '@/components/clients/ClientLogo';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { resolveAvatarUrl } from '@/lib/avatar';
@@ -51,6 +55,7 @@ interface CompanyCardItem {
     name: string;
     companyName?: string;
     industry?: string;
+    logo?: string;
     status?: string;
   };
   assignedEmployees: Array<Pick<User, '_id' | 'name' | 'email' | 'profession' | 'role' | 'avatar'>>;
@@ -113,6 +118,7 @@ function getInitials(name?: string) {
 export function ManagerMonitoringView() {
   const router = useRouter();
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
+  const { getValidUrl, markFailed } = useFailedMediaUrls();
   const [search, setSearch] = useState('');
   const [healthFilter, setHealthFilter] = useState<string>('all');
 
@@ -368,6 +374,7 @@ export function ManagerMonitoringView() {
                 <TableBody>
                   {filteredClients.map((item, idx) => {
                     const clientName = item.client.companyName || item.client.name;
+                    const clientLogoUrl = getValidUrl(item.client.logo);
                     const theme = ACCENT_THEMES[idx % ACCENT_THEMES.length];
                     const visibleEmployeesList = item.assignedEmployees.slice(0, 3);
                     const extraCount = Math.max(0, item.assignedEmployees.length - 3);
@@ -388,11 +395,20 @@ export function ManagerMonitoringView() {
                       >
                         <TableCell>
                           <div className="flex items-center gap-3 font-medium text-slate-900">
-                            <div
-                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${theme.iconBg}`}
-                            >
-                              <Building2 className="h-4 w-4" />
-                            </div>
+                            {clientLogoUrl ? (
+                              <UploadedClientLogo
+                                src={clientLogoUrl}
+                                name={clientName}
+                                sizeClassName="h-9 w-9 rounded-full"
+                                onError={() => markFailed(clientLogoUrl)}
+                              />
+                            ) : (
+                              <div
+                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${theme.iconBg}`}
+                              >
+                                <Building2 className="h-4 w-4" />
+                              </div>
+                            )}
                             <div className="min-w-0">
                               <p className="truncate font-semibold">{clientName}</p>
                               <p className="text-[11px] text-slate-500">

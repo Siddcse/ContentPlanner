@@ -313,7 +313,7 @@ const getManagerWorkspaceTasks = async (user, query = {}) => {
     status: { $ne: 'archived' },
     assignedMembers: userId,
   })
-    .select('name companyName industry socialPlatforms status assignedMembers')
+    .select('name companyName industry socialPlatforms status logo assignedMembers')
     .populate('assignedMembers', 'name email role profession avatar status')
     .sort('name')
     .lean();
@@ -341,7 +341,7 @@ const getManagerWorkspaceTasks = async (user, query = {}) => {
           isDeleted: { $ne: true },
           clientId: { $in: allowedClientIds },
         })
-          .populate('clientId', 'name companyName')
+          .populate('clientId', 'name companyName logo')
           .populate('assignedTo', 'name email role profession avatar')
           .populate('importBatchId', 'campaignName dateRange brandName fileName totalPosts')
           .populate('reviewedBy', 'name email')
@@ -466,6 +466,7 @@ const getManagerWorkspaceTasks = async (user, query = {}) => {
         companyName: cl.companyName,
         industry: cl.industry,
         socialPlatforms: cl.socialPlatforms,
+        logo: cl.logo,
         status: cl.status,
       },
       assignedEmployees: activeMembers,
@@ -684,7 +685,7 @@ const getMyWorkspaceTasks = async (user, query = {}) => {
   }
 
   const assignedClients = await Client.find(clientFilter)
-    .select('name companyName industry socialPlatforms status')
+    .select('name companyName industry socialPlatforms status logo')
     .sort('name')
     .lean();
 
@@ -707,7 +708,7 @@ const getMyWorkspaceTasks = async (user, query = {}) => {
   }
 
   const tasks = await Post.find(postFilter)
-    .populate('clientId', 'name companyName')
+    .populate('clientId', 'name companyName logo')
     .populate('importBatchId', 'campaignName dateRange brandName')
     .populate('reviewedBy', 'name email')
     .sort({ deadline: 1, scheduledDate: 1, createdAt: -1 })
@@ -723,7 +724,7 @@ const getMyWorkspaceTasks = async (user, query = {}) => {
 
   const assignedPlans = batchIds.length
     ? await ContentImportBatch.find({ _id: { $in: batchIds }, agencyId })
-        .populate('clientId', 'name companyName')
+        .populate('clientId', 'name companyName logo')
         .sort('-createdAt')
         .lean()
     : [];
@@ -1057,7 +1058,7 @@ const getAdminMonitoring = async (agencyId, query = {}, requestingUser = null) =
   }
 
   const clients = await Client.find(clientQuery)
-    .select('name companyName assignedMembers')
+    .select('name companyName logo assignedMembers')
     .sort('name')
     .lean();
 
@@ -1088,7 +1089,7 @@ const getAdminMonitoring = async (agencyId, query = {}, requestingUser = null) =
       .sort('name')
       .lean(),
     Post.find(postQuery)
-      .populate('clientId', 'name companyName')
+      .populate('clientId', 'name companyName logo')
       .populate('assignedTo', 'name email profession')
       .populate('importBatchId', 'campaignName dateRange')
       .populate('reviewedBy', 'name email')
@@ -1138,7 +1139,7 @@ const getAdminMonitoring = async (agencyId, query = {}, requestingUser = null) =
     );
     const approvedCount = clTasks.filter((t) => t.workStatus === 'approved').length;
     return {
-      client: { _id: cl._id, name: cl.name, companyName: cl.companyName },
+      client: { _id: cl._id, name: cl.name, companyName: cl.companyName, logo: cl.logo },
       total: clTasks.length,
       pending: clTasks.filter((t) => t.workStatus === 'pending').length,
       inProgress: clTasks.filter((t) => t.workStatus === 'in_progress').length,
@@ -1513,7 +1514,7 @@ const getTaskApprovals = async (user, query = {}) => {
   }
 
   const clients = await Client.find(clientQuery)
-    .select('name companyName assignedMembers')
+    .select('name companyName logo assignedMembers')
     .sort('name')
     .lean();
 
@@ -1539,7 +1540,7 @@ const getTaskApprovals = async (user, query = {}) => {
     isManager && allowedClientIds.length === 0
       ? []
       : Post.find(postQuery)
-          .populate('clientId', 'name companyName')
+          .populate('clientId', 'name companyName logo')
           .populate('assignedTo', 'name email role profession avatar')
           .populate('reviewedBy', 'name email')
           .populate('importBatchId', 'campaignName fileName')

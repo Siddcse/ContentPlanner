@@ -62,7 +62,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 
 type PlannerTask = Omit<Post, 'clientId' | 'assignedTo' | 'importBatchId'> & {
-  clientId?: Pick<Client, '_id' | 'name' | 'companyName'>;
+  clientId?: Pick<Client, '_id' | 'name' | 'companyName' | 'logo'>;
   assignedTo?: Pick<User, '_id' | 'name' | 'email' | 'profession' | 'role'>;
   importBatchId?: Pick<
     ContentImportBatch,

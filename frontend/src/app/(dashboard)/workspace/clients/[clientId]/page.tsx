@@ -14,17 +14,13 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  ClipboardCheck,
   ExternalLink,
-  Eye,
   FileText,
   History,
   Image as ImageIcon,
   Loader2,
   MessageSquareWarning,
   MoreVertical,
-  PlayCircle,
-  RotateCcw,
   User as UserIcon,
   Users,
   XCircle,
@@ -38,6 +34,10 @@ import {
   WORK_STAGE_OPTIONS,
   getStageStyle,
 } from '@/components/workspace/WorkspaceTaskCard';
+import {
+  UploadedClientLogo,
+  useFailedMediaUrls,
+} from '@/components/clients/ClientLogo';
 import type {
   Client,
   ContentImportBatch,
@@ -91,6 +91,7 @@ interface CompanyStatItem {
     name: string;
     companyName?: string;
     industry?: string;
+    logo?: string;
     status?: string;
   };
   assignedEmployees: Array<Pick<User, '_id' | 'name' | 'email' | 'profession' | 'role'>>;
@@ -177,6 +178,7 @@ export default function ManagerClientWorkDetailPage({
   const user = useAuthStore((state) => state.user);
   const { taskApprovalEnabled } = useAgencyFeatures();
   const queryClient = useQueryClient();
+  const { getValidUrl, markFailed } = useFailedMediaUrls();
 
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [expandedPlans, setExpandedPlans] = useState<Record<string, boolean>>({});
@@ -422,6 +424,7 @@ export default function ManagerClientWorkDetailPage({
 
   const clientName =
     clientInfo?.client.companyName || clientInfo?.client.name || 'Client Workspace';
+  const clientLogoUrl = getValidUrl(clientInfo?.client.logo);
   const empNames = (clientInfo?.assignedEmployees ?? [])
     .map((e) => e.name)
     .filter(Boolean);
@@ -439,9 +442,18 @@ export default function ManagerClientWorkDetailPage({
             </Button>
           </Link>
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-              <Building2 className="h-5 w-5" />
-            </span>
+            {clientLogoUrl ? (
+              <UploadedClientLogo
+                src={clientLogoUrl}
+                name={clientName}
+                sizeClassName="h-9 w-9 rounded-full"
+                onError={() => markFailed(clientLogoUrl)}
+              />
+            ) : (
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                <Building2 className="h-5 w-5" />
+              </span>
+            )}
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-bold tracking-tight text-slate-900">
@@ -655,13 +667,6 @@ export default function ManagerClientWorkDetailPage({
                             onChangeStage={(stage) =>
                               stageMutation.mutate({ postId: task._id, stage })
                             }
-                            onChangeStatus={(workStatus, comment) =>
-                              statusMutation.mutate({
-                                postId: task._id,
-                                workStatus,
-                                comment,
-                              })
-                            }
                             onApprove={() => submitDecision(task._id, 'approve', '')}
                           />
                         ))
@@ -714,13 +719,6 @@ export default function ManagerClientWorkDetailPage({
                         onOpenDetails={(intent) => openTaskModal(task, intent)}
                         onChangeStage={(stage) =>
                           stageMutation.mutate({ postId: task._id, stage })
-                        }
-                        onChangeStatus={(workStatus, comment) =>
-                          statusMutation.mutate({
-                            postId: task._id,
-                            workStatus,
-                            comment,
-                          })
                         }
                         onApprove={() => submitDecision(task._id, 'approve', '')}
                       />
@@ -1001,14 +999,12 @@ function TaskRow({
   isMutating,
   onOpenDetails,
   onChangeStage,
-  onChangeStatus,
   onApprove,
 }: {
   task: ClientTask;
   isMutating: boolean;
   onOpenDetails: (intent?: 'request_changes' | 'reject' | null) => void;
   onChangeStage: (stage: string) => void;
-  onChangeStatus: (workStatus: string, comment: string) => void;
   onApprove: () => void;
 }) {
   const ws = task.workStatus || 'pending';
@@ -1103,30 +1099,6 @@ function TaskRow({
 
             <DropdownMenuSeparator />
 
-            <DropdownMenuItem
-              disabled={ws === 'pending'}
-              onClick={() => onChangeStatus('pending', 'Marked Pending by Manager')}
-            >
-              <RotateCcw className="mr-2 h-3.5 w-3.5 text-slate-500" />
-              Mark Pending
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={ws === 'in_progress'}
-              onClick={() => onChangeStatus('in_progress', 'Marked In Progress by Manager')}
-            >
-              <PlayCircle className="mr-2 h-3.5 w-3.5 text-blue-600" />
-              Mark In Progress
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={ws === 'submitted'}
-              onClick={() => onChangeStatus('submitted', 'Marked Submitted by Manager')}
-            >
-              <ClipboardCheck className="mr-2 h-3.5 w-3.5 text-amber-600" />
-              Mark Submitted
-            </DropdownMenuItem>
-
-            <DropdownMenuSeparator />
-
             <DropdownMenuItem disabled={ws === 'approved'} onClick={onApprove}>
               <CheckCircle2 className="mr-2 h-3.5 w-3.5 text-emerald-600" />
               Approve
@@ -1144,13 +1116,6 @@ function TaskRow({
             >
               <XCircle className="mr-2 h-3.5 w-3.5 text-rose-600" />
               Reject
-            </DropdownMenuItem>
-
-            <DropdownMenuSeparator />
-
-            <DropdownMenuItem onClick={() => onOpenDetails(null)}>
-              <Eye className="mr-2 h-3.5 w-3.5 text-slate-600" />
-              View Details
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
