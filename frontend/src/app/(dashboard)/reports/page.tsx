@@ -3,7 +3,16 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { format, parse, subDays } from 'date-fns';
+import {
+  addDays,
+  endOfMonth,
+  endOfWeek,
+  format,
+  parse,
+  startOfMonth,
+  startOfWeek,
+  subDays,
+} from 'date-fns';
 import {
   Area,
   AreaChart,
@@ -33,6 +42,7 @@ import {
 } from 'lucide-react';
 import { StatCard } from '@/components/dashboard/StatCard';
 import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
+import { PostsDateFilter } from '@/components/posts/PostsDateFilter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -64,7 +74,6 @@ import type { Client } from '@/types';
 import { cn } from '@/utils/cn';
 import { PLATFORMS, POST_STATUSES } from '@/utils/constants';
 
-type DateRangeKey = '7d' | '30d' | '90d' | 'all';
 type PerformanceView = 'monthly' | 'status';
 type MonthlyChartStyle = 'bar' | 'area';
 
@@ -104,13 +113,6 @@ interface PlatformReportRow {
   totalPosts: number;
 }
 
-const DATE_RANGE_OPTIONS: { value: DateRangeKey; label: string; shortLabel: string }[] = [
-  { value: '7d', label: 'Last 7 days', shortLabel: '7d' },
-  { value: '30d', label: 'Last 30 days', shortLabel: '30d' },
-  { value: '90d', label: 'Last 90 days', shortLabel: '90d' },
-  { value: 'all', label: 'All time', shortLabel: 'All' },
-];
-
 const PLATFORM_LABELS: Record<string, string> = Object.fromEntries(
   PLATFORMS.map((p) => [p.value, p.label])
 );
@@ -145,19 +147,6 @@ const STATUS_CHART_ORDER: { key: string; label: string; color: string }[] = [
   { key: 'published', label: 'Published', color: '#10B981' },
   { key: 'cancelled', label: 'Cancelled', color: '#F43F5E' },
 ];
-
-function getDateParams(range: DateRangeKey): { startDate?: string; endDate?: string } {
-  if (range === 'all') return {};
-
-  const now = new Date();
-  const days = range === '7d' ? 6 : range === '30d' ? 29 : 89;
-  const start = subDays(now, days);
-
-  return {
-    startDate: format(start, 'yyyy-MM-dd'),
-    endDate: format(now, 'yyyy-MM-dd'),
-  };
-}
 
 function formatMonthLabel(monthKey: string): string {
   try {
@@ -223,12 +212,108 @@ function DarkReportTooltip({ active, payload, label }: DarkTooltipProps) {
 }
 
 export default function ReportsPage() {
-  const [dateRange, setDateRange] = useState<DateRangeKey>('30d');
+  const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
+  const [dateFilterOpen, setDateFilterOpen] = useState(false);
+  const [dateFilter, setDateFilter] = useState('');
+  const [monthFilter, setMonthFilter] = useState('all');
+  const [customMonth, setCustomMonth] = useState(() => new Date().getMonth());
+  const [customYear, setCustomYear] = useState(() => new Date().getFullYear());
+  const [dateRangeFilter, setDateRangeFilter] = useState<{
+    startDate?: string;
+    endDate?: string;
+    dateField?: string;
+    period?: string;
+  }>({});
   const [clientFilter, setClientFilter] = useState<string>('all');
   const [performanceView, setPerformanceView] = useState<PerformanceView>('monthly');
   const [monthlyChartStyle, setMonthlyChartStyle] = useState<MonthlyChartStyle>('bar');
 
-  const dateParams = useMemo(() => getDateParams(dateRange), [dateRange]);
+  const applySingleDay = (
+    dateObj: Date,
+    preset: 'today' | 'yesterday' | 'tomorrow' | 'custom'
+  ) => {
+    const str = format(dateObj, 'yyyy-MM-dd');
+    setDateFilter(preset === 'custom' ? str : '');
+    setMonthFilter('all');
+    setDateRangeFilter({ startDate: str, endDate: str, period: preset });
+  };
+
+  const handleSelectToday = () => applySingleDay(new Date(), 'today');
+  const handleSelectYesterday = () => applySingleDay(subDays(new Date(), 1), 'yesterday');
+  const handleSelectTomorrow = () => applySingleDay(addDays(new Date(), 1), 'tomorrow');
+
+  const handleSelectWeek = () => {
+    const now = new Date();
+    const start = format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd');
+    const end = format(endOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd');
+    setDateFilter('');
+    setMonthFilter('all');
+    setDateRangeFilter({ startDate: start, endDate: end, period: 'week' });
+  };
+
+  const handleSelectThisMonth = () => {
+    const now = new Date();
+    const start = format(startOfMonth(now), 'yyyy-MM-dd');
+    const end = format(endOfMonth(now), 'yyyy-MM-dd');
+    setDateFilter('');
+    setMonthFilter('all');
+    setDateRangeFilter({ startDate: start, endDate: end, period: 'month' });
+  };
+
+  const handleSelectPreset = (preset: 'current_upcoming' | 'all') => {
+    setDateFilter('');
+    setMonthFilter(preset);
+    if (preset === 'current_upcoming') {
+      setDateRangeFilter({ startDate: todayStr, endDate: undefined, period: undefined });
+    } else {
+      setDateRangeFilter({});
+    }
+  };
+
+  const handleSelectSingleDate = (date: string) => {
+    setDateFilter(date);
+    setMonthFilter('all');
+    setDateRangeFilter({ startDate: date, endDate: date, period: 'custom' });
+  };
+
+  const handleSelectCustomMonthYear = (year: number, monthIndex: number) => {
+    const target = new Date(year, monthIndex, 1);
+    const start = format(startOfMonth(target), 'yyyy-MM-dd');
+    const end = format(endOfMonth(target), 'yyyy-MM-dd');
+    const ym = format(target, 'yyyy-MM');
+    setCustomYear(year);
+    setCustomMonth(monthIndex);
+    setDateFilter('');
+    setMonthFilter(ym);
+    setDateRangeFilter({ startDate: start, endDate: end, period: 'custom' });
+  };
+
+  const handleSelectCustomRange = (startDate?: string, endDate?: string) => {
+    setDateFilter('');
+    setMonthFilter('all');
+    setDateRangeFilter({
+      startDate,
+      endDate: endDate || startDate,
+      period: 'custom',
+    });
+  };
+
+  const dateParams = useMemo<{
+    startDate?: string;
+    endDate?: string;
+    dateField?: string;
+  }>(() => {
+    if (!dateRangeFilter.startDate && !dateRangeFilter.endDate) return {};
+    return {
+      ...(dateRangeFilter.startDate ? { startDate: dateRangeFilter.startDate } : {}),
+      ...(dateRangeFilter.endDate ? { endDate: dateRangeFilter.endDate } : {}),
+      dateField: 'scheduled',
+    };
+  }, [dateRangeFilter]);
+
+  const dateRangeKey = `${dateRangeFilter.startDate ?? 'all'}-${dateRangeFilter.endDate ?? 'all'}-${monthFilter}`;
+  const isFiltered = Boolean(dateParams.startDate || dateParams.endDate);
+
   const reportParams = useMemo(
     () => ({
       ...dateParams,
@@ -254,17 +339,17 @@ export default function ReportsPage() {
   }, [clientFilter, clientOptions]);
 
   const overviewQuery = useQuery({
-    queryKey: ['reports', 'overview', dateRange, dateParams.startDate, dateParams.endDate, clientFilter],
+    queryKey: ['reports', 'overview', dateRangeKey, clientFilter],
     queryFn: () => reportsApi.getOverview(reportParams),
   });
 
   const clientsQuery = useQuery({
-    queryKey: ['reports', 'clients', dateRange, dateParams.startDate, dateParams.endDate, clientFilter],
+    queryKey: ['reports', 'clients', dateRangeKey, clientFilter],
     queryFn: () => reportsApi.getClients(reportParams),
   });
 
   const platformsQuery = useQuery({
-    queryKey: ['reports', 'platforms', dateRange, dateParams.startDate, dateParams.endDate, clientFilter],
+    queryKey: ['reports', 'platforms', dateRangeKey, clientFilter],
     queryFn: () => reportsApi.getPlatforms(reportParams),
   });
 
@@ -329,8 +414,23 @@ export default function ReportsPage() {
     [platformChartData]
   );
 
-  const activeRangeLabel =
-    DATE_RANGE_OPTIONS.find((opt) => opt.value === dateRange)?.label ?? 'Last 30 days';
+  const activeRangeLabel = useMemo(() => {
+    if (dateRangeFilter.period === 'today') return 'Today';
+    if (dateRangeFilter.period === 'yesterday') return 'Yesterday';
+    if (dateRangeFilter.period === 'tomorrow') return 'Tomorrow';
+    if (dateRangeFilter.period === 'week') return 'This week';
+    if (dateRangeFilter.period === 'month') return 'This month';
+    if (monthFilter && monthFilter !== 'all' && monthFilter !== 'current_upcoming') {
+      return formatMonthLabel(monthFilter);
+    }
+    if (dateRangeFilter.startDate && dateRangeFilter.endDate) {
+      return dateRangeFilter.startDate === dateRangeFilter.endDate
+        ? dateRangeFilter.startDate
+        : `${dateRangeFilter.startDate} – ${dateRangeFilter.endDate}`;
+    }
+    if (monthFilter === 'current_upcoming') return 'Current & upcoming';
+    return 'All time';
+  }, [dateRangeFilter, monthFilter]);
 
   if (isAllError) {
     return (
@@ -388,30 +488,25 @@ export default function ReportsPage() {
             className="text-xs font-medium sm:w-[190px]"
           />
 
-          <div
-            role="group"
-            aria-label="Date range filter"
-            className="inline-flex items-center rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-1"
-          >
-            {DATE_RANGE_OPTIONS.map((option) => {
-              const active = dateRange === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setDateRange(option.value)}
-                  className={cn(
-                    'rounded-md px-3 py-1.5 text-xs font-medium transition-all',
-                    active
-                      ? 'bg-[#ddf78c] font-semibold text-[#1d2d22] shadow-2xs'
-                      : 'text-[#546359] hover:bg-[#fefffb] hover:text-[#1d2d22]'
-                  )}
-                  title={option.label}
-                >
-                  {option.shortLabel}
-                </button>
-              );
-            })}
+          <div className="w-[180px] shrink-0">
+            <PostsDateFilter
+              open={dateFilterOpen}
+              onOpenChange={setDateFilterOpen}
+              dateFilter={dateFilter}
+              monthFilter={monthFilter}
+              dateRangeFilter={dateRangeFilter}
+              customMonth={customMonth}
+              customYear={customYear}
+              onSelectToday={handleSelectToday}
+              onSelectYesterday={handleSelectYesterday}
+              onSelectTomorrow={handleSelectTomorrow}
+              onSelectWeek={handleSelectWeek}
+              onSelectThisMonth={handleSelectThisMonth}
+              onSelectPreset={handleSelectPreset}
+              onSelectSingleDate={handleSelectSingleDate}
+              onSelectCustomMonthYear={handleSelectCustomMonthYear}
+              onSelectCustomRange={handleSelectCustomRange}
+            />
           </div>
 
           <Button
@@ -795,16 +890,16 @@ export default function ReportsPage() {
                   No platform activity in this date range
                 </p>
                 <p className="mt-1 max-w-xs text-xs text-[#546359]">
-                  {dateRange !== 'all'
+                  {isFiltered
                     ? 'No posts matched the selected date range. Switch to All time or create new channel posts.'
                     : 'Assign posts to social channels to visualize platform distribution.'}
                 </p>
-                {dateRange !== 'all' && (
+                {isFiltered && (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => setDateRange('all')}
+                    onClick={() => handleSelectPreset('all')}
                     className="mt-4 h-8 text-xs"
                   >
                     Show all time
@@ -910,16 +1005,16 @@ export default function ReportsPage() {
                   No client content activity in this date range
                 </p>
                 <p className="mt-1 max-w-sm text-xs text-[#546359]">
-                  {dateRange !== 'all'
-                    ? 'No client posts matched the selected window. Try expanding to 90d or All time.'
+                  {isFiltered
+                    ? 'No client posts matched the selected window. Try switching to All time.'
                     : 'Create posts for your active client workspaces to view per-client activity.'}
                 </p>
-                {dateRange !== 'all' && (
+                {isFiltered && (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => setDateRange('all')}
+                    onClick={() => handleSelectPreset('all')}
                     className="mt-4 h-8 text-xs"
                   >
                     View all time

@@ -16,6 +16,7 @@ import toast from 'react-hot-toast';
 import {
   Briefcase,
   Building2,
+  CalendarClock,
   CalendarDays,
   FileText,
   Search,
@@ -38,6 +39,7 @@ import { extractErrorMessage } from '@/components/posts/postHelpers';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { cn } from '@/utils/cn';
 import {
   Select,
   SelectContent,
@@ -63,7 +65,10 @@ function EmployeeWorkspaceView() {
   const queryClient = useQueryClient();
   const { taskApprovalEnabled } = useAgencyFeatures();
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
+  const tomorrowStr = useMemo(() => format(addDays(new Date(), 1), 'yyyy-MM-dd'), []);
+  const threeDaysAheadStr = useMemo(() => format(addDays(new Date(), 3), 'yyyy-MM-dd'), []);
 
+  const [workMode, setWorkMode] = useState<'my_work' | 'upcoming'>('my_work');
   const [dateFilterOpen, setDateFilterOpen] = useState(false);
   const [dateFilter, setDateFilter] = useState('');
   const [monthFilter, setMonthFilter] = useState('all');
@@ -184,6 +189,30 @@ function EmployeeWorkspaceView() {
     refetchInterval: 30000,
   });
 
+  const upcomingQuery = useQuery({
+    queryKey: [
+      'work',
+      'my-tasks',
+      'upcoming-3d',
+      {
+        startDate: tomorrowStr,
+        endDate: threeDaysAheadStr,
+        clientFilter,
+        statusFilter,
+        search,
+      },
+    ],
+    queryFn: () =>
+      workApi.getMyTasks({
+        startDate: tomorrowStr,
+        endDate: threeDaysAheadStr,
+        clientId: clientFilter !== 'all' ? clientFilter : undefined,
+        workStatus: statusFilter !== 'all' ? statusFilter : undefined,
+        search: search.trim() || undefined,
+      }),
+    refetchInterval: 30000,
+  });
+
   const statusMutation = useMutation({
     mutationFn: ({
       postId,
@@ -242,13 +271,28 @@ function EmployeeWorkspaceView() {
     return 'All Dates';
   }, [dateRangeFilter, monthFilter]);
 
+  const upcomingTasks: WorkspaceTask[] = upcomingQuery.data?.data?.tasks ?? [];
+  const upcomingCount = upcomingQuery.data?.data?.stats?.total ?? upcomingTasks.length;
+
   const sortedTasks = useMemo(() => {
-    return [...tasks].sort((a, b) => {
+    const source = workMode === 'upcoming' ? upcomingTasks : tasks;
+    return [...source].sort((a, b) => {
       const ta = new Date(a.deadline || a.scheduledDate || 0).getTime();
       const tb = new Date(b.deadline || b.scheduledDate || 0).getTime();
       return ta - tb;
     });
-  }, [tasks]);
+  }, [workMode, tasks, upcomingTasks]);
+
+  const upcomingWindowLabel = useMemo(() => {
+    try {
+      return `${format(parseISO(tomorrowStr), 'MMM d')} – ${format(
+        parseISO(threeDaysAheadStr),
+        'MMM d, yyyy'
+      )}`;
+    } catch {
+      return `${tomorrowStr} – ${threeDaysAheadStr}`;
+    }
+  }, [tomorrowStr, threeDaysAheadStr]);
 
   const toggleExpandCard = (id: string) => {
     setExpandedCards((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -268,8 +312,17 @@ function EmployeeWorkspaceView() {
           </h1>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-[#546359]">
             <CalendarDays className="h-4 w-4 text-[#244530]" />
-            Showing scheduled work for{' '}
-            <strong className="text-slate-800">{selectedDateDisplay}</strong>
+            {workMode === 'upcoming' ? (
+              <>
+                Showing upcoming work for next 3 days:{' '}
+                <strong className="text-[#1d2d22]">{upcomingWindowLabel}</strong>
+              </>
+            ) : (
+              <>
+                Showing scheduled work for{' '}
+                <strong className="text-[#1d2d22]">{selectedDateDisplay}</strong>
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -300,7 +353,7 @@ function EmployeeWorkspaceView() {
             label: 'In Progress',
             value: stats.inProgress,
             cardClass: 'border-[#d5ded1] bg-[#e7f0e3] hover:border-[#d5ded1]',
-            activeClass: 'ring-2 ring-blue-500',
+            activeClass: 'ring-2 ring-[#244530]',
             labelClass: 'text-[#244530]',
             valueClass: 'text-[#244530]',
           },
@@ -364,51 +417,42 @@ function EmployeeWorkspaceView() {
         })}
       </div>
 
-      {/* Compact Assigned Companies & Plans Strip */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#e1e6dc] bg-[#fefffb] px-4 py-3 shadow-2xs">
-          <span className="mr-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+      {/* Compact Workspace Summary Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e1e6dc] bg-[#fefffb] px-4 py-2.5 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1d2d22]">
             <Building2 className="h-3.5 w-3.5 text-[#244530]" />
-            Companies ({assignedClients.length})
+            Assigned Companies: {assignedClients.length}
           </span>
-          {assignedClients.length === 0 ? (
-            <span className="text-xs text-slate-400">None assigned</span>
-          ) : (
-            assignedClients.map((c) => {
-              const active = clientFilter === c._id;
-              return (
-                <button
-                  key={c._id}
-                  type="button"
-                  onClick={() =>
-                    setClientFilter((prev) => (prev === c._id ? 'all' : c._id))
-                  }
-                  className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition ${
-                    active
-                      ? 'border-blue-500 bg-[#e7f0e3] text-[#244530] ring-1 ring-blue-500/20'
-                      : 'border-[#e1e6dc] bg-[#f7f9f3] text-slate-700 hover:border-[#e1e6dc] hover:bg-slate-100'
-                  }`}
-                >
-                  {c.companyName || c.name}
-                </button>
-              );
-            })
+          {clientFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={() => setClientFilter('all')}
+              className="inline-flex items-center gap-1 rounded-full border border-[#d5ded1] bg-[#e7f0e3] px-2.5 py-0.5 text-xs font-medium text-[#244530] hover:bg-[#dce8d6]"
+            >
+              <span>
+                {assignedClients.find((c) => c._id === clientFilter)?.companyName ||
+                  assignedClients.find((c) => c._id === clientFilter)?.name ||
+                  'Filtered'}
+              </span>
+              <span aria-hidden="true">×</span>
+            </button>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#e1e6dc] bg-[#fefffb] px-4 py-3 shadow-2xs">
-          <span className="mr-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-            <FileText className="h-3.5 w-3.5 text-indigo-600" />
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-[#1d2d22]">
+            <FileText className="h-3.5 w-3.5 text-[#244530]" />
             Content Plans ({assignedPlans.length})
           </span>
           {assignedPlans.length === 0 ? (
-            <span className="text-xs text-slate-400">No plans for this period</span>
+            <span className="text-xs text-[#546359]">None for this period</span>
           ) : (
             assignedPlans.map((plan) => (
               <Badge
                 key={plan._id}
                 variant="outline"
-                className="rounded-full border-[#e1e6dc] bg-[#f7f9f3] px-2.5 py-0.5 text-xs font-medium text-slate-700"
+                className="rounded-full border-[#e1e6dc] bg-[#f7f9f3] px-2.5 py-0.5 text-xs font-medium text-[#1d2d22]"
               >
                 {plan.campaignName || plan.fileName} ({plan.totalPosts})
               </Badge>
@@ -417,31 +461,82 @@ function EmployeeWorkspaceView() {
         </div>
       </div>
 
-      {/* Date & Search Filter Bar */}
-      <Card className="border-[#e1e6dc] shadow-2xs">
-        <CardContent className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center">
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      {/* Workspace Mode Tabs (My Work vs Upcoming 3-Day Advance) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e1e6dc] pb-3">
+        <div className="inline-flex items-center rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-1">
+          <button
+            type="button"
+            onClick={() => setWorkMode('my_work')}
+            className={cn(
+              'inline-flex h-8 items-center gap-1.5 rounded-md px-3.5 text-xs font-medium transition-all',
+              workMode === 'my_work'
+                ? 'bg-[#fefffb] font-semibold text-[#1d2d22] shadow-2xs ring-1 ring-[#e1e6dc]'
+                : 'text-[#546359] hover:text-[#1d2d22]'
+            )}
+          >
+            <Briefcase className="h-3.5 w-3.5" />
+            My Work
+          </button>
+          <button
+            type="button"
+            onClick={() => setWorkMode('upcoming')}
+            className={cn(
+              'inline-flex h-8 items-center gap-1.5 rounded-md px-3.5 text-xs font-medium transition-all',
+              workMode === 'upcoming'
+                ? 'bg-[#ddf78c] font-semibold text-[#1d2d22] shadow-2xs'
+                : 'text-[#546359] hover:text-[#1d2d22]'
+            )}
+          >
+            <CalendarClock className="h-3.5 w-3.5" />
+            Upcoming Work
+            <span
+              className={cn(
+                'rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums',
+                workMode === 'upcoming'
+                  ? 'bg-[#1d2d22]/10 text-[#1d2d22]'
+                  : 'bg-[#e7f0e3] text-[#244530]'
+              )}
+            >
+              {upcomingCount}
+            </span>
+          </button>
+        </div>
+
+        {workMode === 'upcoming' && (
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#d5ded1] bg-[#e7f0e3] px-3 py-1 text-xs font-semibold text-[#244530]">
+            <CalendarClock className="h-3.5 w-3.5" />
+            <span>3-Day Advance Window: {upcomingWindowLabel}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Balanced 12-Column Search & Filters Bar */}
+      <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(29,45,34,0.04)]">
+        <CardContent className="grid grid-cols-1 gap-2.5 p-3 md:grid-cols-12 md:items-center">
+          <div className={cn('relative', workMode === 'my_work' ? 'md:col-span-5' : 'md:col-span-6')}>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#647367]" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search tasks, clients, or copy..."
-              className="h-9 pl-9"
+              className="h-9 border-[#d5ded1] bg-[#f7f9f3] pl-9 text-sm focus-visible:border-[#244530] focus-visible:bg-[#fefffb]"
             />
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="w-full shrink-0 sm:w-[190px]">
-              <ClientFilterSelect
-                clients={assignedClients}
-                value={clientFilter}
-                onValueChange={setClientFilter}
-                allLabel="All Companies"
-                searchPlaceholder="Search company..."
-                emptyText="No company found."
-                className="h-9 sm:w-full"
-              />
-            </div>
-            <div className="w-full shrink-0 sm:w-[175px]">
+
+          <div className="md:col-span-3">
+            <ClientFilterSelect
+              clients={assignedClients}
+              value={clientFilter}
+              onValueChange={setClientFilter}
+              allLabel="All Companies"
+              searchPlaceholder="Search company..."
+              emptyText="No company found."
+              className="h-9 w-full"
+            />
+          </div>
+
+          {workMode === 'my_work' && (
+            <div className="md:col-span-2">
               <PostsDateFilter
                 open={dateFilterOpen}
                 onOpenChange={setDateFilterOpen}
@@ -461,8 +556,11 @@ function EmployeeWorkspaceView() {
                 onSelectCustomRange={handleSelectCustomRange}
               />
             </div>
+          )}
+
+          <div className={cn(workMode === 'my_work' ? 'md:col-span-2' : 'md:col-span-3')}>
             <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'all')}>
-              <SelectTrigger className="h-9 w-full shrink-0 sm:w-[170px]">
+              <SelectTrigger className="h-9 w-full">
                 <SelectValue className="capitalize">
                   {statusFilter === 'all'
                     ? 'All Statuses'
@@ -487,16 +585,18 @@ function EmployeeWorkspaceView() {
       </Card>
 
       {/* Flat Content-Planner-Style Task Cards */}
-      {workspaceQuery.isLoading ? (
+      {(workMode === 'upcoming' ? upcomingQuery.isLoading : workspaceQuery.isLoading) ? (
         <div className="space-y-2.5">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-[74px] w-full rounded-xl" />
           ))}
         </div>
       ) : sortedTasks.length === 0 ? (
-        <Card className="border-[#e1e6dc]">
+        <Card className="border-[#e1e6dc] bg-[#fefffb]">
           <CardContent className="py-12 text-center text-sm text-[#546359]">
-            No scheduled tasks found for {selectedDateDisplay}.
+            {workMode === 'upcoming'
+              ? `No upcoming tasks scheduled for the next 3 days (${upcomingWindowLabel}).`
+              : `No scheduled tasks found for ${selectedDateDisplay}.`}
           </CardContent>
         </Card>
       ) : (
