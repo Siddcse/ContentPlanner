@@ -327,8 +327,8 @@ function EmployeeWorkspaceView() {
         </div>
       </div>
 
-      {/* 6-Card KPI Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      {/* 7-Card KPI Strip */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         {[
           {
             key: 'all',
@@ -374,6 +374,15 @@ function EmployeeWorkspaceView() {
             activeClass: 'ring-2 ring-orange-500',
             labelClass: 'text-orange-700',
             valueClass: 'text-orange-700',
+          },
+          {
+            key: 'rejected',
+            label: 'Rejected',
+            value: stats.rejected ?? 0,
+            cardClass: 'border-red-200 bg-red-50/50 hover:border-red-300',
+            activeClass: 'ring-2 ring-red-500',
+            labelClass: 'text-red-700',
+            valueClass: 'text-red-700',
           },
           {
             key: 'overdue',
@@ -568,7 +577,9 @@ function EmployeeWorkspaceView() {
                       ? 'Completed'
                       : statusFilter === 'revision_required'
                         ? 'Change Required'
-                        : statusFilter.replace('_', ' ')}
+                        : statusFilter === 'rejected'
+                          ? 'Rejected'
+                          : statusFilter.replace('_', ' ')}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -577,6 +588,7 @@ function EmployeeWorkspaceView() {
                 <SelectItem value="in_progress">In Progress</SelectItem>
                 <SelectItem value="execution_completed">Completed</SelectItem>
                 <SelectItem value="revision_required">Change Required</SelectItem>
+                <SelectItem value="rejected">Rejected</SelectItem>
                 <SelectItem value="overdue">Overdue</SelectItem>
               </SelectContent>
             </Select>

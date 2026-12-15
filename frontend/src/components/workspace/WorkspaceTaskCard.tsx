@@ -342,7 +342,7 @@ export function WorkspaceTaskCard({
                   {execStyle.label}
                 </Badge>
 
-                {showApprovalWorkflow && (
+                {(showApprovalWorkflow || approvalStatus === 'rejected') && (
                   <Badge
                     variant="outline"
                     className={cn(
