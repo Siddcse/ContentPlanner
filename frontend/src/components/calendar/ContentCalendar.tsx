@@ -144,6 +144,29 @@ const STATUS_CARD_STYLES: Record<PostStatus, string> = {
   failed: 'border-rose-200/90 border-l-rose-600 bg-rose-50/90 hover:bg-rose-100/80',
 };
 
+const WEEK_ROW_CARD_STYLES = [
+  {
+    card: 'border-[#e2d4ec] bg-[#f2eaf6] hover:bg-[#eadcf1]',
+    clientText: 'text-[#624773]',
+  },
+  {
+    card: 'border-[#d0dff2] bg-[#e6eef8] hover:bg-[#dce7f5]',
+    clientText: 'text-[#345678]',
+  },
+  {
+    card: 'border-[#d3dcd5] bg-[#e7ece8] hover:bg-[#dce4de]',
+    clientText: 'text-[#37564b]',
+  },
+  {
+    card: 'border-[#eed4d2] bg-[#f8eae9] hover:bg-[#f4dedc]',
+    clientText: 'text-[#813e49]',
+  },
+  {
+    card: 'border-[#f2deb8] bg-[#fcf0d8] hover:bg-[#fae7c2]',
+    clientText: 'text-[#78531c]',
+  },
+] as const;
+
 function getStatusCardStyle(status: string): string {
   return (
     STATUS_CARD_STYLES[status as PostStatus] ??
@@ -1368,7 +1391,8 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
           </div>
 
           <div className="grid grid-cols-7">
-            {days.map((dayObj) => {
+            {days.map((dayObj, dayIdx) => {
+              const weekTheme = WEEK_ROW_CARD_STYLES[Math.floor(dayIdx / 7) % WEEK_ROW_CARD_STYLES.length];
               const dateKey = dayObj.format('YYYY-MM-DD');
               const isCurrentMonth = dayObj.isSame(monthStart, 'month');
               const isToday = dayObj.isSame(moment(), 'day');
@@ -1478,8 +1502,8 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                             openPostPreview(post);
                           }}
                           className={cn(
-                            'group flex w-full cursor-pointer flex-col gap-1 rounded-md border border-l-[3px] px-2 py-1.5 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all',
-                            getStatusCardStyle(post.status)
+                            'group flex w-full cursor-pointer flex-col gap-1 rounded-[7px] border px-2 py-1.5 text-left shadow-[0_1px_2px_rgba(29,45,34,0.04)] transition-all',
+                            weekTheme.card
                           )}
                         >
                           <div className="flex items-center justify-between gap-1.5">
@@ -1491,7 +1515,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                                 )}
                               />
                               {(post.platforms?.length ?? 0) > 0 && (
-                                <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#fefffb] px-1 py-0.5 text-[10px] font-medium text-slate-700 ring-1 ring-slate-200/70">
+                                <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#fefffb]/80 px-1 py-0.5 text-[10px] font-medium text-[#1d2d22] ring-1 ring-[#e1e6dc]">
                                   {(post.platforms ?? []).slice(0, 3).map((pl) => (
                                     <PlatformIcon
                                       key={pl}
@@ -1508,7 +1532,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                               )}
                             </div>
                             {post.workStatus === 'approved' && (
-                              <span className="inline-flex shrink-0 items-center rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700">
+                              <span className="inline-flex shrink-0 items-center rounded-full border border-[#d8e5d3] bg-[#e8f1e6] px-1.5 py-0.5 text-[9px] font-semibold text-[#355e40]">
                                 Approved
                               </span>
                             )}
@@ -1518,7 +1542,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                             {post.title}
                           </p>
 
-                          <p className="truncate text-[10px] font-medium text-[#546359]">
+                          <p className={cn('truncate text-[10px] font-medium', weekTheme.clientText)}>
                             {!isClientPortal && clientName !== 'Unassigned'
                               ? clientName
                               : post.category || getStatusLabel(post.status)}

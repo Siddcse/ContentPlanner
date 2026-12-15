@@ -674,7 +674,7 @@ export default function PostsPage() {
               id="manager-planner-client-badge-toggle"
             />
           )}
-          <div className="inline-flex rounded-lg border border-[#e1e6dc] bg-slate-100/80 p-0.5">
+          <div className="inline-flex rounded-lg border border-[#e1e6dc] bg-[#edf2e8] p-0.5">
             <button
               type="button"
               onClick={() => setDisplayTab('plans')}
