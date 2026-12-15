@@ -22,6 +22,7 @@ import {
   Calendar as CalendarIcon,
   CalendarClock,
   CalendarDays,
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -29,6 +30,7 @@ import {
   Clock,
   Columns3,
   ExternalLink,
+  Eye,
   FileText,
   Film,
   Filter,
@@ -37,6 +39,7 @@ import {
   LayoutGrid,
   List,
   Loader2,
+  Pencil,
   Plus,
   Send,
   UserCheck,
@@ -44,6 +47,7 @@ import {
   X,
 } from 'lucide-react';
 import { calendarApi, clientsApi, postsApi } from '@/services/api';
+import { ClientLogo } from '@/components/clients/ClientLogo';
 import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
 import type { ApiResponse, Client, Platform, Post, PostStatus } from '@/types';
 import { PLATFORMS, POST_STATUSES, STAGE_OPTIONS } from '@/utils/constants';
@@ -429,6 +433,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
   const [statusFilter, setStatusFilter] = useState<string>('all');
 
   const [selectedPost, setSelectedPost] = useState<CalendarPost | null>(null);
+  const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState<string>('');
   const [rescheduleTime, setRescheduleTime] = useState<string>('09:00');
   const [expandedBriefs, setExpandedBriefs] = useState<Record<string, boolean>>({});
@@ -462,9 +467,12 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
     const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1200;
     const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
 
-    let left = rect.right + 10;
+    let left = rect.left - cardWidth - 10;
+    if (left < 16) {
+      left = rect.right + 10;
+    }
     if (left + cardWidth > viewportW - 16) {
-      left = Math.max(16, rect.left - cardWidth - 10);
+      left = Math.max(16, viewportW - cardWidth - 16);
     }
     let top = rect.top;
     if (top + 280 > viewportH - 16) {
@@ -1431,10 +1439,14 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                     }
                   }}
                   onClick={(e) => {
-                    if (isClientPortal) return;
                     if ((e.target as HTMLElement).closest('[data-calendar-card="true"]')) {
                       return;
                     }
+                    if (dayEvents.length > 0) {
+                      setSelectedDateKey(dateKey);
+                      return;
+                    }
+                    if (isClientPortal) return;
                     router.push(`/posts/new?date=${dateKey}`);
                   }}
                   className={cn(
@@ -1499,7 +1511,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                           onClick={(e) => {
                             e.stopPropagation();
                             setHoveredPreview(null);
-                            openPostPreview(post);
+                            setSelectedDateKey(dateKey);
                           }}
                           className={cn(
                             'group flex w-full cursor-pointer flex-col gap-1 rounded-[7px] border px-2 py-1.5 text-left shadow-[0_1px_2px_rgba(29,45,34,0.04)] transition-all',
@@ -1730,75 +1742,297 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
       ) : view === 'list' ? (
         renderListView()
       ) : (
-        <Card className="border border-[#e1e6dc] bg-[#fefffb] shadow-[0_1px_2px_rgba(29,45,34,0.04)] ring-0">
-          <CardContent className="p-3 sm:p-4">
-            {calendarEvents.length === 0 && !isClientPortal && (
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#d5ded1] bg-[#f7f9f3] px-3 py-2 text-xs text-[#244530]">
-                <span>
-                  No scheduled posts found for this period. Click any date slot on the
-                  calendar to schedule a new post.
-                </span>
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={handleClearFilters}
-                    className="font-semibold underline underline-offset-2 hover:text-[#1d2d22]"
-                  >
-                    Clear filters
-                  </button>
-                )}
-              </div>
+        <div
+          className={cn(
+            'grid grid-cols-1 gap-4',
+            selectedDateKey ? 'xl:grid-cols-12 xl:items-start' : ''
+          )}
+        >
+          <Card
+            className={cn(
+              'border border-[#e1e6dc] bg-[#fefffb] shadow-[0_1px_2px_rgba(29,45,34,0.04)] ring-0',
+              selectedDateKey ? 'xl:col-span-8' : ''
             )}
+          >
+            <CardContent className="p-3 sm:p-4">
+              {calendarEvents.length === 0 && !isClientPortal && (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#d5ded1] bg-[#f7f9f3] px-3 py-2 text-xs text-[#244530]">
+                  <span>
+                    No scheduled posts found for this period. Click any date slot on the
+                    calendar to schedule a new post.
+                  </span>
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={handleClearFilters}
+                      className="font-semibold underline underline-offset-2 hover:text-[#1d2d22]"
+                    >
+                      Clear filters
+                    </button>
+                  )}
+                </div>
+              )}
 
-            {view === 'month' ? (
-              renderMonthGrid()
-            ) : (
-              <div className="socialflow-calendar">
-                <DnDCalendar
-                  localizer={localizer}
-                  events={calendarEvents}
-                  date={currentDate}
-                  view={view as View}
-                  views={[Views.WEEK, Views.DAY]}
-                  toolbar={false}
-                  selectable={!isClientPortal}
-                  resizable={false}
-                  draggableAccessor={() => !isClientPortal}
-                  onNavigate={(nextDate) => setCurrentDate(nextDate)}
-                  onView={(nextView) => {
-                    if (
-                      nextView === 'month' ||
-                      nextView === 'week' ||
-                      nextView === 'day'
-                    ) {
-                      setView(nextView);
-                    }
-                  }}
-                  onDrillDown={(date) => {
-                    setCurrentDate(date);
-                    setView('day');
-                  }}
-                  onSelectEvent={handleSelectEvent}
-                  onSelectSlot={handleSelectSlot}
-                  onEventDrop={handleEventDrop}
-                  components={{
-                    event: CalendarEventCard,
-                  }}
-                  style={{
-                    minHeight: 620,
-                  }}
-                />
-              </div>
-            )}
+              {view === 'month' ? (
+                renderMonthGrid()
+              ) : (
+                <div className="socialflow-calendar">
+                  <DnDCalendar
+                    localizer={localizer}
+                    events={calendarEvents}
+                    date={currentDate}
+                    view={view as View}
+                    views={[Views.WEEK, Views.DAY]}
+                    toolbar={false}
+                    selectable={!isClientPortal}
+                    resizable={false}
+                    draggableAccessor={() => !isClientPortal}
+                    onNavigate={(nextDate) => setCurrentDate(nextDate)}
+                    onView={(nextView) => {
+                      if (
+                        nextView === 'month' ||
+                        nextView === 'week' ||
+                        nextView === 'day'
+                      ) {
+                        setView(nextView);
+                      }
+                    }}
+                    onDrillDown={(date) => {
+                      setCurrentDate(date);
+                      setView('day');
+                    }}
+                    onSelectEvent={handleSelectEvent}
+                    onSelectSlot={handleSelectSlot}
+                    onEventDrop={handleEventDrop}
+                    components={{
+                      event: CalendarEventCard,
+                    }}
+                    style={{
+                      minHeight: 620,
+                    }}
+                  />
+                </div>
+              )}
 
-            {!isClientPortal && (
-              <p className="mt-3 text-xs text-slate-400">
-                Tip: Drag and drop posts across dates to reschedule, or click an empty
-                date slot to compose a post for that day.
-              </p>
-            )}
-          </CardContent>
-        </Card>
+              {!isClientPortal && (
+                <p className="mt-3 text-xs text-slate-400">
+                  Tip: Drag and drop posts across dates to reschedule, or click an empty
+                  date slot to compose a post for that day.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Docked Day Inspector Panel (Reference Side-Drawer Style) */}
+          {selectedDateKey && (() => {
+            const dayPosts = calendarEvents
+              .filter((ev) => moment(ev.start).format('YYYY-MM-DD') === selectedDateKey)
+              .map((ev) => ev.post);
+            const dateMoment = moment(selectedDateKey, 'YYYY-MM-DD');
+
+            return (
+              <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(29,45,34,0.04)] ring-0 xl:sticky xl:top-20 xl:col-span-4">
+                <CardContent className="space-y-4 p-4">
+                  {/* Panel Header */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2.5">
+                      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] text-[#244530]">
+                        <CalendarIcon className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-[#1d2d22]">
+                          {dateMoment.format('MMMM D, YYYY')}
+                        </h3>
+                        <p className="text-xs text-[#546359]">
+                          {dateMoment.format('dddd')}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <span className="rounded-full border border-[#d5ded1] bg-[#e7f0e3] px-2.5 py-0.5 text-[11px] font-semibold text-[#244530] tabular-nums">
+                        {dayPosts.length} {dayPosts.length === 1 ? 'Post' : 'Posts'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDateKey(null)}
+                        aria-label="Close day details"
+                        className="rounded-lg p-1 text-[#546359] transition-colors hover:bg-[#f7f9f3] hover:text-[#1d2d22]"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Summary Banner */}
+                  <div className="flex items-center gap-2 rounded-lg border border-[#d5ded1] bg-[#e7f0e3]/60 px-3 py-2 text-xs font-medium text-[#244530]">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span>
+                      {dayPosts.length} content {dayPosts.length === 1 ? 'plan' : 'plans'} scheduled for this day
+                    </span>
+                  </div>
+
+                  {/* Day Posts List */}
+                  <div className="max-h-[540px] space-y-3 overflow-y-auto pr-0.5">
+                    {dayPosts.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-[#e1e6dc] bg-[#f7f9f3] px-4 py-8 text-center">
+                        <p className="text-xs font-medium text-[#546359]">
+                          No posts scheduled for this day.
+                        </p>
+                      </div>
+                    ) : (
+                      dayPosts.map((post) => {
+                        const cName = getClientDisplayName(post.clientId, clients);
+                        const clientObj =
+                          typeof post.clientId === 'object' && post.clientId !== null
+                            ? (post.clientId as unknown as Client)
+                            : clients.find((c) => c._id === post.clientId);
+                        const assignee = getAssigneeInfo(post.assignedTo);
+
+                        return (
+                          <div
+                            key={post._id}
+                            className="space-y-3 rounded-xl border border-[#e1e6dc] bg-[#fefffb] p-3.5 shadow-2xs transition-colors hover:border-[#d5ded1]"
+                          >
+                            <div className="flex items-start gap-2.5">
+                              <ClientLogo
+                                logo={clientObj?.logo}
+                                name={cName}
+                                color={clientObj?.brandColors?.[0]}
+                                sizeClassName="h-9 w-9 rounded-lg"
+                                textClassName="text-xs"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="truncate text-xs font-semibold text-[#1d2d22]">
+                                    {cName}
+                                  </span>
+                                  {post.platforms?.slice(0, 2).map((pl) => (
+                                    <span
+                                      key={pl}
+                                      className={cn(
+                                        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium',
+                                        PLATFORM_PILL_STYLES[pl]
+                                      )}
+                                    >
+                                      {getPlatformLabel(pl)}
+                                    </span>
+                                  ))}
+                                </div>
+                                <h4 className="mt-1 text-sm font-bold leading-snug text-[#1d2d22]">
+                                  {post.title}
+                                </h4>
+                                <p className="mt-0.5 text-[11px] text-[#546359]">
+                                  <span className="capitalize">
+                                    {post.contentFormat || post.postType}
+                                  </span>
+                                  {post.category ? ` | ${post.category}` : ''}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  'gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium',
+                                  getStatusBadgeClass(post.status)
+                                )}
+                              >
+                                <span
+                                  className={cn(
+                                    'h-1.5 w-1.5 rounded-full',
+                                    getStatusDotClass(post.status)
+                                  )}
+                                />
+                                {getStatusLabel(post.status)}
+                              </Badge>
+                            </div>
+
+                            <div className="space-y-1 border-t border-[#e1e6dc] pt-2.5 text-xs text-[#546359]">
+                              {assignee && (
+                                <p className="flex items-center gap-1.5">
+                                  <UserCheck className="h-3.5 w-3.5 shrink-0 text-[#244530]" />
+                                  <span>
+                                    Assigned to:{' '}
+                                    <strong className="font-semibold text-[#1d2d22]">
+                                      {assignee.name}
+                                    </strong>
+                                  </span>
+                                </p>
+                              )}
+                              <p className="flex items-center gap-1.5 tabular-nums">
+                                <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-[#244530]" />
+                                <span>
+                                  Publish:{' '}
+                                  <strong className="font-semibold text-[#1d2d22]">
+                                    {dateMoment.format('D MMM, YYYY')}
+                                  </strong>
+                                </span>
+                              </p>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2 pt-0.5">
+                              {!isClientPortal ? (
+                                <Select
+                                  value={post.stage || 'Not Started'}
+                                  disabled={stageMutation.isPending}
+                                  onValueChange={(val) => {
+                                    if (!val || val === (post.stage || 'Not Started')) return;
+                                    stageMutation.mutate({
+                                      postId: post._id,
+                                      stage: val,
+                                    });
+                                  }}
+                                >
+                                  <SelectTrigger className="h-8 w-full border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs font-semibold text-[#1d2d22] hover:bg-[#f7f9f3]">
+                                    <SelectValue>
+                                      {post.stage || 'Work Stage'}
+                                    </SelectValue>
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {STAGE_OPTIONS.map((stageOption) => (
+                                      <SelectItem key={stageOption} value={stageOption}>
+                                        {stageOption}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              ) : (
+                                <span className="inline-flex h-8 items-center justify-center rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] px-2.5 text-xs font-medium text-[#546359]">
+                                  Stage: {post.stage || 'Not Started'}
+                                </span>
+                              )}
+                              {!isClientPortal && (
+                                <Link
+                                  href={`/posts/${post._id}?edit=true`}
+                                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-[#244530] px-3 text-xs font-semibold text-[#fefffb] transition-colors hover:bg-[#1d3827]"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                  Edit
+                                </Link>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {!isClientPortal && (
+                    <Link
+                      href={`/posts/new?date=${selectedDateKey}`}
+                      className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] text-xs font-semibold text-[#1d2d22] transition-colors hover:bg-[#edf2e8]"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Schedule Post for This Day
+                    </Link>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })()}
+        </div>
       )}
 
       {renderQuickPreviewModal()}
