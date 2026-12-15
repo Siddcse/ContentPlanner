@@ -10,8 +10,8 @@ import { cn } from '@/utils/cn';
 
 function DashboardSkeleton() {
   return (
-    <div className="flex min-h-screen bg-[#F8FAFC]">
-      <div className="hidden w-[256px] flex-col space-y-4 border-r border-slate-200/80 bg-white/95 p-4 lg:flex">
+    <div className="flex min-h-screen bg-[#f7f8f4]">
+      <div className="hidden w-[256px] flex-col space-y-4 border-r border-[#e1e6dc] bg-[#fefffb] p-4 lg:flex">
         <div className="flex items-center gap-3 pb-2">
           <Skeleton className="h-9 w-9 rounded-xl" />
           <Skeleton className="h-5 w-28" />
@@ -23,7 +23,7 @@ function DashboardSkeleton() {
         </div>
       </div>
       <div className="flex flex-1 flex-col">
-        <div className="flex h-16 items-center justify-between border-b border-slate-200/80 bg-white/80 px-6">
+        <div className="flex h-16 items-center justify-between border-b border-[#e1e6dc] bg-[#fefffb] px-6">
           <Skeleton className="h-5 w-36" />
           <Skeleton className="hidden h-9 w-72 rounded-lg md:block" />
           <div className="flex items-center gap-3">
@@ -111,7 +111,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#F8FAFC]">
+    <div className="flex min-h-screen bg-[#f7f8f4]">
       <Sidebar
         userRole={user.role}
         collapsed={collapsed}
@@ -131,7 +131,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           sidebarCollapsed={collapsed}
           onToggleSidebar={handleToggleCollapse}
         />
-        <main className="flex-1 bg-[#F8FAFC] px-4 py-6 sm:px-6 lg:px-8">
+        <main className="flex-1 bg-[#f7f8f4] px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto w-full max-w-[1440px] animate-page-enter">
             <Suspense fallback={<DashboardSkeleton />}>{children}</Suspense>
           </div>

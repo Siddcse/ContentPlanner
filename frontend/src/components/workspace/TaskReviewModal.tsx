@@ -46,7 +46,7 @@ const DEFAULT_CHECKLIST = [
 ];
 
 const APPROVAL_BADGE_MAP: Record<string, string> = {
-  not_submitted: 'border-slate-200 bg-slate-100 text-slate-700',
+  not_submitted: 'border-[#e1e6dc] bg-slate-100 text-slate-700',
   submitted: 'border-amber-200 bg-amber-50 text-amber-800',
   under_review: 'border-indigo-200 bg-indigo-50 text-indigo-700',
   revision_required: 'border-orange-200 bg-orange-50 text-orange-800',
@@ -169,7 +169,7 @@ export function TaskReviewModal({ task, onClose }: TaskReviewModalProps) {
               {formatDecisionLabel(currentApprovalStatus)}
             </Badge>
             {(task.submissionVersion || 0) > 0 && (
-              <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700">
+              <Badge variant="outline" className="border-[#e1e6dc] bg-[#f7f9f3] text-slate-700">
                 Version v{task.submissionVersion}
               </Badge>
             )}
@@ -191,7 +191,7 @@ export function TaskReviewModal({ task, onClose }: TaskReviewModalProps) {
           <div className="space-y-4 lg:col-span-7">
             {/* Version Switcher if multiple versions exist */}
             {submissions.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] px-3 py-2">
                 <span className="text-xs font-semibold text-slate-700">
                   Submission Versions ({submissions.length})
                 </span>
@@ -205,8 +205,8 @@ export function TaskReviewModal({ task, onClose }: TaskReviewModalProps) {
                         onClick={() => setSelectedVersion(sub.version)}
                         className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
                           isActive
-                            ? 'bg-blue-600 text-white shadow-2xs'
-                            : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                            ? 'bg-[#244530] text-white shadow-2xs'
+                            : 'border border-[#e1e6dc] bg-[#fefffb] text-slate-700 hover:bg-slate-100'
                         }`}
                       >
                         v{sub.version}
@@ -218,14 +218,14 @@ export function TaskReviewModal({ task, onClose }: TaskReviewModalProps) {
             )}
 
             {/* Submitted Media Previews */}
-            <div className="space-y-2 rounded-lg border border-slate-200 p-3.5">
+            <div className="space-y-2 rounded-lg border border-[#e1e6dc] p-3.5">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                <Eye className="h-3.5 w-3.5 text-blue-600" />
+                <Eye className="h-3.5 w-3.5 text-[#244530]" />
                 Submitted Files &amp; Previews
                 {activeSubmission ? ` (v${activeSubmission.version})` : ''}
               </p>
               {displayMedia.length === 0 ? (
-                <p className="rounded-md bg-slate-50 px-3 py-4 text-center text-xs text-slate-500">
+                <p className="rounded-md bg-[#f7f9f3] px-3 py-4 text-center text-xs text-[#546359]">
                   No media files attached to this submission.
                 </p>
               ) : (
@@ -237,7 +237,7 @@ export function TaskReviewModal({ task, onClose }: TaskReviewModalProps) {
                     return (
                       <div
                         key={`${url}-${idx}`}
-                        className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
+                        className="overflow-hidden rounded-lg border border-[#e1e6dc] bg-[#f7f9f3]"
                       >
                         {isVideo ? (
                           <div className="flex h-36 flex-col items-center justify-center gap-1.5 bg-slate-900 text-slate-200">
@@ -256,15 +256,15 @@ export function TaskReviewModal({ task, onClose }: TaskReviewModalProps) {
                           </div>
                         )}
                         {url && (
-                          <div className="flex items-center justify-between border-t border-slate-200 bg-white px-2.5 py-1.5 text-[11px]">
-                            <span className="truncate text-slate-600">
+                          <div className="flex items-center justify-between border-t border-[#e1e6dc] bg-[#fefffb] px-2.5 py-1.5 text-[11px]">
+                            <span className="truncate text-[#546359]">
                               {'fileName' in m && m.fileName ? m.fileName : `Attachment ${idx + 1}`}
                             </span>
                             <a
                               href={url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex shrink-0 items-center gap-1 font-medium text-blue-600 hover:underline"
+                              className="inline-flex shrink-0 items-center gap-1 font-medium text-[#244530] hover:underline"
                             >
                               Open <ExternalLink className="h-3 w-3" />
                             </a>
@@ -276,13 +276,13 @@ export function TaskReviewModal({ task, onClose }: TaskReviewModalProps) {
                 </div>
               )}
               {displayNotes && (
-                <div className="rounded-md bg-slate-50 p-2.5 text-xs text-slate-700">
+                <div className="rounded-md bg-[#f7f9f3] p-2.5 text-xs text-slate-700">
                   <span className="font-semibold text-slate-800">Employee Notes: </span>
                   {displayNotes}
                 </div>
               )}
               {displayCopy && (
-                <div className="rounded-md bg-slate-50 p-2.5 text-xs text-slate-700">
+                <div className="rounded-md bg-[#f7f9f3] p-2.5 text-xs text-slate-700">
                   <span className="font-semibold text-slate-800">Caption / Copy: </span>
                   <p className="mt-1 whitespace-pre-wrap">{displayCopy}</p>
                 </div>
@@ -290,7 +290,7 @@ export function TaskReviewModal({ task, onClose }: TaskReviewModalProps) {
             </div>
 
             {/* Task Requirements */}
-            <div className="space-y-2 rounded-lg border border-slate-200 p-3.5 text-xs">
+            <div className="space-y-2 rounded-lg border border-[#e1e6dc] p-3.5 text-xs">
               <p className="flex items-center gap-1.5 font-semibold text-slate-800">
                 <FileText className="h-3.5 w-3.5 text-indigo-600" />
                 Task Requirements &amp; Brief
@@ -315,19 +315,19 @@ export function TaskReviewModal({ task, onClose }: TaskReviewModalProps) {
                   </strong>
                 </div>
               </div>
-              {task.description && <p className="text-slate-600">{task.description}</p>}
+              {task.description && <p className="text-[#546359]">{task.description}</p>}
               {task.shotList && (
-                <p className="text-slate-600">
+                <p className="text-[#546359]">
                   <strong className="text-slate-800">Shot List:</strong> {task.shotList}
                 </p>
               )}
               {task.onScreenText && (
-                <p className="text-slate-600">
+                <p className="text-[#546359]">
                   <strong className="text-slate-800">On-Screen Text:</strong> {task.onScreenText}
                 </p>
               )}
               {task.cta && (
-                <p className="text-slate-600">
+                <p className="text-[#546359]">
                   <strong className="text-slate-800">CTA:</strong> {task.cta}
                 </p>
               )}
@@ -337,7 +337,7 @@ export function TaskReviewModal({ task, onClose }: TaskReviewModalProps) {
           {/* Right: Review Checklist, Decision Feedback & Previous History */}
           <div className="space-y-4 lg:col-span-5">
             {/* Review Checklist */}
-            <div className="space-y-2.5 rounded-lg border border-slate-200 p-3.5">
+            <div className="space-y-2.5 rounded-lg border border-[#e1e6dc] p-3.5">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
                 <ClipboardCheck className="h-3.5 w-3.5 text-emerald-600" />
                 Review Checklist
@@ -380,13 +380,13 @@ export function TaskReviewModal({ task, onClose }: TaskReviewModalProps) {
             </div>
 
             {/* Previous Review History */}
-            <div className="space-y-2 rounded-lg border border-slate-200 p-3.5">
+            <div className="space-y-2 rounded-lg border border-[#e1e6dc] p-3.5">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                <History className="h-3.5 w-3.5 text-slate-600" />
+                <History className="h-3.5 w-3.5 text-[#546359]" />
                 Previous Review History
               </p>
               {historyQuery.isLoading ? (
-                <div className="flex items-center gap-2 py-2 text-xs text-slate-500">
+                <div className="flex items-center gap-2 py-2 text-xs text-[#546359]">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   Loading history...
                 </div>
@@ -400,7 +400,7 @@ export function TaskReviewModal({ task, onClose }: TaskReviewModalProps) {
                     return (
                       <div
                         key={log._id}
-                        className="rounded-md border border-slate-100 bg-slate-50 p-2 text-[11px]"
+                        className="rounded-md border border-[#e1e6dc] bg-[#f7f9f3] p-2 text-[11px]"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-slate-800">
@@ -410,7 +410,7 @@ export function TaskReviewModal({ task, onClose }: TaskReviewModalProps) {
                             {formatDateTime(log.createdAt)}
                           </span>
                         </div>
-                        <p className="mt-0.5 text-slate-500">
+                        <p className="mt-0.5 text-[#546359]">
                           By {mgrName} • {formatDecisionLabel(log.previousStatus)} →{' '}
                           {formatDecisionLabel(log.newStatus)}
                         </p>
@@ -426,7 +426,7 @@ export function TaskReviewModal({ task, onClose }: TaskReviewModalProps) {
           </div>
         </div>
 
-        <DialogFooter className="flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:justify-between">
+        <DialogFooter className="flex-col gap-2 border-t border-[#e1e6dc] pt-3 sm:flex-row sm:justify-between">
           <div className="flex flex-wrap gap-2">
             {currentApprovalStatus === 'submitted' && (
               <Button

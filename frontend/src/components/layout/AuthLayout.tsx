@@ -11,96 +11,88 @@ export interface AuthLayoutProps {
 
 export function AuthLayout({ children }: AuthLayoutProps) {
   return (
-    <div className="grid min-h-screen bg-white lg:grid-cols-12">
-      {/* Left Classic Editorial Panel */}
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#0B0F19] p-10 text-white lg:col-span-5 lg:flex xl:p-14">
-        {/* Subtle architectural grid & soft ambient glow */}
-        <div
-          className="pointer-events-none absolute inset-0 opacity-25"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px)',
-            backgroundSize: '48px 48px',
-            maskImage:
-              'radial-gradient(ellipse 80% 70% at 30% 35%, #000 35%, transparent 100%)',
-          }}
-        />
-        <div className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-blue-600/15 blur-[120px]" />
-
+    <div className="flex min-h-screen flex-col bg-[#f7f8f4] p-3 sm:p-5 lg:flex-row lg:gap-6 lg:p-6">
+      {/* Left Forest Editorial Panel */}
+      <aside className="hidden flex-col justify-between overflow-hidden rounded-[28px] bg-[#244530] p-10 text-[#fefffb] lg:flex lg:w-[44%] lg:max-w-[704px] xl:p-14">
         {/* Brand Mark */}
-        <div className="relative z-10">
+        <div>
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 transition-opacity hover:opacity-90"
+            className="inline-flex items-center gap-3 transition-opacity hover:opacity-90"
           >
-            <KvtLogo className="size-10" />
-            <span className="text-base font-semibold tracking-tight text-white">
+            <div className="flex size-10 items-center justify-center rounded-[9px] bg-[#fefffb]">
+              <KvtLogo className="size-7" />
+            </div>
+            <span className="text-[21px] font-bold tracking-tight text-[#fefffb]">
               KVT Planner
             </span>
           </Link>
         </div>
 
-        {/* Classic Editorial Statement */}
-        <div className="relative z-10 my-auto max-w-md space-y-5 py-12">
-          <h1 className="text-3xl font-semibold leading-[1.18] tracking-tight text-white xl:text-[2.15rem]">
+        {/* Editorial Statement */}
+        <div className="my-auto max-w-[570px] space-y-6 py-12">
+          <div className="h-[5px] w-12 rounded-full bg-[#ddf78c]" />
+          <h1 className="text-4xl font-bold leading-[1.15] tracking-tight text-[#fefffb] xl:text-[47px]">
             Plan, approve, and publish client content with clarity.
           </h1>
-          <p className="text-[15px] leading-relaxed text-slate-400">
+          <p className="text-[17px] leading-[1.6] text-[#dae7d6]">
             A dedicated workspace for agencies and their clients—bringing
             content calendars, production workflows, and sign-offs into one
             place.
           </p>
         </div>
 
-        {/* Quiet Bottom Pillars */}
-        <div className="relative z-10 border-t border-white/10 pt-6">
-          <div className="grid grid-cols-3 gap-4 text-xs">
-            <div>
-              <p className="font-medium text-slate-200">Content Plans</p>
-              <p className="mt-1 text-slate-500">Calendar &amp; scheduling</p>
+        {/* Bottom Feature Cards */}
+        <div className="border-t border-[#527159] pt-6">
+          <div className="grid grid-cols-3 gap-3">
+            <div className="rounded-[12px] bg-[#31533c] px-3.5 py-3.5">
+              <p className="text-sm font-semibold text-[#fefffb]">Content Plans</p>
+              <p className="mt-1 text-xs text-[#dae7d6]">Calendar &amp; scheduling</p>
             </div>
-            <div>
-              <p className="font-medium text-slate-200">Approvals</p>
-              <p className="mt-1 text-slate-500">Direct client sign-off</p>
+            <div className="rounded-[12px] bg-[#31533c] px-3.5 py-3.5">
+              <p className="text-sm font-semibold text-[#fefffb]">Approvals</p>
+              <p className="mt-1 text-xs text-[#dae7d6]">Direct client sign-off</p>
             </div>
-            <div>
-              <p className="font-medium text-slate-200">Workspaces</p>
-              <p className="mt-1 text-slate-500">Isolated per client</p>
+            <div className="rounded-[12px] bg-[#31533c] px-3.5 py-3.5">
+              <p className="text-sm font-semibold text-[#fefffb]">Workspaces</p>
+              <p className="mt-1 text-xs text-[#dae7d6]">Isolated per client</p>
             </div>
           </div>
         </div>
       </aside>
 
-      {/* Right Crisp Form Panel */}
-      <main className="relative flex flex-col justify-between bg-white px-6 py-6 sm:px-10 sm:py-8 lg:col-span-7 lg:px-14">
+      {/* Right Warm Cream Form Panel */}
+      <main className="flex flex-1 flex-col justify-between bg-[#f7f8f4] px-3 py-3 sm:px-6 sm:py-5 lg:px-10 lg:py-6">
         {/* Top Bar */}
         <div className="flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 lg:invisible lg:pointer-events-none"
+            className="inline-flex items-center gap-2 lg:invisible lg:pointer-events-none"
           >
-            <KvtLogo className="size-10" />
-            <span className="text-base font-semibold tracking-tight text-slate-900">
+            <KvtLogo className="size-9" />
+            <span className="text-base font-bold tracking-tight text-[#1d2d22]">
               KVT Planner
             </span>
           </Link>
 
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+            className="inline-flex items-center gap-1.5 rounded-[9px] border border-[#e1e6dc] bg-[#fefffb] px-3.5 py-2 text-sm font-semibold text-[#244530] transition-colors hover:bg-[#eef2e8]"
           >
             <ArrowLeft className="size-3.5" />
             <span>Back to home</span>
           </Link>
         </div>
 
-        {/* Centered Form Container */}
-        <div className="mx-auto my-auto w-full max-w-[400px] py-10">
-          {children}
+        {/* Centered Card Form Container */}
+        <div className="mx-auto my-auto w-full max-w-[500px] py-6">
+          <div className="rounded-[24px] border border-[#e1e6dc] bg-[#fefffb] p-7 sm:p-10">
+            {children}
+          </div>
         </div>
 
         {/* Subtle Footer */}
-        <div className="flex items-center justify-between border-t border-slate-100 pt-5 text-xs text-slate-400">
+        <div className="flex items-center justify-between border-t border-[#e1e6dc] pt-5 text-xs font-medium text-[#546359]">
           <span>&copy; 2026 KVT Planner</span>
           <span>Multi-tenant agency workspace</span>
         </div>

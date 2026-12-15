@@ -108,14 +108,14 @@ export default function PostDetailPage() {
 
   if (!post) {
     return (
-      <div className="flex min-h-[360px] flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-8 text-center">
-        <h2 className="text-lg font-semibold text-slate-900">Content plan not found</h2>
-        <p className="mt-1 text-sm text-slate-500">
+      <div className="flex min-h-[360px] flex-col items-center justify-center rounded-xl border border-[#e1e6dc] bg-[#fefffb] p-8 text-center">
+        <h2 className="text-lg font-semibold text-[#1d2d22]">Content plan not found</h2>
+        <p className="mt-1 text-sm text-[#546359]">
           This content plan may have been deleted or you do not have access.
         </p>
         <Link
           href="/posts"
-          className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700"
+          className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-[#ddf78c] px-4 text-sm font-medium font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Content Plans
@@ -131,9 +131,9 @@ export default function PostDetailPage() {
         <div className="space-y-1.5">
           <nav
             aria-label="Breadcrumb"
-            className="flex items-center gap-1.5 text-xs font-medium text-slate-500"
+            className="flex items-center gap-1.5 text-xs font-medium text-[#546359]"
           >
-            <Link href="/posts" className="transition-colors hover:text-blue-600">
+            <Link href="/posts" className="transition-colors hover:text-[#244530]">
               Content Plans
             </Link>
             <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
@@ -141,7 +141,7 @@ export default function PostDetailPage() {
           </nav>
 
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-bold tracking-tight text-[#1d2d22]">
               {post.title}
             </h1>
             <Badge
@@ -158,7 +158,7 @@ export default function PostDetailPage() {
             </Badge>
           </div>
 
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-[#546359]">
             Last updated {formatDateTimeSafe(post.updatedAt || post.createdAt)}
           </p>
         </div>
@@ -166,7 +166,7 @@ export default function PostDetailPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
             href="/posts"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#e1e6dc] bg-[#fefffb] px-3 text-sm font-medium text-slate-700 hover:bg-[#f7f9f3]"
           >
             <ArrowLeft className="h-4 w-4" />
             Back
@@ -201,9 +201,9 @@ export default function PostDetailPage() {
 
         <TabsContent value="details">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <Card className="border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:col-span-8">
-              <CardHeader className="border-b border-slate-100 pb-4">
-                <CardTitle className="text-base font-semibold text-slate-900">
+            <Card className="border-[#e1e6dc] shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:col-span-8">
+              <CardHeader className="border-b border-[#e1e6dc] pb-4">
+                <CardTitle className="text-base font-semibold text-[#1d2d22]">
                   Topic &amp; Notes
                 </CardTitle>
               </CardHeader>
@@ -229,7 +229,7 @@ export default function PostDetailPage() {
                         className={cn(
                           'rounded-md px-2.5 py-1 text-xs font-medium',
                           PLATFORM_PILL_STYLES[platform as Platform] ??
-                            'border-slate-200 bg-slate-50 text-slate-700'
+                            'border-[#e1e6dc] bg-[#f7f9f3] text-slate-700'
                         )}
                       >
                         {getPlatformLabel(platform)}
@@ -249,9 +249,9 @@ export default function PostDetailPage() {
               </CardContent>
             </Card>
 
-            <Card className="border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:col-span-4">
-              <CardHeader className="border-b border-slate-100 pb-4">
-                <CardTitle className="text-base font-semibold text-slate-900">
+            <Card className="border-[#e1e6dc] shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:col-span-4">
+              <CardHeader className="border-b border-[#e1e6dc] pb-4">
+                <CardTitle className="text-base font-semibold text-[#1d2d22]">
                   Schedule &amp; Metadata
                 </CardTitle>
               </CardHeader>
@@ -259,8 +259,8 @@ export default function PostDetailPage() {
                 <div className="flex items-start gap-3">
                   <Building2 className="mt-0.5 h-4 w-4 text-slate-400" />
                   <div>
-                    <p className="text-xs font-medium text-slate-500">Client</p>
-                    <p className="font-medium text-slate-900">
+                    <p className="text-xs font-medium text-[#546359]">Client</p>
+                    <p className="font-medium text-[#1d2d22]">
                       {post.clientId
                         ? getClientDisplayName(post.clientId)
                         : 'Internal / General'}
@@ -271,8 +271,8 @@ export default function PostDetailPage() {
                 <div className="flex items-start gap-3">
                   <CalendarClock className="mt-0.5 h-4 w-4 text-slate-400" />
                   <div>
-                    <p className="text-xs font-medium text-slate-500">Planned Publish Date</p>
-                    <p className="font-medium text-slate-900">
+                    <p className="text-xs font-medium text-[#546359]">Planned Publish Date</p>
+                    <p className="font-medium text-[#1d2d22]">
                       {formatScheduledDateTime(post.scheduledDate, post.scheduledTime)}
                     </p>
                   </div>
@@ -281,16 +281,16 @@ export default function PostDetailPage() {
                 <div className="flex items-start gap-3">
                   <Tag className="mt-0.5 h-4 w-4 text-slate-400" />
                   <div>
-                    <p className="text-xs font-medium text-slate-500">Content Category</p>
-                    <p className="font-medium text-slate-900">{post.category || 'General'}</p>
+                    <p className="text-xs font-medium text-[#546359]">Content Category</p>
+                    <p className="font-medium text-[#1d2d22]">{post.category || 'General'}</p>
                   </div>
                 </div>
 
                 <div className="flex items-start gap-3">
                   <UserIcon className="mt-0.5 h-4 w-4 text-slate-400" />
                   <div>
-                    <p className="text-xs font-medium text-slate-500">Assigned Team Member</p>
-                    <p className="font-medium text-slate-900">
+                    <p className="text-xs font-medium text-[#546359]">Assigned Team Member</p>
+                    <p className="font-medium text-[#1d2d22]">
                       {getUserName(post.assignedTo)}
                     </p>
                   </div>
@@ -299,8 +299,8 @@ export default function PostDetailPage() {
             </Card>
 
             {Array.isArray(post.activityLog) && post.activityLog.length > 0 && (
-              <Card className="border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:col-span-3">
-                <CardHeader className="border-b border-slate-100 pb-3">
+              <Card className="border-[#e1e6dc] shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:col-span-3">
+                <CardHeader className="border-b border-[#e1e6dc] pb-3">
                   <CardTitle className="flex items-center gap-2 text-base">
                     <Clock className="h-4 w-4 text-slate-400" />
                     Activity History
@@ -314,7 +314,7 @@ export default function PostDetailPage() {
                       .map((entry, idx) => (
                         <div
                           key={entry._id || idx}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] px-3 py-2 text-xs"
                         >
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold text-slate-800">
@@ -325,7 +325,7 @@ export default function PostDetailPage() {
                                 {getRoleLabel(entry.actorRole)}
                               </Badge>
                             )}
-                            <span className="text-slate-600">
+                            <span className="text-[#546359]">
                               {entry.details || entry.action}
                             </span>
                           </div>

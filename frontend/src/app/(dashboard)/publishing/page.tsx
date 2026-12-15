@@ -95,7 +95,7 @@ type PublishingTab = 'scheduled' | 'approved' | 'published' | 'failed' | 'logs';
 
 const LOG_STATUS_STYLES: Record<PublishingLog['status'], string> = {
   pending: 'bg-amber-100 text-amber-800 border-amber-200',
-  publishing: 'bg-blue-100 text-blue-800 border-blue-200',
+  publishing: 'bg-blue-100 text-[#244530] border-[#d5ded1]',
   published: 'bg-green-100 text-green-800 border-green-200',
   failed: 'bg-rose-100 text-rose-800 border-rose-200',
 };
@@ -439,7 +439,7 @@ export default function PublishingPage() {
       count: scheduledPosts.length,
       icon: CalendarClock,
       tab: 'scheduled' as PublishingTab,
-      iconClass: 'text-blue-600 bg-blue-50 border-blue-200',
+      iconClass: 'text-[#244530] bg-[#e7f0e3] border-[#d5ded1]',
     },
     {
       label: 'Ready to Schedule (Approved)',
@@ -506,7 +506,7 @@ export default function PublishingPage() {
               className={cn(
                 'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium',
                 PLATFORM_PILL_STYLES[platform] ??
-                  'border-slate-200 bg-slate-50 text-slate-700'
+                  'border-[#e1e6dc] bg-[#f7f9f3] text-slate-700'
               )}
             >
               {getPlatformLabel(platform)}
@@ -555,9 +555,9 @@ export default function PublishingPage() {
       {/* Simulated MVP Publishing Banner */}
       <div
         role="status"
-        className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50/80 px-4 py-3 text-sm text-blue-900"
+        className="flex items-start gap-3 rounded-xl border border-[#d5ded1] bg-[#e7f0e3] px-4 py-3 text-sm text-[#244530]"
       >
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#244530]" />
         <p className="leading-relaxed">
           <span className="font-semibold">Simulated MVP Publishing:</span> Posts marked
           as Published here create internal publishing logs and status records. Official
@@ -1083,7 +1083,7 @@ export default function PublishingPage() {
                               className={cn(
                                 'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium',
                                 PLATFORM_PILL_STYLES[log.platform] ??
-                                  'border-slate-200 bg-slate-50 text-slate-700'
+                                  'border-[#e1e6dc] bg-[#f7f9f3] text-slate-700'
                               )}
                             >
                               {getPlatformLabel(log.platform)}
@@ -1095,7 +1095,7 @@ export default function PublishingPage() {
                               className={cn(
                                 'font-medium',
                                 LOG_STATUS_STYLES[log.status] ??
-                                  'border-slate-200 bg-slate-100 text-slate-700'
+                                  'border-[#e1e6dc] bg-slate-100 text-slate-700'
                               )}
                             >
                               {LOG_STATUS_LABELS[log.status] ?? log.status}

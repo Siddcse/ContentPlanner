@@ -20,9 +20,9 @@ export const PLATFORM_LABEL_MAP: Record<string, string> = Object.fromEntries(
 
 export const PLATFORM_PILL_STYLES: Record<Platform | string, string> = {
   instagram: 'bg-pink-50 text-pink-700 border-pink-200/80',
-  facebook: 'bg-blue-50 text-blue-700 border-blue-200/80',
+  facebook: 'bg-[#e7f0e3] text-[#244530] border-[#d5ded1]',
   linkedin: 'bg-sky-50 text-sky-700 border-sky-200/80',
-  twitter: 'bg-slate-100 text-slate-800 border-slate-300/80',
+  twitter: 'bg-slate-100 text-slate-800 border-[#e1e6dc]',
   pinterest: 'bg-rose-50 text-rose-700 border-rose-200/80',
   youtube: 'bg-red-50 text-red-700 border-red-200/80',
 };
@@ -37,7 +37,7 @@ export const CLIENT_STATUS_STYLES: Record<
     label: 'Active',
   },
   inactive: {
-    badge: 'bg-slate-100 text-slate-600 border-slate-200',
+    badge: 'bg-slate-100 text-[#546359] border-[#e1e6dc]',
     dot: 'bg-slate-400',
     label: 'Inactive',
   },
@@ -49,8 +49,8 @@ export const CLIENT_STATUS_STYLES: Record<
 };
 
 export const PRESET_BRAND_COLORS = [
-  '#2563EB',
-  '#4F46E5',
+  '#244530',
+  '#4c6b53',
   '#0D9488',
   '#059669',
   '#D97706',

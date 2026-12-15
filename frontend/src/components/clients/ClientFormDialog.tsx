@@ -143,7 +143,7 @@ function TeamMemberSearchInput({
           }}
           placeholder={placeholder}
           autoComplete="off"
-          className="h-10 border-slate-200 pl-8 pr-8 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+          className="h-10 border-[#e1e6dc] pl-8 pr-8 focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
         />
         {value && (
           <button
@@ -153,7 +153,7 @@ function TeamMemberSearchInput({
               setOpenDropdown(true);
             }}
             aria-label="Clear selection"
-            className="absolute right-2.5 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="absolute right-2.5 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-[#546359]"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -161,14 +161,14 @@ function TeamMemberSearchInput({
       </div>
 
       {openDropdown && (
-        <div className="absolute z-50 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+        <div className="absolute z-50 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-1 shadow-lg">
           {isLoading ? (
-            <div className="flex items-center gap-2 px-3 py-2 text-xs text-slate-500">
+            <div className="flex items-center gap-2 px-3 py-2 text-xs text-[#546359]">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               Loading team members...
             </div>
           ) : filteredMembers.length === 0 ? (
-            <div className="px-3 py-2 text-xs text-slate-500">
+            <div className="px-3 py-2 text-xs text-[#546359]">
               No matching team member{value ? ` for "${value}"` : ''}. You can keep typing a custom name.
             </div>
           ) : (
@@ -186,25 +186,25 @@ function TeamMemberSearchInput({
                     setOpenDropdown(false);
                   }}
                   className={cn(
-                    'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition hover:bg-blue-50/70',
-                    isSelected && 'bg-blue-50 font-medium text-blue-700'
+                    'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition hover:bg-[#e7f0e3]',
+                    isSelected && 'bg-[#e7f0e3] font-medium text-[#244530]'
                   )}
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <Avatar className="h-6 w-6 shrink-0">
                       <AvatarImage src={resolveAvatarUrl(member.avatar)} alt={member.name} />
-                      <AvatarFallback className="bg-blue-100 text-[10px] font-semibold text-blue-700">
+                      <AvatarFallback className="bg-blue-100 text-[10px] font-semibold text-[#244530]">
                         {getInitials(member.name || member.email || 'U')}
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0">
-                      <p className="truncate font-medium text-slate-900">{member.name}</p>
-                      <p className="truncate text-[11px] text-slate-500">
+                      <p className="truncate font-medium text-[#1d2d22]">{member.name}</p>
+                      <p className="truncate text-[11px] text-[#546359]">
                         {member.profession || member.email}
                       </p>
                     </div>
                   </div>
-                  {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-blue-600" />}
+                  {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-[#244530]" />}
                 </button>
               );
             })
@@ -525,11 +525,11 @@ export function ClientFormDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto p-0 sm:max-w-2xl">
-        <DialogHeader className="border-b border-slate-100 px-6 py-5">
-          <DialogTitle className="text-lg font-semibold text-slate-900">
+        <DialogHeader className="border-b border-[#e1e6dc] px-6 py-5">
+          <DialogTitle className="text-lg font-semibold text-[#1d2d22]">
             {isEditing ? 'Edit Client Workspace' : 'Add New Client'}
           </DialogTitle>
-          <DialogDescription className="text-sm text-slate-500">
+          <DialogDescription className="text-sm text-[#546359]">
             {isEditing
               ? 'Update client brand details, connected platforms, and team assignments.'
               : 'Create an isolated client workspace for content planning, approvals, and scheduling.'}
@@ -539,7 +539,7 @@ export function ClientFormDialog({
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 px-6 py-5">
           {/* Client Logo Upload (Admin, Super Admin & Manager) */}
           {canManageLogo && (
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] p-4">
               <div className="flex items-center gap-4">
                 <label
                   className="group relative cursor-pointer"
@@ -568,21 +568,21 @@ export function ClientFormDialog({
                   />
                 </label>
                 <div className="space-y-0.5">
-                  <p className="text-sm font-medium text-slate-900">
+                  <p className="text-sm font-medium text-[#1d2d22]">
                     {namePreview || 'Client Brand Logo'}
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#546359]">
                     JPG, PNG or WebP (max 2 MB)
                   </p>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#e1e6dc] bg-[#fefffb] px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-[#f7f9f3]">
                   {uploadingLogo ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#244530]" />
                   ) : (
-                    <Upload className="h-3.5 w-3.5 text-blue-600" />
+                    <Upload className="h-3.5 w-3.5 text-[#244530]" />
                   )}
                   {uploadingLogo ? 'Uploading...' : 'Upload Logo'}
                   <input
@@ -601,7 +601,7 @@ export function ClientFormDialog({
                     size="sm"
                     disabled={uploadingLogo}
                     onClick={handleLogoRemove}
-                    className="h-8 gap-1.5 border-rose-200 bg-white text-xs text-rose-700 hover:bg-rose-50"
+                    className="h-8 gap-1.5 border-rose-200 bg-[#fefffb] text-xs text-rose-700 hover:bg-rose-50"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Remove
@@ -620,7 +620,7 @@ export function ClientFormDialog({
               <Input
                 id="client-name"
                 placeholder="e.g. Sarah Jenkins"
-                className="h-10 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+                className="h-10 border-[#e1e6dc] focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
                 {...register('name')}
               />
               {errors.name && (
@@ -638,7 +638,7 @@ export function ClientFormDialog({
               <Input
                 id="client-company"
                 placeholder="e.g. Lumina Skincare Co."
-                className="h-10 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+                className="h-10 border-[#e1e6dc] focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
                 {...register('companyName')}
               />
             </div>
@@ -651,7 +651,7 @@ export function ClientFormDialog({
                 id="client-email"
                 type="email"
                 placeholder="contact@luminaskincare.com"
-                className="h-10 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+                className="h-10 border-[#e1e6dc] focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
                 {...register('email')}
               />
               {errors.email && (
@@ -666,7 +666,7 @@ export function ClientFormDialog({
               <Input
                 id="client-phone"
                 placeholder="+1 (555) 234-5678"
-                className="h-10 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+                className="h-10 border-[#e1e6dc] focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
                 {...register('phone')}
               />
             </div>
@@ -681,7 +681,7 @@ export function ClientFormDialog({
                     value={field.value || ''}
                     onValueChange={(val) => field.onChange(val ?? '')}
                   >
-                    <SelectTrigger className="h-10 w-full border-slate-200 bg-white">
+                    <SelectTrigger className="h-10 w-full border-[#e1e6dc] bg-[#fefffb]">
                       <SelectValue placeholder="Select industry" />
                     </SelectTrigger>
                     <SelectContent>
@@ -703,7 +703,7 @@ export function ClientFormDialog({
               <Input
                 id="client-website"
                 placeholder="https://luminaskincare.com"
-                className="h-10 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+                className="h-10 border-[#e1e6dc] focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
                 {...register('website')}
               />
               {errors.website && (
@@ -718,7 +718,7 @@ export function ClientFormDialog({
               <Input
                 id="client-tg"
                 placeholder="e.g. 10-6, 12-18"
-                className="h-10 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+                className="h-10 border-[#e1e6dc] focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
                 {...register('tg')}
               />
             </div>
@@ -818,7 +818,7 @@ export function ClientFormDialog({
                       field.onChange((val as 'active' | 'inactive') ?? 'active')
                     }
                   >
-                    <SelectTrigger className="h-10 w-full border-slate-200 bg-white sm:w-56">
+                    <SelectTrigger className="h-10 w-full border-[#e1e6dc] bg-[#fefffb] sm:w-56">
                       <SelectValue placeholder="Select status" />
                     </SelectTrigger>
                     <SelectContent>
@@ -843,21 +843,21 @@ export function ClientFormDialog({
               id="client-description"
               rows={3}
               placeholder="Target audience, brand voice, campaign goals..."
-              className="border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+              className="border-[#e1e6dc] focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
               {...register('description')}
             />
           </div>
 
           {/* Brand Colors */}
-          <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
+          <div className="space-y-2.5 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Palette className="h-4 w-4 text-blue-600" />
-                <Label className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+                <Palette className="h-4 w-4 text-[#244530]" />
+                <Label className="text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   Brand Colors
                 </Label>
               </div>
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-[#546359]">
                 Click presets or add a custom hex
               </span>
             </div>
@@ -877,7 +877,7 @@ export function ClientFormDialog({
                       'h-7 w-7 rounded-full border transition-transform hover:scale-110',
                       isSelected
                         ? 'ring-2 ring-blue-600 ring-offset-2 border-white'
-                        : 'border-slate-300/80'
+                        : 'border-[#e1e6dc]'
                     )}
                     style={{ backgroundColor: preset }}
                   />
@@ -890,20 +890,20 @@ export function ClientFormDialog({
                   aria-label="Pick brand color"
                   value={HEX_COLOR_REGEX.test(hexInput) ? hexInput : '#2563EB'}
                   onChange={(e) => setHexInput(e.target.value.toUpperCase())}
-                  className="h-8 w-8 cursor-pointer rounded-md border border-slate-200 bg-white p-0.5"
+                  className="h-8 w-8 cursor-pointer rounded-md border border-[#e1e6dc] bg-[#fefffb] p-0.5"
                 />
                 <Input
                   value={hexInput}
                   onChange={(e) => setHexInput(e.target.value)}
                   placeholder="#2563EB"
-                  className="h-8 w-24 border-slate-200 bg-white font-mono text-xs"
+                  className="h-8 w-24 border-[#e1e6dc] bg-[#fefffb] font-mono text-xs"
                 />
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
                   onClick={() => handleAddColor()}
-                  className="h-8 gap-1 border-slate-200 bg-white px-2.5 text-xs"
+                  className="h-8 gap-1 border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add
@@ -916,10 +916,10 @@ export function ClientFormDialog({
                 {brandColors.map((color) => (
                   <span
                     key={color}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pr-2 pl-1.5 text-xs font-medium text-slate-700 shadow-2xs"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#e1e6dc] bg-[#fefffb] py-1 pr-2 pl-1.5 text-xs font-medium text-slate-700 shadow-2xs"
                   >
                     <span
-                      className="h-3.5 w-3.5 rounded-full border border-slate-200"
+                      className="h-3.5 w-3.5 rounded-full border border-[#e1e6dc]"
                       style={{ backgroundColor: color }}
                     />
                     <span className="font-mono text-[11px]">{color}</span>
@@ -939,7 +939,7 @@ export function ClientFormDialog({
 
           {/* Social Platforms */}
           <div className="space-y-2.5">
-            <Label className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+            <Label className="text-xs font-semibold uppercase tracking-wider text-[#546359]">
               Social Platforms
             </Label>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
@@ -951,8 +951,8 @@ export function ClientFormDialog({
                     className={cn(
                       'flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm transition-colors',
                       checked
-                        ? 'border-blue-500/60 bg-blue-50/60 text-blue-900'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'border-blue-500/60 bg-blue-50/60 text-[#244530]'
+                        : 'border-[#e1e6dc] bg-[#fefffb] text-slate-700 hover:bg-[#f7f9f3]'
                     )}
                   >
                     <Checkbox
@@ -972,20 +972,20 @@ export function ClientFormDialog({
             </div>
           </div>
 
-          <DialogFooter className="-mx-6 -mb-5 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
+          <DialogFooter className="-mx-6 -mb-5 border-t border-[#e1e6dc] bg-[#f7f9f3] px-6 py-4">
             <Button
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
-              className="border-slate-200 bg-white"
+              className="border-[#e1e6dc] bg-[#fefffb]"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={isSubmitting}
-              className="bg-blue-600 text-white hover:bg-blue-700"
+              className="bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
             >
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isEditing ? 'Save Changes' : 'Create Client'}

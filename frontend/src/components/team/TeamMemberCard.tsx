@@ -69,7 +69,7 @@ export function TeamMemberCard({
   const nextStatus = member.status === 'inactive' ? 'active' : 'inactive';
 
   return (
-    <div className="bg-white transition-colors">
+    <div className="bg-[#fefffb] transition-colors">
       <div
         role="button"
         tabIndex={0}
@@ -80,25 +80,25 @@ export function TeamMemberCard({
             onToggleExpand();
           }
         }}
-        className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50/70 sm:px-5"
+        className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-[#f7f9f3] sm:px-5"
       >
         <div className="flex min-w-0 flex-1 items-center gap-3.5">
-          <Avatar className="h-10 w-10 shrink-0 border border-slate-200">
+          <Avatar className="h-10 w-10 shrink-0 border border-[#e1e6dc]">
             {member.avatar && (
               <AvatarImage src={member.avatar} alt={member.name} />
             )}
-            <AvatarFallback className="bg-blue-50 text-xs font-semibold text-blue-700">
+            <AvatarFallback className="bg-[#e7f0e3] text-xs font-semibold text-[#244530]">
               {getInitials(member.name)}
             </AvatarFallback>
           </Avatar>
 
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="truncate text-sm font-semibold text-slate-900">
+              <p className="truncate text-sm font-semibold text-[#1d2d22]">
                 {member.name}
               </p>
               {isSelf && (
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-[#546359]">
                   You
                 </span>
               )}
@@ -115,7 +115,7 @@ export function TeamMemberCard({
               )}
               <Badge
                 variant="outline"
-                className="border-slate-200 bg-slate-50 px-2 py-0 text-[11px] font-medium text-slate-700"
+                className="border-[#e1e6dc] bg-[#f7f9f3] px-2 py-0 text-[11px] font-medium text-slate-700"
               >
                 {ROLE_LABELS[member.role] ?? member.role}
               </Badge>
@@ -145,8 +145,8 @@ export function TeamMemberCard({
 
         <span
           className={cn(
-            'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-blue-600 transition-transform duration-200 hover:bg-blue-50',
-            isExpanded && 'rotate-45 text-slate-500'
+            'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#244530] transition-transform duration-200 hover:bg-[#e7f0e3]',
+            isExpanded && 'rotate-45 text-[#546359]'
           )}
         >
           <Plus className="h-5 w-5" />
@@ -154,11 +154,11 @@ export function TeamMemberCard({
       </div>
 
       {isExpanded && (
-        <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-4 sm:px-5">
+        <div className="border-t border-[#e1e6dc] bg-[#f7f9f3] px-4 py-4 sm:px-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
             <div className="space-y-3 md:col-span-8">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="rounded-lg border border-slate-200/80 bg-white p-3">
+                <div className="rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-3">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Assigned Work (By Admin)
                   </p>
@@ -180,7 +180,7 @@ export function TeamMemberCard({
                   )}
                 </div>
 
-                <div className="rounded-lg border border-slate-200/80 bg-white p-3">
+                <div className="rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                       Current Work (By Member)
@@ -191,7 +191,7 @@ export function TeamMemberCard({
                         size="sm"
                         variant="outline"
                         onClick={onEditCurrentWork}
-                        className="h-6 border-slate-200 px-2 text-[11px] font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+                        className="h-6 border-[#e1e6dc] px-2 text-[11px] font-medium text-slate-700 hover:bg-[#e7f0e3] hover:text-[#244530]"
                       >
                         <Pencil className="mr-1 h-3 w-3" />
                         Edit
@@ -217,7 +217,7 @@ export function TeamMemberCard({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-slate-200/80 bg-white p-3">
+              <div className="rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-3">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   Assigned Clients
                 </p>
@@ -241,7 +241,7 @@ export function TeamMemberCard({
               </div>
             </div>
 
-            <div className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200/80 bg-white p-3.5 md:col-span-4">
+            <div className="flex flex-col justify-between gap-3 rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-3.5 md:col-span-4">
               <div className="space-y-1.5 text-xs">
                 <div>
                   <span className="text-slate-400">Joined:</span>{' '}
@@ -280,7 +280,7 @@ export function TeamMemberCard({
                   </div>
                 )}
                 {member.bio && (
-                  <p className="pt-1 text-[11px] leading-relaxed text-slate-600">{member.bio}</p>
+                  <p className="pt-1 text-[11px] leading-relaxed text-[#546359]">{member.bio}</p>
                 )}
                 {member.portfolioUrl && (
                   <div>
@@ -288,7 +288,7 @@ export function TeamMemberCard({
                       href={member.portfolioUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[11px] font-medium text-blue-600 hover:underline"
+                      className="text-[11px] font-medium text-[#244530] hover:underline"
                     >
                       View Portfolio / LinkedIn
                     </a>
@@ -297,7 +297,7 @@ export function TeamMemberCard({
               </div>
 
               {canManageMember && (
-                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-2.5">
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#e1e6dc] pt-2.5">
                   <Select
                     value={normalizedRole}
                     disabled={isRoleBusy}
@@ -307,7 +307,7 @@ export function TeamMemberCard({
                       }
                     }}
                   >
-                    <SelectTrigger className="h-8 w-[180px] border-slate-200 bg-white text-xs font-medium text-slate-700">
+                    <SelectTrigger className="h-8 w-[180px] border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-slate-700">
                       <SelectValue placeholder="Change role" />
                     </SelectTrigger>
                     <SelectContent>
@@ -327,7 +327,7 @@ export function TeamMemberCard({
                     size="sm"
                     variant="outline"
                     onClick={onAssignWork}
-                    className="h-8 border-blue-200 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                    className="h-8 border-[#d5ded1] text-xs font-medium text-[#244530] hover:bg-[#e7f0e3]"
                   >
                     <ClipboardList className="mr-1.5 h-3.5 w-3.5" />
                     Assign Work
@@ -342,7 +342,7 @@ export function TeamMemberCard({
                       'h-8 text-xs font-medium',
                       nextStatus === 'active'
                         ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
-                        : 'border-slate-200 text-slate-700 hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700'
+                        : 'border-[#e1e6dc] text-slate-700 hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700'
                     )}
                   >
                     {isBusy ? (

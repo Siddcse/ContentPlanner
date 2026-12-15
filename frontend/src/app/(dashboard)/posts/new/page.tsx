@@ -34,17 +34,17 @@ function NewPostComposerContent() {
   return (
     <div className="space-y-6">
       {isAdmin && (
-        <Card className="border-blue-200/80 bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-white shadow-xs">
+        <Card className="border-[#d5ded1] bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-white shadow-xs">
           <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#244530] text-white shadow-xs">
                 <FileCode2 className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">
+                <h2 className="text-sm font-semibold text-[#1d2d22]">
                   Auto-Fetch from HTML Content Calendar
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-600">
+                <p className="mt-0.5 text-xs text-[#546359]">
                   Upload an HTML content calendar file to auto-extract all posts, dates, captions, shot lists, and assign them to the client&apos;s team automatically.
                 </p>
               </div>
@@ -53,7 +53,7 @@ function NewPostComposerContent() {
             <Button
               type="button"
               onClick={() => setImportOpen(true)}
-              className="shrink-0 gap-2 bg-blue-600 text-white hover:bg-blue-700"
+              className="shrink-0 gap-2 bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
             >
               <Upload className="h-4 w-4" />
               Upload HTML &amp; Auto-Fetch
@@ -111,15 +111,15 @@ export default function NewPostPage() {
           </Breadcrumb>
 
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-bold tracking-tight text-[#1d2d22]">
               Create Content Plan
             </h1>
-            <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#d5ded1] bg-[#e7f0e3] px-2.5 py-0.5 text-xs font-medium text-[#244530]">
               <Sparkles className="h-3 w-3" />
               Planner
             </span>
           </div>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-[#546359]">
             Plan your content topic, target platforms, category, publishing schedule, and status.
           </p>
         </div>
@@ -128,7 +128,7 @@ export default function NewPostPage() {
           href="/posts"
           className={cn(
             buttonVariants({ variant: 'outline', size: 'sm' }),
-            'h-9 w-fit gap-1.5 border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            'h-9 w-fit gap-1.5 border-[#e1e6dc] bg-[#fefffb] text-slate-700 hover:bg-[#f7f9f3]'
           )}
         >
           <ArrowLeft className="h-4 w-4" />

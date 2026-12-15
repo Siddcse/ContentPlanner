@@ -211,10 +211,10 @@ export default function ClientApprovalsPage() {
     return (
       <div className="flex min-h-[380px] flex-col items-center justify-center rounded-xl border border-rose-200 bg-rose-50/50 p-8 text-center">
         <AlertCircle className="h-10 w-10 text-rose-500" />
-        <h2 className="mt-3 text-lg font-semibold text-slate-900">
+        <h2 className="mt-3 text-lg font-semibold text-[#1d2d22]">
           Unable to load approvals queue
         </h2>
-        <p className="mt-1 max-w-md text-sm text-slate-600">
+        <p className="mt-1 max-w-md text-sm text-[#546359]">
           We couldn&apos;t fetch posts awaiting your review right now. Please try again.
         </p>
         <Button
@@ -232,10 +232,10 @@ export default function ClientApprovalsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="flex flex-col gap-4 rounded-xl border border-[#e1e6dc] bg-[#fefffb] p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-bold tracking-tight text-[#1d2d22]">
               Approvals Queue
             </h1>
             <Badge
@@ -245,7 +245,7 @@ export default function ClientApprovalsPage() {
               {pendingQuery.isLoading ? '...' : `${pendingPosts.length} pending`}
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-[#546359]">
             Review upcoming posts, approve content for scheduling, or request revisions.
           </p>
         </div>
@@ -254,7 +254,7 @@ export default function ClientApprovalsPage() {
           href="/client-posts"
           className={cn(
             buttonVariants({ variant: 'outline' }),
-            'h-9 gap-2 rounded-lg border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50'
+            'h-9 gap-2 rounded-lg border-[#e1e6dc] bg-[#fefffb] px-4 text-sm font-medium text-slate-700 hover:bg-[#f7f9f3]'
           )}
         >
           <span>All My Posts</span>
@@ -263,22 +263,22 @@ export default function ClientApprovalsPage() {
       </div>
 
       {/* Pending Approvals Queue */}
-      <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-        <CardHeader className="border-b border-slate-100 px-6 py-4">
+      <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+        <CardHeader className="border-b border-[#e1e6dc] px-6 py-4">
           <div className="flex items-center gap-2">
             <ClipboardCheck className="h-4 w-4 text-teal-600" />
-            <CardTitle className="text-base font-semibold text-slate-900">
+            <CardTitle className="text-base font-semibold text-[#1d2d22]">
               Awaiting Your Approval
             </CardTitle>
           </div>
-          <CardDescription className="mt-0.5 text-xs text-slate-500">
+          <CardDescription className="mt-0.5 text-xs text-[#546359]">
             Approve directly or open any post to inspect full media, hashtags, and comments.
           </CardDescription>
         </CardHeader>
 
         <CardContent className="p-0">
           {pendingQuery.isLoading ? (
-            <div className="divide-y divide-slate-100 px-6 py-2">
+            <div className="divide-y divide-[#e1e6dc] px-6 py-2">
               {Array.from({ length: 3 }).map((_, i) => (
                 <div key={i} className="py-4">
                   <Skeleton className="h-24 w-full rounded-xl" />
@@ -291,17 +291,17 @@ export default function ClientApprovalsPage() {
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-teal-100 text-teal-700">
                   <CheckCircle2 className="h-6 w-6" />
                 </div>
-                <h2 className="mt-4 text-base font-semibold text-slate-900">
+                <h2 className="mt-4 text-base font-semibold text-[#1d2d22]">
                   All caught up!
                 </h2>
-                <p className="mt-1 max-w-sm text-sm text-slate-500">
+                <p className="mt-1 max-w-sm text-sm text-[#546359]">
                   There are no posts waiting for your approval right now.
                 </p>
                 <Link
                   href="/client-posts"
                   className={cn(
                     buttonVariants({ variant: 'outline', size: 'sm' }),
-                    'mt-4 border-teal-200 bg-white text-teal-700 hover:bg-teal-50'
+                    'mt-4 border-teal-200 bg-[#fefffb] text-teal-700 hover:bg-teal-50'
                   )}
                 >
                   Browse All Posts
@@ -309,7 +309,7 @@ export default function ClientApprovalsPage() {
               </div>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[#e1e6dc]">
               {pendingPosts.map((post) => {
                 const thumbnail = post.media?.[0]?.thumbnail || post.media?.[0]?.url;
                 const captionPreview = getCaptionPreview(post.captions);
@@ -319,11 +319,11 @@ export default function ClientApprovalsPage() {
                 return (
                   <div
                     key={post._id}
-                    className="flex flex-col justify-between gap-4 px-6 py-5 transition-colors hover:bg-slate-50/70 lg:flex-row lg:items-center"
+                    className="flex flex-col justify-between gap-4 px-6 py-5 transition-colors hover:bg-[#f7f9f3] lg:flex-row lg:items-center"
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-4">
                       {thumbnail && (
-                        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-[#e1e6dc] bg-slate-100">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={thumbnail}
@@ -338,7 +338,7 @@ export default function ClientApprovalsPage() {
                           {post.platforms?.map((platform) => (
                             <span
                               key={platform}
-                              className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                              className="inline-flex items-center rounded-md border border-[#e1e6dc] bg-[#f7f9f3] px-2 py-0.5 text-[11px] font-medium text-slate-700"
                             >
                               {PLATFORM_LABELS[platform] ?? platform}
                             </span>
@@ -359,16 +359,16 @@ export default function ClientApprovalsPage() {
 
                         <Link
                           href={`/client-posts/${post._id}`}
-                          className="block truncate text-base font-semibold text-slate-900 hover:text-teal-700"
+                          className="block truncate text-base font-semibold text-[#1d2d22] hover:text-teal-700"
                         >
                           {post.title}
                         </Link>
 
-                        <p className="line-clamp-2 text-sm text-slate-600">
+                        <p className="line-clamp-2 text-sm text-[#546359]">
                           {captionPreview || 'No caption provided.'}
                         </p>
 
-                        <div className="flex flex-wrap items-center gap-3 pt-0.5 text-xs text-slate-500 tabular-nums">
+                        <div className="flex flex-wrap items-center gap-3 pt-0.5 text-xs text-[#546359] tabular-nums">
                           <span className="inline-flex items-center gap-1">
                             <Calendar className="h-3.5 w-3.5 text-slate-400" />
                             {formatScheduledDate(post.scheduledDate)}
@@ -442,7 +442,7 @@ export default function ClientApprovalsPage() {
                         href={`/client-posts/${post._id}`}
                         className={cn(
                           buttonVariants({ variant: 'outline', size: 'sm' }),
-                          'h-8 gap-1 rounded-lg border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50'
+                          'h-8 gap-1 rounded-lg border-[#e1e6dc] bg-[#fefffb] px-3 text-xs font-medium text-slate-700 hover:bg-[#f7f9f3]'
                         )}
                       >
                         <span>Details</span>
@@ -458,19 +458,19 @@ export default function ClientApprovalsPage() {
       </Card>
 
       {/* Recent Approval Decisions */}
-      <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-        <CardHeader className="border-b border-slate-100 px-6 py-4">
-          <CardTitle className="text-base font-semibold text-slate-900">
+      <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+        <CardHeader className="border-b border-[#e1e6dc] px-6 py-4">
+          <CardTitle className="text-base font-semibold text-[#1d2d22]">
             Recent Approval Decisions
           </CardTitle>
-          <CardDescription className="mt-0.5 text-xs text-slate-500">
+          <CardDescription className="mt-0.5 text-xs text-[#546359]">
             History of your latest approvals, revision requests, and rejections.
           </CardDescription>
         </CardHeader>
 
         <CardContent className="p-0">
           {historyQuery.isLoading ? (
-            <div className="divide-y divide-slate-100 px-6 py-2">
+            <div className="divide-y divide-[#e1e6dc] px-6 py-2">
               {Array.from({ length: 3 }).map((_, i) => (
                 <div key={i} className="py-3.5">
                   <Skeleton className="h-12 w-full rounded-lg" />
@@ -482,12 +482,12 @@ export default function ClientApprovalsPage() {
               <p className="text-sm font-medium text-slate-700">
                 No recent approval decisions yet
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-[#546359]">
                 Your approval history will appear here once you review posts.
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[#e1e6dc]">
               {recentApprovals.map((item) => {
                 const postObj =
                   typeof item.postId === 'object' && item.postId !== null
@@ -503,7 +503,7 @@ export default function ClientApprovalsPage() {
                 return (
                   <div
                     key={item._id}
-                    className="flex flex-col justify-between gap-3 px-6 py-4 transition-colors hover:bg-slate-50/70 sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-3 px-6 py-4 transition-colors hover:bg-[#f7f9f3] sm:flex-row sm:items-center"
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -512,7 +512,7 @@ export default function ClientApprovalsPage() {
                           className={cn(
                             'rounded-full px-2.5 py-0.5 text-[11px] font-medium',
                             STATUS_COLORS[item.action] ??
-                              'border-slate-200 bg-slate-100 text-slate-700'
+                              'border-[#e1e6dc] bg-slate-100 text-slate-700'
                           )}
                         >
                           {ACTION_LABELS[item.action] ?? item.action}
@@ -520,19 +520,19 @@ export default function ClientApprovalsPage() {
                         {postIdStr ? (
                           <Link
                             href={`/client-posts/${postIdStr}`}
-                            className="truncate text-sm font-semibold text-slate-900 hover:text-teal-700"
+                            className="truncate text-sm font-semibold text-[#1d2d22] hover:text-teal-700"
                           >
                             {postTitle}
                           </Link>
                         ) : (
-                          <span className="truncate text-sm font-semibold text-slate-900">
+                          <span className="truncate text-sm font-semibold text-[#1d2d22]">
                             {postTitle}
                           </span>
                         )}
                       </div>
 
                       {item.feedback && (
-                        <p className="line-clamp-2 text-xs text-slate-600">
+                        <p className="line-clamp-2 text-xs text-[#546359]">
                           Feedback: &ldquo;{item.feedback}&rdquo;
                         </p>
                       )}
@@ -598,7 +598,7 @@ export default function ClientApprovalsPage() {
               }
               rows={4}
               required
-              className="resize-none border-slate-200 text-sm focus-visible:border-teal-500 focus-visible:ring-teal-500/20"
+              className="resize-none border-[#e1e6dc] text-sm focus-visible:border-teal-500 focus-visible:ring-teal-500/20"
             />
 
             <DialogFooter>

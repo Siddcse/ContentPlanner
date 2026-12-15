@@ -18,6 +18,7 @@ import {
   Briefcase,
   ClipboardCheck,
   CheckSquare,
+  PenSquare,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { UserRole } from '@/types';
@@ -211,11 +212,11 @@ export function Sidebar({
     const compact = !isMobileDrawer && isCollapsed;
 
     return (
-      <div className="flex h-full flex-col border-r border-slate-200/80 bg-white/95 backdrop-blur-sm transition-all duration-200">
+      <div className="flex h-full flex-col border-r border-[#e1e6dc] bg-[#fefffb] transition-all duration-200">
         {/* Top Brand Section */}
         <div
           className={cn(
-            'flex h-16 shrink-0 items-center border-b border-slate-200/80 px-4',
+            'flex h-16 shrink-0 items-center border-b border-[#e1e6dc] px-4',
             compact ? 'justify-center px-2' : 'justify-between'
           )}
         >
@@ -223,26 +224,26 @@ export function Sidebar({
             href={isTeal ? '/client-dashboard' : '/dashboard'}
             onClick={onCloseMobile}
             className={cn(
-              'group flex items-center gap-1.5 overflow-hidden rounded-lg focus:outline-none',
+              'group flex items-center gap-2 overflow-hidden rounded-lg focus:outline-none',
               compact && 'justify-center'
             )}
           >
-            <KvtLogo className="h-10 w-10 transition-transform duration-200 group-hover:scale-[1.03]" />
+            <KvtLogo className="h-9 w-9 transition-transform duration-200 group-hover:scale-[1.03]" />
 
             {!compact && (
               <div className="flex min-w-0 flex-col">
                 <div className="flex items-center gap-1.5">
-                  <span className="truncate text-[15px] font-semibold tracking-tight text-slate-900">
+                  <span className="truncate text-[15px] font-bold tracking-tight text-[#1d2d22]">
                     {brandTitle}
                   </span>
                   {isTeal && (
-                    <span className="inline-flex shrink-0 items-center rounded-md bg-teal-50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-teal-700 ring-1 ring-inset ring-teal-600/20">
+                    <span className="inline-flex shrink-0 items-center rounded-md bg-[#e7f0e3] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#244530] ring-1 ring-inset ring-[#d5ded1]">
                       WORKSPACE
                     </span>
                   )}
                 </div>
                 {brandSubtitle && (
-                  <span className="truncate text-[11px] font-medium text-slate-500">
+                  <span className="truncate text-[11px] font-medium text-[#546359]">
                     {brandSubtitle}
                   </span>
                 )}
@@ -256,7 +257,7 @@ export function Sidebar({
               onClick={handleToggle}
               aria-label="Collapse sidebar"
               title="Collapse sidebar (Ctrl+B)"
-              className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+              className="rounded-lg p-1.5 text-[#546359] transition-colors hover:bg-[#eef2e8] hover:text-[#1d2d22]"
             >
               <PanelLeftClose className="h-4 w-4" />
             </button>
@@ -267,7 +268,7 @@ export function Sidebar({
               type="button"
               onClick={onCloseMobile}
               aria-label="Close navigation menu"
-              className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+              className="rounded-lg p-1.5 text-[#546359] transition-colors hover:bg-[#eef2e8] hover:text-[#1d2d22]"
             >
               <X className="h-5 w-5" />
             </button>
@@ -280,17 +281,62 @@ export function Sidebar({
             <div key={groupName} className={cn(groupIndex > 0 && 'mt-4')}>
               {compact ? (
                 groupIndex > 0 && (
-                  <div className="mx-2 mb-3 border-t border-slate-200/70" />
+                  <div className="mx-2 mb-3 border-t border-[#e1e6dc]" />
                 )
               ) : (
                 <div className="mb-1.5 px-3">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#647367]">
                     {groupName}
                   </span>
                 </div>
               )}
 
               <div className="space-y-0.5">
+                {groupName === 'Content Planning' && !isTeal && (() => {
+                  const newPlanActive = pathname === '/posts/new';
+                  const newPlanLink = (
+                    <Link
+                      href="/posts/new"
+                      onClick={onCloseMobile}
+                      className={cn(
+                        'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] transition-all duration-150',
+                        compact && 'mx-auto h-10 w-10 justify-center px-0 py-0',
+                        newPlanActive
+                          ? 'bg-[#e7f0e3] font-semibold text-[#244530] shadow-[inset_0_0_0_1px_rgba(36,69,48,0.12)]'
+                          : 'font-medium text-[#546359] hover:bg-[#f1f4ea] hover:text-[#1d2d22]'
+                      )}
+                    >
+                      {newPlanActive && !compact && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#244530]"
+                        />
+                      )}
+                      <PenSquare
+                        className={cn(
+                          'h-[18px] w-[18px] shrink-0 transition-colors duration-150',
+                          newPlanActive
+                            ? 'text-[#244530]'
+                            : 'text-[#647367] group-hover:text-[#1d2d22]'
+                        )}
+                      />
+                      {!compact && <span className="truncate">New Content Plan</span>}
+                    </Link>
+                  );
+
+                  if (compact) {
+                    return (
+                      <Tooltip>
+                        <TooltipTrigger render={newPlanLink} />
+                        <TooltipContent side="right" sideOffset={10}>
+                          New Content Plan
+                        </TooltipContent>
+                      </Tooltip>
+                    );
+                  }
+
+                  return newPlanLink;
+                })()}
                 {groupItems.map((item) => {
                   const Icon = item.icon;
                   const active = isActiveRoute(item.href);
@@ -304,30 +350,23 @@ export function Sidebar({
                         'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] transition-all duration-150',
                         compact && 'mx-auto h-10 w-10 justify-center px-0 py-0',
                         active
-                          ? isTeal
-                            ? 'bg-teal-50/90 font-medium text-teal-700 shadow-[inset_0_0_0_1px_rgba(13,148,136,0.16)]'
-                            : 'bg-blue-50/90 font-medium text-blue-700 shadow-[inset_0_0_0_1px_rgba(29,78,216,0.14)]'
-                          : 'font-medium text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
+                          ? 'bg-[#e7f0e3] font-semibold text-[#244530] shadow-[inset_0_0_0_1px_rgba(36,69,48,0.12)]'
+                          : 'font-medium text-[#546359] hover:bg-[#f1f4ea] hover:text-[#1d2d22]'
                       )}
                     >
                       {/* Crisp 3px left pill indicator */}
                       {active && !compact && (
                         <span
                           aria-hidden="true"
-                          className={cn(
-                            'absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full',
-                            isTeal ? 'bg-teal-600' : 'bg-blue-600'
-                          )}
+                          className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#244530]"
                         />
                       )}
                       <Icon
                         className={cn(
                           'h-[18px] w-[18px] shrink-0 transition-colors duration-150',
                           active
-                            ? isTeal
-                              ? 'text-teal-600'
-                              : 'text-blue-600'
-                            : 'text-slate-400 group-hover:text-slate-600'
+                            ? 'text-[#244530]'
+                            : 'text-[#647367] group-hover:text-[#1d2d22]'
                         )}
                       />
                       {!compact && <span className="truncate">{item.label}</span>}
@@ -355,7 +394,7 @@ export function Sidebar({
         {/* Sticky Sidebar Footer */}
         <div
           className={cn(
-            'shrink-0 border-t border-slate-200/80 p-2.5',
+            'shrink-0 border-t border-[#e1e6dc] p-2.5',
             compact ? 'flex flex-col items-center gap-2' : 'flex items-center justify-between gap-2'
           )}
         >
@@ -367,18 +406,13 @@ export function Sidebar({
               )}
               title={compact ? `${currentUser.name} (${currentUser.role})` : undefined}
             >
-              <Avatar className="h-8 w-8 shrink-0 rounded-lg border border-slate-200">
+              <Avatar className="h-8 w-8 shrink-0 rounded-lg border border-[#d5ded1]">
                 <AvatarImage
                   src={resolveAvatarUrl(currentUser.avatar) || undefined}
                   alt={currentUser.name || 'User'}
                   className="object-cover"
                 />
-                <AvatarFallback
-                  className={cn(
-                    'rounded-lg text-xs font-bold text-white',
-                    isTeal ? 'bg-teal-600' : 'bg-slate-900'
-                  )}
-                >
+                <AvatarFallback className="rounded-lg bg-[#244530] text-xs font-bold text-[#fefffb]">
                   {currentUser.name
                     ?.split(' ')
                     .filter(Boolean)
@@ -390,10 +424,10 @@ export function Sidebar({
               </Avatar>
               {!compact && (
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-slate-800">
+                  <p className="truncate text-xs font-semibold text-[#1d2d22]">
                     {currentUser.name}
                   </p>
-                  <p className="truncate text-[10px] text-slate-500">
+                  <p className="truncate text-[10px] text-[#546359]">
                     {getRoleLabel(currentUser.role)}
                   </p>
                 </div>
@@ -409,7 +443,7 @@ export function Sidebar({
                     type="button"
                     onClick={handleToggle}
                     aria-label="Expand sidebar"
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-[#546359] transition-colors hover:bg-[#eef2e8] hover:text-[#1d2d22]"
                   >
                     <PanelLeftOpen className="h-4 w-4" />
                   </button>
@@ -442,7 +476,7 @@ export function Sidebar({
           onClick={handleToggle}
           aria-label="Toggle Sidebar"
           title="Toggle Sidebar (Ctrl+B)"
-          className="absolute inset-y-0 -right-1.5 z-20 hidden w-3 cursor-ew-resize bg-transparent transition-colors hover:bg-blue-500/15 lg:block"
+          className="absolute inset-y-0 -right-1.5 z-20 hidden w-3 cursor-ew-resize bg-transparent transition-colors hover:bg-[#244530]/15 lg:block"
         />
       </aside>
 

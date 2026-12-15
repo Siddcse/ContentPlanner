@@ -370,7 +370,7 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
   return (
     <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6">
       {isWorkerEditing && (
-        <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs text-blue-800">
+        <div className="rounded-lg border border-[#d5ded1] bg-[#e7f0e3] px-4 py-2.5 text-xs text-[#244530]">
           You can update <strong>Stage</strong>, <strong>Content Copy</strong>,{' '}
           <strong>Live URL</strong>, and <strong>Remarks / Notes</strong>. Plan details,
           schedule dates, platforms, and status are managed by Managers/Admins.
@@ -379,13 +379,13 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left Column: Core Content Plan Details */}
         <div className="space-y-6 lg:col-span-8">
-          <Card className="border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <CardHeader className="border-b border-slate-100 pb-4">
-              <CardTitle className="flex items-center gap-2 text-base font-semibold text-slate-900">
-                <FileText className="h-4 w-4 text-blue-600" />
+          <Card className="border-[#e1e6dc] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <CardHeader className="border-b border-[#e1e6dc] pb-4">
+              <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#1d2d22]">
+                <FileText className="h-4 w-4 text-[#244530]" />
                 Content Plan Details
               </CardTitle>
-              <CardDescription className="text-xs text-slate-500">
+              <CardDescription className="text-xs text-[#546359]">
                 Define the content title, topic description, target platforms, and notes.
               </CardDescription>
             </CardHeader>
@@ -476,7 +476,7 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                       'inline-flex h-8 items-center rounded-lg border px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
                       (selectedPlatforms ?? []).length === 0
                         ? 'border-slate-900 bg-slate-900 text-white shadow-2xs'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        : 'border-[#e1e6dc] bg-[#fefffb] text-[#546359] hover:bg-[#f7f9f3]'
                     )}
                   >
                     None (No Platform)
@@ -492,8 +492,8 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                         className={cn(
                           'inline-flex h-8 items-center rounded-lg border px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
                           active
-                            ? 'border-blue-600 bg-blue-600 text-white shadow-2xs'
-                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                            ? 'border-blue-600 bg-[#244530] text-white shadow-2xs'
+                            : 'border-[#e1e6dc] bg-[#fefffb] text-slate-700 hover:bg-[#f7f9f3]'
                         )}
                       >
                         {platform.label}
@@ -559,13 +559,13 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
 
         {/* Right Column: Scheduling, Category, Status & Assignment */}
         <div className="space-y-6 lg:col-span-4">
-          <Card className="border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <CardHeader className="border-b border-slate-100 pb-4">
-              <CardTitle className="flex items-center gap-2 text-base font-semibold text-slate-900">
-                <Calendar className="h-4 w-4 text-blue-600" />
+          <Card className="border-[#e1e6dc] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <CardHeader className="border-b border-[#e1e6dc] pb-4">
+              <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#1d2d22]">
+                <Calendar className="h-4 w-4 text-[#244530]" />
                 Schedule &amp; Workflow
               </CardTitle>
-              <CardDescription className="text-xs text-slate-500">
+              <CardDescription className="text-xs text-[#546359]">
                 Set status, category, publish date, and team assignment.
               </CardDescription>
             </CardHeader>
@@ -611,7 +611,7 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                       return null;
                     }
                     return (
-                      <p className="text-[11px] text-slate-500 leading-relaxed">
+                      <p className="text-[11px] text-[#546359] leading-relaxed">
                         {selectedClient.designer ? `Designer: ${selectedClient.designer}` : ''}
                         {selectedClient.designer && selectedClient.videoEditor ? ' · ' : ''}
                         {selectedClient.videoEditor ? `Editor: ${selectedClient.videoEditor}` : ''}
@@ -706,7 +706,7 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                     Go-Live Date
                   </Label>
                   {watch('goLiveDate') && (
-                    <span className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                    <span className="rounded bg-[#e7f0e3] px-2 py-0.5 text-[11px] font-semibold text-[#244530]">
                       {new Date(`${watch('goLiveDate')}T00:00:00`).toLocaleDateString(
                         'en-US',
                         { weekday: 'long' }
@@ -773,7 +773,7 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
             <Button
               type="submit"
               disabled={isSubmitting}
-              className="flex-1 gap-2 bg-blue-600 text-white hover:bg-blue-700"
+              className="flex-1 gap-2 bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
             >
               {isSubmitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

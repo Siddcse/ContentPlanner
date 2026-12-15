@@ -13,18 +13,18 @@ export const POST_STATUS_DOT_COLORS: Record<PostStatus, string> = {
   approved: 'bg-emerald-500',
   rejected: 'bg-red-500',
   revision_requested: 'bg-orange-500',
-  publishing: 'bg-blue-600 animate-pulse',
+  publishing: 'bg-[#244530] animate-pulse',
   failed: 'bg-rose-500',
 };
 
 export const PLATFORM_PILL_STYLES: Record<Platform, string> = {
   instagram: 'border-pink-200 bg-pink-50 text-pink-700',
-  facebook: 'border-blue-200 bg-blue-50 text-blue-700',
+  facebook: 'border-[#d5ded1] bg-[#e7f0e3] text-[#244530]',
   linkedin: 'border-sky-200 bg-sky-50 text-sky-700',
-  twitter: 'border-slate-200 bg-slate-100 text-slate-800',
+  twitter: 'border-[#e1e6dc] bg-slate-100 text-slate-800',
   pinterest: 'border-rose-200 bg-rose-50 text-rose-700',
   youtube: 'border-red-200 bg-red-50 text-red-700',
-  other: 'border-slate-200 bg-slate-50 text-slate-700',
+  other: 'border-[#e1e6dc] bg-[#f7f9f3] text-slate-700',
 };
 
 export const ROLE_BADGE_STYLES: Record<UserRole, { label: string; className: string }> = {
@@ -34,7 +34,7 @@ export const ROLE_BADGE_STYLES: Record<UserRole, { label: string; className: str
   },
   agency_admin: {
     label: 'Admin',
-    className: 'border-blue-200 bg-blue-50 text-blue-700',
+    className: 'border-[#d5ded1] bg-[#e7f0e3] text-[#244530]',
   },
   manager: {
     label: 'Manager (SMM / SME)',
@@ -42,11 +42,11 @@ export const ROLE_BADGE_STYLES: Record<UserRole, { label: string; className: str
   },
   editor_designer: {
     label: 'Editor / Designer',
-    className: 'border-slate-200 bg-slate-50 text-slate-700',
+    className: 'border-[#e1e6dc] bg-[#f7f9f3] text-slate-700',
   },
   team_member: {
     label: 'Editor / Designer',
-    className: 'border-slate-200 bg-slate-50 text-slate-700',
+    className: 'border-[#e1e6dc] bg-[#f7f9f3] text-slate-700',
   },
   client: {
     label: 'Client',
@@ -59,7 +59,7 @@ export function getStatusLabel(status: string): string {
 }
 
 export function getStatusBadgeClass(status: string): string {
-  return STATUS_COLORS[status] ?? 'bg-slate-100 text-slate-700 border-slate-200';
+  return STATUS_COLORS[status] ?? 'bg-slate-100 text-slate-700 border-[#e1e6dc]';
 }
 
 export function getStatusDotClass(status: string): string {

@@ -203,7 +203,7 @@ export default function ClientsPage() {
           <Button
             variant="ghost"
             size="icon-sm"
-            className="text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            className="text-[#546359] hover:bg-slate-100 hover:text-[#1d2d22]"
             aria-label={`Actions for ${client.name}`}
           />
         }
@@ -212,17 +212,17 @@ export default function ClientsPage() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
         <DropdownMenuItem onClick={() => router.push(`/clients/${client._id}`)}>
-          <Eye className="h-4 w-4 text-slate-500" />
+          <Eye className="h-4 w-4 text-[#546359]" />
           View Workspace
         </DropdownMenuItem>
         {isAdmin && (
           <>
             <DropdownMenuItem onClick={() => handleOpenEdit(client)}>
-              <Pencil className="h-4 w-4 text-slate-500" />
+              <Pencil className="h-4 w-4 text-[#546359]" />
               Edit Client
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => handleOpenInvite(client)}>
-              <UserPlus className="h-4 w-4 text-blue-600" />
+              <UserPlus className="h-4 w-4 text-[#244530]" />
               Invite to Portal
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -245,32 +245,32 @@ export default function ClientsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-bold tracking-tight text-[#1d2d22]">
               Clients
             </h1>
             <Badge
               variant="outline"
-              className="rounded-full border-blue-200/80 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 tabular-nums"
+              className="rounded-full border-[#d5ded1] bg-[#e7f0e3] px-2.5 py-0.5 text-xs font-semibold text-[#244530] tabular-nums"
             >
               {totalCount}
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-[#546359]">
             Manage client workspaces, brand profiles, connected platforms, and
             portal access.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5">
-          <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 shadow-2xs">
+          <div className="inline-flex items-center rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-0.5 shadow-2xs">
             <button
               type="button"
               onClick={() => setViewMode('table')}
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
                 viewMode === 'table'
-                  ? 'bg-blue-50 text-blue-700'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#ddf78c] font-semibold text-[#1d2d22]'
+                  : 'text-[#546359] hover:text-[#1d2d22]'
               )}
               aria-label="Table view"
             >
@@ -283,8 +283,8 @@ export default function ClientsPage() {
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
                 viewMode === 'cards'
-                  ? 'bg-blue-50 text-blue-700'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#ddf78c] font-semibold text-[#1d2d22]'
+                  : 'text-[#546359] hover:text-[#1d2d22]'
               )}
               aria-label="Cards view"
             >
@@ -296,7 +296,8 @@ export default function ClientsPage() {
           {isAdmin && (
             <Button
               onClick={handleOpenCreate}
-              className="h-9 gap-1.5 bg-blue-600 px-3.5 text-sm font-medium text-white shadow-xs hover:bg-blue-700"
+              variant="lime"
+              className="h-9 gap-1.5 rounded-[9px] px-3.5 text-sm shadow-2xs"
             >
               <Plus className="h-4 w-4" />
               Add Client
@@ -306,15 +307,15 @@ export default function ClientsPage() {
       </div>
 
       {/* Filters Toolbar */}
-      <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+      <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(29,45,34,0.04)] ring-0">
         <CardContent className="flex flex-col gap-3 p-4 md:flex-row md:items-center">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#647367]" />
             <Input
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search clients by name..."
-              className="h-9 border-slate-200 bg-slate-50/50 pl-9 text-sm focus-visible:border-blue-500 focus-visible:bg-white focus-visible:ring-blue-500/20"
+              className="h-9 border-[#d5ded1] bg-[#f7f9f3] pl-9 text-sm text-[#1d2d22] placeholder:text-[#647367] focus-visible:border-[#244530] focus-visible:bg-[#fefffb] focus-visible:ring-[#244530]/15"
             />
           </div>
 
@@ -327,7 +328,7 @@ export default function ClientsPage() {
                 );
               }}
             >
-              <SelectTrigger className="h-9 w-36 border-slate-200 bg-white text-xs font-medium text-slate-700">
+              <SelectTrigger className="h-9 w-36 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-slate-700">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -343,7 +344,7 @@ export default function ClientsPage() {
                 setIndustryFilter(val ?? 'all');
               }}
             >
-              <SelectTrigger className="h-9 w-44 border-slate-200 bg-white text-xs font-medium text-slate-700">
+              <SelectTrigger className="h-9 w-44 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-slate-700">
                 <SelectValue placeholder="All Industries" />
               </SelectTrigger>
               <SelectContent>
@@ -362,7 +363,7 @@ export default function ClientsPage() {
                 variant="ghost"
                 size="sm"
                 onClick={handleClearFilters}
-                className="h-9 px-2.5 text-xs text-slate-600 hover:text-slate-900"
+                className="h-9 px-2.5 text-xs text-[#546359] hover:text-[#1d2d22]"
               >
                 Reset
               </Button>
@@ -374,8 +375,8 @@ export default function ClientsPage() {
       {/* Content Area */}
       {isLoading ? (
         viewMode === 'table' ? (
-          <Card className="gap-0 border border-slate-200/80 bg-white py-0 ring-0">
-            <div className="divide-y divide-slate-100 p-4">
+          <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 ring-0">
+            <div className="divide-y divide-[#e1e6dc] p-4">
               {Array.from({ length: 5 }).map((_, idx) => (
                 <div
                   key={idx}
@@ -400,7 +401,7 @@ export default function ClientsPage() {
             {Array.from({ length: 6 }).map((_, idx) => (
               <Card
                 key={idx}
-                className="gap-0 border border-slate-200/80 bg-white py-0 ring-0"
+                className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 ring-0"
               >
                 <CardContent className="space-y-4 p-5">
                   <div className="flex items-center gap-3">
@@ -422,17 +423,17 @@ export default function ClientsPage() {
           </div>
         )
       ) : clients.length === 0 ? (
-        <Card className="gap-0 border border-slate-200/80 bg-white py-0 ring-0">
+        <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 ring-0">
           <CardContent className="flex flex-col items-center justify-center px-6 py-16 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e7f0e3] text-[#244530] ring-1 ring-[#d5ded1]">
               <Building2 className="h-6 w-6" />
             </div>
-            <h3 className="mt-4 text-base font-semibold text-slate-900">
+            <h3 className="mt-4 text-base font-semibold text-[#1d2d22]">
               {hasActiveFilters
                 ? 'No clients match your filters'
                 : 'No clients added yet'}
             </h3>
-            <p className="mt-1.5 max-w-sm text-sm text-slate-500">
+            <p className="mt-1.5 max-w-sm text-sm text-[#546359]">
               {hasActiveFilters
                 ? 'Try adjusting your search query, status, or industry filter.'
                 : 'Add your first client to organize brand assets, social accounts, content calendars, and portal approvals.'}
@@ -442,7 +443,7 @@ export default function ClientsPage() {
                 <Button
                   variant="outline"
                   onClick={handleClearFilters}
-                  className="border-slate-200"
+                  className="border-[#d5ded1]"
                 >
                   Clear Filters
                 </Button>
@@ -450,7 +451,8 @@ export default function ClientsPage() {
                 isAdmin && (
                   <Button
                     onClick={handleOpenCreate}
-                    className="gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
+                    variant="lime"
+                    className="gap-1.5 rounded-[9px]"
                   >
                     <Plus className="h-4 w-4" />
                     Add First Client
@@ -461,32 +463,32 @@ export default function ClientsPage() {
           </CardContent>
         </Card>
       ) : viewMode === 'table' ? (
-        <Card className="gap-0 overflow-hidden border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0 [&_[data-slot=table-container]]:max-h-[calc(100vh-280px)] [&_[data-slot=table-container]]:overflow-y-auto">
+        <Card className="gap-0 overflow-hidden border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(29,45,34,0.04)] ring-0 [&_[data-slot=table-container]]:max-h-[calc(100vh-280px)] [&_[data-slot=table-container]]:overflow-y-auto">
           <Table>
-            <TableHeader className="sticky top-0 z-20 bg-slate-50 shadow-[0_1px_0_0_rgba(226,232,240,0.9)]">
-              <TableRow className="border-slate-200/80 hover:bg-transparent">
-                <TableHead className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <TableHeader className="sticky top-0 z-20 bg-[#f7f9f3] shadow-[0_1px_0_0_rgba(225,230,220,0.9)]">
+              <TableRow className="border-[#e1e6dc] hover:bg-transparent">
+                <TableHead className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   Client
                 </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   Category
                 </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   TG
                 </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   Designer
                 </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   Video Editor
                 </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   SMM/SME
                 </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   Status
                 </TableHead>
-                <TableHead className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <TableHead className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   Actions
                 </TableHead>
               </TableRow>
@@ -501,7 +503,7 @@ export default function ClientsPage() {
                 return (
                   <TableRow
                     key={client._id}
-                    className="border-slate-100 hover:bg-slate-50/70"
+                    className="border-[#e1e6dc] hover:bg-[#f7f9f3]"
                   >
                     <TableCell className="px-5 py-3.5">
                       <Link
@@ -516,10 +518,10 @@ export default function ClientsPage() {
                           textClassName="text-xs"
                         />
                         <div className="min-w-0">
-                          <p className="truncate font-semibold text-slate-900 group-hover:text-blue-600">
+                          <p className="truncate font-semibold text-[#1d2d22] group-hover:text-[#244530]">
                             {client.name}
                           </p>
-                          <p className="truncate text-xs text-slate-500">
+                          <p className="truncate text-xs text-[#546359]">
                             {client.companyName || 'Independent Brand'}
                           </p>
                         </div>
@@ -530,7 +532,7 @@ export default function ClientsPage() {
                       {client.industry ? (
                         <Badge
                           variant="outline"
-                          className="rounded-md border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-700"
+                          className="rounded-md border-[#d5ded1] bg-[#f7f9f3] text-[11px] font-medium text-[#1d2d22]"
                         >
                           {client.industry}
                         </Badge>
@@ -608,12 +610,12 @@ export default function ClientsPage() {
               client.assignedMembers,
               teamMembers
             );
-            const primaryColor = client.brandColors?.[0] || '#2563EB';
+            const primaryColor = client.brandColors?.[0] || '#244530';
 
             return (
               <Card
                 key={client._id}
-                className="group gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0 transition-all duration-200 hover:border-slate-300/80 hover:shadow-md"
+                className="group gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(29,45,34,0.04)] ring-0 transition-all duration-200 hover:border-[#244530]/35 hover:shadow-md"
               >
                 <CardContent className="flex h-full flex-col justify-between p-5">
                   <div>
@@ -630,10 +632,10 @@ export default function ClientsPage() {
                           textClassName="text-sm"
                         />
                         <div className="min-w-0">
-                          <h3 className="truncate text-sm font-semibold text-slate-900 group-hover:text-blue-600">
+                          <h3 className="truncate text-sm font-semibold text-[#1d2d22] group-hover:text-[#244530]">
                             {client.name}
                           </h3>
-                          <p className="truncate text-xs text-slate-500">
+                          <p className="truncate text-xs text-[#546359]">
                             {client.companyName || 'Independent Brand'}
                           </p>
                         </div>
@@ -641,7 +643,7 @@ export default function ClientsPage() {
                       {renderClientActions(client)}
                     </div>
 
-                    <div className="mt-4 grid grid-cols-2 gap-2 rounded-lg border border-slate-100 bg-slate-50/70 p-3 text-xs">
+                    <div className="mt-4 grid grid-cols-2 gap-2 rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-3 text-xs">
                       <div>
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                           TG
@@ -680,7 +682,7 @@ export default function ClientsPage() {
                       {client.industry && (
                         <Badge
                           variant="outline"
-                          className="rounded-md border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-700"
+                          className="rounded-md border-[#d5ded1] bg-[#f7f9f3] text-[11px] font-medium text-[#1d2d22]"
                         >
                           {client.industry}
                         </Badge>
@@ -688,7 +690,7 @@ export default function ClientsPage() {
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-end border-t border-slate-100 pt-3">
+                  <div className="mt-4 flex items-center justify-end border-t border-[#e1e6dc] pt-3">
                     <Badge
                       variant="outline"
                       className={cn(
@@ -714,9 +716,9 @@ export default function ClientsPage() {
 
       {/* Total Count Summary */}
       {!isLoading && clients.length > 0 && (
-        <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white px-4 py-2.5">
-          <p className="text-xs text-slate-500 tabular-nums">
-            Showing all <span className="font-semibold text-slate-700">{clients.length}</span> clients
+        <div className="flex items-center justify-between rounded-xl border border-[#e1e6dc] bg-[#fefffb] px-4 py-2.5">
+          <p className="text-xs text-[#546359] tabular-nums">
+            Showing all <span className="font-semibold text-[#1d2d22]">{clients.length}</span> clients
           </p>
         </div>
       )}
@@ -749,7 +751,7 @@ export default function ClientsPage() {
             <AlertDialogTitle>Archive Client Workspace?</AlertDialogTitle>
             <AlertDialogDescription>
               This will deactivate and archive{' '}
-              <strong className="font-semibold text-slate-900">
+              <strong className="font-semibold text-[#1d2d22]">
                 {archiveTarget?.companyName || archiveTarget?.name}
               </strong>
               . Existing posts and history are preserved, but the workspace will

@@ -375,7 +375,7 @@ export default function PostsPage() {
               toast.dismiss(t.id);
               restoreMutation.mutate(deletedIds);
             }}
-            className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-700"
+            className="rounded-md bg-[#ddf78c] px-2.5 py-1 text-xs font-semibold font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
           >
             Undo
           </button>
@@ -655,13 +655,13 @@ export default function PostsPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <span className="inline-flex items-center rounded-full border border-blue-200/80 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-blue-700">
+          <span className="inline-flex items-center rounded-full border border-[#d5ded1] bg-[#e7f0e3] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#244530]">
             Schedule View
           </span>
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-[#1d2d22]">
             Content Plans (Master Chronology)
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-[#546359]">
             Day-by-day weekly rollout. Click any card to view brief, notes, and actions.
           </p>
         </div>
@@ -674,15 +674,15 @@ export default function PostsPage() {
               id="manager-planner-client-badge-toggle"
             />
           )}
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5">
+          <div className="inline-flex rounded-lg border border-[#e1e6dc] bg-slate-100/80 p-0.5">
             <button
               type="button"
               onClick={() => setDisplayTab('plans')}
               className={cn(
                 'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition',
                 displayTab === 'plans'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#fefffb] text-[#1d2d22] shadow-2xs'
+                  : 'text-[#546359] hover:text-[#1d2d22]'
               )}
             >
               <List className="h-3.5 w-3.5" />
@@ -694,8 +694,8 @@ export default function PostsPage() {
               className={cn(
                 'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition',
                 displayTab === 'calendar'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#fefffb] text-[#1d2d22] shadow-2xs'
+                  : 'text-[#546359] hover:text-[#1d2d22]'
               )}
             >
               <CalendarDays className="h-3.5 w-3.5" />
@@ -724,19 +724,12 @@ export default function PostsPage() {
               type="button"
               variant="outline"
               onClick={() => setImportOpen(true)}
-              className="h-9 gap-2 border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+              className="h-9 gap-2 border-[#e1e6dc] bg-[#fefffb] text-slate-700 hover:bg-[#f7f9f3]"
             >
-              <FileCode2 className="h-4 w-4 text-blue-600" />
+              <FileCode2 className="h-4 w-4 text-[#244530]" />
               Import HTML
             </Button>
           )}
-          <Link
-            href="/posts/new"
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-blue-700"
-          >
-            <Plus className="h-4 w-4" />
-            New Content Plan
-          </Link>
         </div>
       </div>
 
@@ -755,7 +748,7 @@ export default function PostsPage() {
       ) : (
         <>
           {/* Filter Bar */}
-      <Card className="border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <Card className="border-[#e1e6dc] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <CardContent className="p-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {/* Search by title */}
@@ -874,7 +867,7 @@ export default function PostsPage() {
                   onClick={clearFilters}
                   title="Clear filters"
                   aria-label="Clear filters"
-                  className="shrink-0 text-slate-500 hover:text-slate-900"
+                  className="shrink-0 text-[#546359] hover:text-[#1d2d22]"
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -882,11 +875,11 @@ export default function PostsPage() {
             </div>
           </div>
           {(dateRangeFilter.startDate || dateRangeFilter.endDate || statusFilter.includes(',')) && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2 text-xs text-blue-800">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#d5ded1] bg-[#e7f0e3] px-3 py-2 text-xs text-[#244530]">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold">Active Overview Filter:</span>
                 {dateRangeFilter.period && (
-                  <Badge variant="secondary" className="bg-white text-blue-700 capitalize">
+                  <Badge variant="secondary" className="bg-[#fefffb] text-[#244530] capitalize">
                     {dateRangeFilter.period === 'today'
                       ? `Today (${dateRangeFilter.startDate})`
                       : dateRangeFilter.period === 'week'
@@ -897,7 +890,7 @@ export default function PostsPage() {
                   </Badge>
                 )}
                 {statusFilter.includes(',') && (
-                  <Badge variant="secondary" className="bg-white text-amber-700">
+                  <Badge variant="secondary" className="bg-[#fefffb] text-amber-700">
                     Pending (Idea, Planned, Draft, Approval, Revision)
                   </Badge>
                 )}
@@ -905,7 +898,7 @@ export default function PostsPage() {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="font-medium text-blue-700 underline hover:text-blue-900"
+                className="font-medium text-[#244530] underline hover:text-[#244530]"
               >
                 Show All Plans
               </button>
@@ -913,16 +906,16 @@ export default function PostsPage() {
           )}
 
           {canAssign && clientFilter === 'all' && clientGroups.length > 1 && (
-            <div className="mt-3 flex items-center justify-end border-t border-slate-100 pt-3">
-              <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+            <div className="mt-3 flex items-center justify-end border-t border-[#e1e6dc] pt-3">
+              <div className="inline-flex items-center rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-0.5 text-xs">
                 <button
                   type="button"
                   onClick={() => setGroupMode('client')}
                   className={cn(
                     'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition',
                     groupMode === 'client'
-                      ? 'bg-white text-blue-700 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-[#fefffb] font-semibold text-[#1d2d22] shadow-2xs'
+                      : 'text-[#546359] hover:text-[#1d2d22]'
                   )}
                 >
                   <FolderOpen className="h-3.5 w-3.5" />
@@ -934,8 +927,8 @@ export default function PostsPage() {
                   className={cn(
                     'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition',
                     groupMode === 'week'
-                      ? 'bg-white text-blue-700 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-[#fefffb] font-semibold text-[#1d2d22] shadow-2xs'
+                      : 'text-[#546359] hover:text-[#1d2d22]'
                   )}
                 >
                   <Layers className="h-3.5 w-3.5" />
@@ -955,14 +948,14 @@ export default function PostsPage() {
           ))}
         </div>
       ) : posts.length === 0 ? (
-        <Card className="border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <Card className="border-[#e1e6dc] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <CardContent className="flex flex-col items-center justify-center px-6 py-14 text-center">
             <div
               className={cn(
                 'flex h-12 w-12 items-center justify-center rounded-full',
                 viewMode === 'trash'
                   ? 'bg-rose-50 text-rose-600'
-                  : 'bg-blue-50 text-blue-600'
+                  : 'bg-[#e7f0e3] text-[#244530]'
               )}
             >
               {viewMode === 'trash' ? (
@@ -971,14 +964,14 @@ export default function PostsPage() {
                 <FileText className="h-6 w-6" />
               )}
             </div>
-            <h3 className="mt-3 text-base font-semibold text-slate-900">
+            <h3 className="mt-3 text-base font-semibold text-[#1d2d22]">
               {viewMode === 'trash'
                 ? 'Trash is empty'
                 : hasFilters
                 ? 'No matching content plans'
                 : 'No content plans yet'}
             </h3>
-            <p className="mt-1 max-w-sm text-sm text-slate-500">
+            <p className="mt-1 max-w-sm text-sm text-[#546359]">
               {viewMode === 'trash'
                 ? 'Deleted content plans will appear here so you can restore or permanently delete them.'
                 : hasFilters
@@ -1005,7 +998,7 @@ export default function PostsPage() {
             ) : (
               <Link
                 href="/posts/new"
-                className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700"
+                className="mt-4 inline-flex h-9 items-center gap-2 rounded-[9px] bg-[#ddf78c] px-4 text-sm font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
               >
                 <Plus className="h-4 w-4" />
                 Create Content Plan
@@ -1017,7 +1010,7 @@ export default function PostsPage() {
         <div className="space-y-6">
           {/* Bulk Selection Bar */}
           {(canDelete || canAssign) && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e1e6dc] bg-[#fefffb] px-4 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
               <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-700">
                 <Checkbox
                   checked={allVisibleSelected}
@@ -1030,7 +1023,7 @@ export default function PostsPage() {
 
             {selectedIds.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-slate-500">
+                <span className="text-xs font-medium text-[#546359]">
                   {selectedIds.length} selected
                 </span>
                 <Button
@@ -1038,7 +1031,7 @@ export default function PostsPage() {
                   variant="ghost"
                   size="sm"
                   onClick={() => setSelectedIds([])}
-                  className="h-8 text-xs text-slate-600"
+                  className="h-8 text-xs text-[#546359]"
                 >
                   Clear
                 </Button>
@@ -1048,7 +1041,7 @@ export default function PostsPage() {
                       aria-label="Reassign selected tasks to team member"
                       value={reassignTargetId}
                       onChange={(e) => setReassignTargetId(e.target.value)}
-                      className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700 outline-none focus:border-blue-500"
+                      className="h-8 rounded-md border border-[#e1e6dc] bg-[#fefffb] px-2 text-xs text-slate-700 outline-none focus:border-[#244530]"
                     >
                       <option value="">Reassign to...</option>
                       {teamMembers
@@ -1070,7 +1063,7 @@ export default function PostsPage() {
                           toUserId: reassignTargetId,
                         })
                       }
-                      className="h-8 gap-1 border-blue-200 text-xs text-blue-700 hover:bg-blue-50"
+                      className="h-8 gap-1 border-[#d5ded1] text-xs text-[#244530] hover:bg-[#e7f0e3]"
                     >
                       <UserCheck className="h-3.5 w-3.5" />
                       Reassign
@@ -1121,22 +1114,22 @@ export default function PostsPage() {
               groups.map((group) => (
             <div key={group.key} className="space-y-3">
               {/* Week Divider Banner */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 border-l-4 border-l-blue-600 bg-gradient-to-r from-blue-50/80 via-white to-slate-50/70 px-5 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e1e6dc] border-l-4 border-l-blue-600 bg-gradient-to-r from-blue-50/80 via-white to-slate-50/70 px-5 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
                 <div className="space-y-1">
                   {group.weekNumber !== null ? (
-                    <span className="inline-block rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-white">
+                    <span className="inline-block rounded-full bg-[#244530] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-white">
                       Week {group.weekNumber}
                     </span>
                   ) : (
-                    <span className="inline-block rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+                    <span className="inline-block rounded-full border border-[#e1e6dc] bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#546359]">
                       Backlog
                     </span>
                   )}
-                  <h2 className="text-base font-semibold tracking-tight text-slate-900">
+                  <h2 className="text-base font-semibold tracking-tight text-[#1d2d22]">
                     {group.title}
                   </h2>
                 </div>
-                <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                <span className="rounded-full border border-[#d5ded1] bg-[#e7f0e3] px-2.5 py-0.5 text-xs font-medium text-[#244530]">
                   {group.items.length}{' '}
                   {group.items.length === 1 ? 'Release' : 'Releases'}
                 </span>
@@ -1158,8 +1151,8 @@ export default function PostsPage() {
                     <Card
                       key={post._id}
                       className={cn(
-                        'overflow-hidden rounded-xl border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-blue-300/80 hover:shadow-md',
-                        isExpanded && 'ring-1 ring-blue-500/25 border-blue-300 shadow-md'
+                        'overflow-hidden rounded-xl border-[#e1e6dc] bg-[#fefffb] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-[#d5ded1] hover:shadow-md',
+                        isExpanded && 'ring-1 ring-blue-500/25 border-[#d5ded1] shadow-md'
                       )}
                     >
                       <CardContent className="p-0">
@@ -1195,8 +1188,8 @@ export default function PostsPage() {
                               className={cn(
                                 'flex h-[46px] w-[46px] shrink-0 flex-col items-center justify-center rounded-xl border',
                                 hasDate
-                                  ? 'border-blue-200 bg-blue-50 text-blue-700'
-                                  : 'border-slate-200 bg-slate-100 text-slate-500'
+                                  ? 'border-[#d5ded1] bg-[#e7f0e3] text-[#244530]'
+                                  : 'border-[#e1e6dc] bg-slate-100 text-[#546359]'
                               )}
                             >
                               <span className="text-[15px] font-bold leading-none">
@@ -1205,7 +1198,7 @@ export default function PostsPage() {
                               <span
                                 className={cn(
                                   'mt-0.5 text-[9px] font-bold uppercase tracking-wider',
-                                  hasDate ? 'text-blue-600' : 'text-slate-400'
+                                  hasDate ? 'text-[#244530]' : 'text-slate-400'
                                 )}
                               >
                                 {weekday}
@@ -1223,7 +1216,7 @@ export default function PostsPage() {
 
                             {/* Center Title & Metadata Pills */}
                             <div className="min-w-0 flex-1 space-y-1.5">
-                              <h3 className="truncate text-sm font-bold text-slate-900 sm:text-base">
+                              <h3 className="truncate text-sm font-bold text-[#1d2d22] sm:text-base">
                                 {post.title}
                               </h3>
 
@@ -1231,7 +1224,7 @@ export default function PostsPage() {
                                 {(!clientLogoUrl || showClientBadge) && (
                                   <Badge
                                     variant="outline"
-                                    className="rounded-full border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700"
+                                    className="rounded-full border-[#e1e6dc] bg-[#f7f9f3] px-2.5 py-0.5 text-[11px] font-medium text-slate-700"
                                   >
                                     {clientName}
                                   </Badge>
@@ -1293,18 +1286,18 @@ export default function PostsPage() {
                                     post.goLiveDate || post.scheduledDate
                                   );
                                   return liveDate ? (
-                                    <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-blue-700">
+                                    <span className="inline-flex items-center gap-1 rounded-full border border-[#d5ded1] bg-[#e7f0e3] px-2.5 py-0.5 text-[11px] font-medium text-[#244530]">
                                       Live · {liveDate}
                                     </span>
                                   ) : (
-                                    <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-500">
+                                    <span className="inline-flex items-center rounded-full border border-[#e1e6dc] bg-[#f7f9f3] px-2.5 py-0.5 text-[11px] font-medium text-[#546359]">
                                       Live date not set
                                     </span>
                                   );
                                 })()}
 
                                 {post.scheduledEndDate && (
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f0e3] px-2 py-0.5 text-[11px] font-medium text-[#244530]">
                                     <CalendarClock className="h-3 w-3" />
                                     {formatScheduledDateTime(post.scheduledDate)} →{' '}
                                     {formatScheduledDateTime(post.scheduledEndDate)}
@@ -1317,8 +1310,8 @@ export default function PostsPage() {
                           {/* Right Blue + / × Toggle */}
                           <span
                             className={cn(
-                              'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-blue-600 transition-transform duration-200 hover:bg-blue-50',
-                              isExpanded && 'rotate-45 text-slate-500'
+                              'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#244530] transition-transform duration-200 hover:bg-[#e7f0e3]',
+                              isExpanded && 'rotate-45 text-[#546359]'
                             )}
                           >
                             <Plus className="h-5 w-5" />
@@ -1335,10 +1328,10 @@ export default function PostsPage() {
                           )}
                         >
                           <div className="overflow-hidden">
-                            <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-4 sm:px-5">
+                            <div className="border-t border-[#e1e6dc] bg-[#f7f9f3] px-4 py-4 sm:px-5">
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
                               <div className="space-y-3 md:col-span-8">
-                                <div className="grid grid-cols-2 gap-2.5 rounded-lg border border-slate-200/80 bg-white p-3 text-xs sm:grid-cols-3">
+                                <div className="grid grid-cols-2 gap-2.5 rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-3 text-xs sm:grid-cols-3">
                                   <div>
                                     <span className="text-[11px] font-medium text-slate-400">
                                       Go-Live Date &amp; Day
@@ -1378,7 +1371,7 @@ export default function PostsPage() {
                                 </div>
 
                                 {post.contentCopy?.trim() && (
-                                  <div className="rounded-lg border border-slate-200/80 bg-white p-3">
+                                  <div className="rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-3">
                                     <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                                       Content Copy (Caption &amp; Hashtags)
                                     </p>
@@ -1409,7 +1402,7 @@ export default function PostsPage() {
                                         href={post.liveUrl.trim()}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline break-all"
+                                        className="inline-flex items-center gap-1 text-xs font-medium text-[#244530] hover:underline break-all"
                                       >
                                         {post.liveUrl}
                                         <ExternalLink className="h-3 w-3 shrink-0" />
@@ -1424,7 +1417,7 @@ export default function PostsPage() {
                                 )}
                               </div>
 
-                              <div className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200/80 bg-white p-3.5 md:col-span-4">
+                              <div className="flex flex-col justify-between gap-3 rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-3.5 md:col-span-4">
                                 <div className="space-y-2.5 text-xs">
                                   <div>
                                     <span className="text-slate-400">Client:</span>{' '}
@@ -1452,7 +1445,7 @@ export default function PostsPage() {
                                           className={cn(
                                             'rounded-full px-2 py-0 text-[11px] font-medium',
                                             PLATFORM_PILL_STYLES[platform as Platform] ??
-                                              'border-slate-200 bg-slate-50 text-slate-700'
+                                              'border-[#e1e6dc] bg-[#f7f9f3] text-slate-700'
                                           )}
                                         >
                                           {getPlatformLabel(platform)}
@@ -1492,7 +1485,7 @@ export default function PostsPage() {
                                   )}
                                 </div>
 
-                                <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-2.5">
+                                <div className="flex items-center justify-end gap-2 border-t border-[#e1e6dc] pt-2.5">
                                   {viewMode === 'trash' && (
                                     <Button
                                       type="button"
@@ -1520,7 +1513,7 @@ export default function PostsPage() {
                                     type="button"
                                     size="sm"
                                     onClick={() => router.push(`/posts/${post._id}`)}
-                                    className="h-8 gap-1 bg-blue-600 text-xs text-white hover:bg-blue-700"
+                                    className="h-8 gap-1 bg-[#ddf78c] text-xs font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
                                   >
                                     Open &amp; Edit
                                     <ExternalLink className="h-3.5 w-3.5" />
@@ -1557,7 +1550,7 @@ export default function PostsPage() {
                   return (
                     <div
                       key={cg.clientId}
-                      className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-300 ease-out hover:border-blue-300/80 hover:shadow-md"
+                      className="overflow-hidden rounded-xl border border-[#e1e6dc] bg-[#fefffb] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-300 ease-out hover:border-[#d5ded1] hover:shadow-md"
                     >
                       <button
                         type="button"
@@ -1567,16 +1560,16 @@ export default function PostsPage() {
                             [cg.clientId]: !isOpen,
                           }))
                         }
-                        className="flex w-full items-center justify-between gap-3 bg-slate-50/70 px-5 py-3.5 text-left transition hover:bg-slate-100/70"
+                        className="flex w-full items-center justify-between gap-3 bg-[#f7f9f3] px-5 py-3.5 text-left transition hover:bg-slate-100/70"
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           {isOpen ? (
-                            <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" />
+                            <ChevronDown className="h-4 w-4 shrink-0 text-[#546359]" />
                           ) : (
-                            <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" />
+                            <ChevronRight className="h-4 w-4 shrink-0 text-[#546359]" />
                           )}
-                          <Building2 className="h-4 w-4 shrink-0 text-blue-600" />
-                          <span className="truncate text-sm font-semibold text-slate-900">
+                          <Building2 className="h-4 w-4 shrink-0 text-[#244530]" />
+                          <span className="truncate text-sm font-semibold text-[#1d2d22]">
                             {cg.clientName}
                           </span>
                         </div>
@@ -1591,14 +1584,14 @@ export default function PostsPage() {
                           )}
                           <Badge
                             variant="outline"
-                            className="rounded-full border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700"
+                            className="rounded-full border-[#d5ded1] bg-[#e7f0e3] px-2.5 py-0.5 text-xs font-medium text-[#244530]"
                           >
                             {cg.items.length} {cg.items.length === 1 ? 'plan' : 'plans'}
                           </Badge>
                         </div>
                       </button>
                       {isOpen && (
-                        <div className="space-y-4 border-t border-slate-100 p-4">
+                        <div className="space-y-4 border-t border-[#e1e6dc] p-4">
                           {renderWeekGroups(groupPostsByWeek(cg.items))}
                         </div>
                       )}
@@ -1610,7 +1603,7 @@ export default function PostsPage() {
           })()}
 
           {/* Pagination */}
-          <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white px-4 py-3 text-xs text-slate-500">
+          <div className="flex items-center justify-between rounded-xl border border-[#e1e6dc] bg-[#fefffb] px-4 py-3 text-xs text-[#546359]">
             <span>
               Showing page <strong className="text-slate-700">{page}</strong> of{' '}
               <strong className="text-slate-700">{totalPages}</strong> (

@@ -20,7 +20,7 @@ const forgotPasswordSchema = z.object({
 type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
 
 const INPUT_CLASS =
-  'h-11 rounded-lg border-slate-200 bg-slate-50/50 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 focus-visible:bg-white focus-visible:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/15';
+  'h-12 rounded-[11px] border-[#d5ded1] bg-[#f7f9f3] px-4 text-[15px] text-[#1d2d22] placeholder:text-[#647367] focus:bg-[#fefffb] focus:border-[#244530] focus:ring-2 focus:ring-[#244530]/15 focus-visible:bg-[#fefffb] focus-visible:border-[#244530] focus-visible:ring-2 focus-visible:ring-[#244530]/15';
 
 export default function ForgotPasswordPage() {
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
@@ -64,11 +64,11 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="w-full">
-      <div className="mb-8 space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-[1.65rem]">
+      <div className="mb-7 space-y-2">
+        <h1 className="text-3xl font-bold tracking-tight text-[#1d2d22] sm:text-[34px]">
           Reset your password
         </h1>
-        <p className="text-sm text-slate-500">
+        <p className="text-[15px] text-[#546359]">
           {submittedEmail
             ? 'Check your inbox for your recovery link and next steps.'
             : 'Enter the email associated with your workspace and we will send a reset link.'}
@@ -76,41 +76,41 @@ export default function ForgotPasswordPage() {
       </div>
 
       {submittedEmail ? (
-        <div className="space-y-5 rounded-xl border border-slate-200/80 bg-slate-50/60 p-6">
+        <div className="space-y-5 rounded-[14px] border border-[#e1e6dc] bg-[#f7f9f3] p-6">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 ring-1 ring-emerald-500/20">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e7f0e3] text-[#244530] ring-1 ring-[#244530]/15">
               <CheckCircle2 className="size-5" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">
+              <h2 className="text-sm font-semibold text-[#1d2d22]">
                 Reset instructions sent
               </h2>
-              <p className="text-xs text-slate-500">
-                Sent to <span className="font-medium text-slate-700">{submittedEmail}</span>
+              <p className="text-xs text-[#546359]">
+                Sent to <span className="font-medium text-[#1d2d22]">{submittedEmail}</span>
               </p>
             </div>
           </div>
 
-          <p className="text-sm leading-relaxed text-slate-600">
+          <p className="text-sm leading-relaxed text-[#546359]">
             If an account exists for{' '}
-            <span className="font-medium text-slate-900">{submittedEmail}</span>,
+            <span className="font-medium text-[#1d2d22]">{submittedEmail}</span>,
             we&apos;ve sent password reset instructions. Check your spam folder if
             you don&apos;t see it within a few minutes.
           </p>
 
           {devToken && (
-            <div className="rounded-lg border border-dashed border-blue-300 bg-blue-50/70 p-3.5 text-left text-xs">
-              <p className="font-semibold text-blue-700">
+            <div className="rounded-lg border border-dashed border-[#244530]/30 bg-[#e7f0e3]/60 p-3.5 text-left text-xs">
+              <p className="font-semibold text-[#244530]">
                 Development Reset Link
               </p>
-              <p className="mt-1 text-slate-600">
+              <p className="mt-1 text-[#546359]">
                 A reset token was returned in the response:
               </p>
               <Link
                 href={`/reset-password?token=${encodeURIComponent(devToken)}`}
                 className={cn(
-                  buttonVariants({ variant: 'default', size: 'sm' }),
-                  'mt-2.5 h-9 w-full rounded-lg bg-blue-600 font-medium text-white hover:bg-blue-700'
+                  buttonVariants({ variant: 'lime', size: 'sm' }),
+                  'mt-2.5 h-9 w-full rounded-lg'
                 )}
               >
                 Continue to Reset Password
@@ -121,7 +121,7 @@ export default function ForgotPasswordPage() {
           <Button
             type="button"
             variant="outline"
-            className="h-11 w-full rounded-lg border-slate-200 bg-white font-medium text-slate-700 hover:bg-slate-50"
+            className="h-11 w-full rounded-[11px] border-[#d5ded1] bg-[#fefffb] font-semibold text-[#244530] hover:bg-[#eef2e8]"
             onClick={() => {
               setSubmittedEmail(null);
               setDevToken(null);
@@ -134,7 +134,7 @@ export default function ForgotPasswordPage() {
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
           <div className="space-y-2">
-            <Label htmlFor="email" className="text-[13px] font-medium text-slate-700">
+            <Label htmlFor="email" className="text-sm font-semibold text-[#1d2d22]">
               Email address
             </Label>
             <Input
@@ -155,7 +155,8 @@ export default function ForgotPasswordPage() {
 
           <Button
             type="submit"
-            className="h-11 w-full rounded-lg bg-blue-600 text-sm font-medium text-white shadow-sm shadow-blue-600/20 transition-all hover:bg-blue-700"
+            variant="lime"
+            className="h-[52px] w-full rounded-[11px] text-[15px]"
             disabled={isSubmitting}
           >
             {isSubmitting ? (
@@ -173,10 +174,10 @@ export default function ForgotPasswordPage() {
         </form>
       )}
 
-      <div className="mt-7 border-t border-slate-200/80 pt-6 text-center">
+      <div className="mt-7 border-t border-[#e1e6dc] pt-6 text-center">
         <Link
           href="/login"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#244530] transition-colors hover:underline"
         >
           <ArrowLeft className="size-4" />
           Back to Sign In

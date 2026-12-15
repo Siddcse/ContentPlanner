@@ -63,21 +63,21 @@ const PLATFORM_LABELS: Record<string, string> = Object.fromEntries(
 );
 
 const BAR_PALETTE = [
-  '#1d4ed8', // Indigo
+  '#4c6b53', // Forest Sage
+  '#7ea86e', // Lime Sage
+  '#244530', // Deep Forest
   '#0EA5E9', // Sky
-  '#10B981', // Emerald
   '#F59E0B', // Amber
-  '#F43F5E', // Rose
-  '#2563eb', // Soft Indigo
+  '#DC2626', // Crimson
 ];
 
 const STATUS_PIE_CONFIG = [
   { key: 'idea', label: 'Idea', color: '#8B5CF6' }, // Violet
-  { key: 'planned', label: 'Planned', color: '#6366F1' }, // Indigo
-  { key: 'draft', label: 'Draft', color: '#64748B' }, // Slate
+  { key: 'planned', label: 'Planned', color: '#4c6b53' }, // Forest Sage
+  { key: 'draft', label: 'Draft', color: '#4b5563' }, // Charcoal Slate
   { key: 'scheduled', label: 'Scheduled', color: '#0EA5E9' }, // Sky
   { key: 'published', label: 'Published', color: '#10B981' }, // Emerald
-  { key: 'cancelled', label: 'Cancelled', color: '#F43F5E' }, // Rose
+  { key: 'cancelled', label: 'Cancelled', color: '#EF4444' }, // Rose
 ];
 
 interface TooltipPayloadItem {
@@ -104,19 +104,19 @@ function DarkChartTooltip({ active, payload, label }: CustomTooltipProps) {
   const swatchColor = item.color ?? item.payload?.color ?? '#2563eb';
 
   return (
-    <div className="rounded-lg border-0 bg-slate-900 px-3 py-2 text-xs text-white shadow-lg">
+    <div className="rounded-lg border border-[#527159] bg-[#244530] px-3 py-2 text-xs text-[#fefffb] shadow-lg">
       <div className="flex items-center gap-2">
         <span
           className="h-2 w-2 shrink-0 rounded-full"
           style={{ backgroundColor: swatchColor }}
         />
-        <span className="font-medium text-slate-200">{title}</span>
+        <span className="font-medium text-[#dae7d6]">{title}</span>
       </div>
       <div className="mt-1 flex items-baseline gap-1.5 pl-4">
-        <span className="text-sm font-bold tabular-nums text-white">
+        <span className="text-sm font-bold tabular-nums text-[#fefffb]">
           {item.value ?? 0}
         </span>
-        <span className="text-[11px] text-slate-400">
+        <span className="text-[11px] text-[#dae7d6]">
           {item.value === 1 ? 'post' : 'posts'}
         </span>
       </div>
@@ -132,8 +132,8 @@ export function ContentCharts({
   if (loading) {
     return (
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-          <CardHeader className="border-b border-slate-100 px-6 py-4">
+        <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+          <CardHeader className="border-b border-[#e1e6dc] px-6 py-4">
             <Skeleton className="h-5 w-44" />
             <Skeleton className="h-4 w-56" />
           </CardHeader>
@@ -141,8 +141,8 @@ export function ContentCharts({
             <Skeleton className="h-64 w-full rounded-lg" />
           </CardContent>
         </Card>
-        <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-          <CardHeader className="border-b border-slate-100 px-6 py-4">
+        <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+          <CardHeader className="border-b border-[#e1e6dc] px-6 py-4">
             <Skeleton className="h-5 w-48" />
             <Skeleton className="h-4 w-56" />
           </CardHeader>
@@ -174,33 +174,33 @@ export function ContentCharts({
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       {/* Platform Distribution BarChart */}
-      <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-        <CardHeader className="flex flex-row items-start justify-between gap-3 border-b border-slate-100 px-6 py-4">
+      <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+        <CardHeader className="flex flex-row items-start justify-between gap-3 border-b border-[#e1e6dc] px-6 py-4">
           <div className="min-w-0">
-            <CardTitle className="text-base font-semibold tracking-tight text-slate-900">
+            <CardTitle className="text-base font-semibold tracking-tight text-[#1d2d22]">
               Posts by Platform
             </CardTitle>
-            <CardDescription className="mt-0.5 text-xs text-slate-500">
+            <CardDescription className="mt-0.5 text-xs text-[#546359]">
               Content volume distributed across connected social channels
             </CardDescription>
           </div>
           <Badge
             variant="secondary"
-            className="shrink-0 rounded-full border border-slate-200/80 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 tabular-nums"
+            className="shrink-0 rounded-full border border-[#e1e6dc] bg-[#f7f9f3] px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 tabular-nums"
           >
             {totalBarPosts} {totalBarPosts === 1 ? 'post' : 'posts'}
           </Badge>
         </CardHeader>
         <CardContent className="p-6">
           {barData.length === 0 || totalBarPosts === 0 ? (
-            <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 text-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-50 text-blue-500 ring-1 ring-blue-100">
+            <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-[#e1e6dc] bg-[#f7f9f3] px-4 text-center">
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e7f0e3] text-[#244530] ring-1 ring-[#d5ded1]">
                 <BarChart3 className="h-5 w-5" />
               </div>
               <p className="mt-3 text-sm font-semibold text-slate-800">
                 No platform data yet
               </p>
-              <p className="mt-1 max-w-xs text-xs text-slate-500">
+              <p className="mt-1 max-w-xs text-xs text-[#546359]">
                 Create and assign posts to social channels to see your distribution here.
               </p>
             </div>
@@ -251,33 +251,33 @@ export function ContentCharts({
       </Card>
 
       {/* Approval & Publishing Breakdown Donut Chart */}
-      <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-        <CardHeader className="flex flex-row items-start justify-between gap-3 border-b border-slate-100 px-6 py-4">
+      <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+        <CardHeader className="flex flex-row items-start justify-between gap-3 border-b border-[#e1e6dc] px-6 py-4">
           <div className="min-w-0">
-            <CardTitle className="text-base font-semibold tracking-tight text-slate-900">
+            <CardTitle className="text-base font-semibold tracking-tight text-[#1d2d22]">
               Approval & Publishing Breakdown
             </CardTitle>
-            <CardDescription className="mt-0.5 text-xs text-slate-500">
+            <CardDescription className="mt-0.5 text-xs text-[#546359]">
               Status distribution across approved, pending, scheduled, published, and rejected posts
             </CardDescription>
           </div>
           <Badge
             variant="secondary"
-            className="shrink-0 rounded-full border border-slate-200/80 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 tabular-nums"
+            className="shrink-0 rounded-full border border-[#e1e6dc] bg-[#f7f9f3] px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 tabular-nums"
           >
             {totalPiePosts} total
           </Badge>
         </CardHeader>
         <CardContent className="p-6">
           {totalPiePosts === 0 ? (
-            <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 text-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-50 text-blue-500 ring-1 ring-blue-100">
+            <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-[#e1e6dc] bg-[#f7f9f3] px-4 text-center">
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e7f0e3] text-[#244530] ring-1 ring-[#d5ded1]">
                 <PieChartIcon className="h-5 w-5" />
               </div>
               <p className="mt-3 text-sm font-semibold text-slate-800">
                 No post status data yet
               </p>
-              <p className="mt-1 max-w-xs text-xs text-slate-500">
+              <p className="mt-1 max-w-xs text-xs text-[#546359]">
                 Submit posts for approval or schedule content to visualize pipeline stages.
               </p>
             </div>
@@ -305,7 +305,7 @@ export function ContentCharts({
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-xl font-bold tracking-tight text-slate-900 tabular-nums">
+                  <span className="text-xl font-bold tracking-tight text-[#1d2d22] tabular-nums">
                     {totalPiePosts}
                   </span>
                   <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
@@ -321,18 +321,18 @@ export function ContentCharts({
                   return (
                     <div
                       key={item.key}
-                      className="flex items-center justify-between rounded-lg px-2 py-1 text-xs transition-colors hover:bg-slate-50"
+                      className="flex items-center justify-between rounded-lg px-2 py-1 text-xs transition-colors hover:bg-[#f7f9f3]"
                     >
                       <div className="flex items-center gap-2">
                         <span
                           className="h-2.5 w-2.5 shrink-0 rounded-full"
                           style={{ backgroundColor: item.color }}
                         />
-                        <span className="font-medium text-slate-600">{item.label}</span>
+                        <span className="font-medium text-[#546359]">{item.label}</span>
                       </div>
                       <div className="flex items-center gap-2 tabular-nums">
                         <span className="text-[11px] text-slate-400">{pct}%</span>
-                        <span className="font-semibold text-slate-900">{count}</span>
+                        <span className="font-semibold text-[#1d2d22]">{count}</span>
                       </div>
                     </div>
                   );

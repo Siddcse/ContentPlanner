@@ -37,7 +37,7 @@ export function UploadedClientLogo({
     <div
       title={displayName}
       className={cn(
-        'flex shrink-0 items-center justify-center overflow-hidden border border-slate-200 bg-white p-0.5 shadow-2xs',
+        'flex shrink-0 items-center justify-center overflow-hidden border border-[#e1e6dc] bg-[#fefffb] p-0.5 shadow-2xs',
         sizeClassName,
         className
       )}
@@ -140,14 +140,14 @@ export function ManagerClientBadgeToggle({
   return (
     <label
       htmlFor={id}
-      className="inline-flex h-8 cursor-pointer select-none items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50"
+      className="inline-flex h-8 cursor-pointer select-none items-center gap-2 rounded-lg border border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-[#f7f9f3]"
     >
       <Switch
         id={id}
         size="sm"
         checked={checked}
         onCheckedChange={(val) => onCheckedChange(val)}
-        className="data-checked:bg-blue-600 data-unchecked:bg-slate-300"
+        className="data-checked:bg-[#244530] data-unchecked:bg-[#d5ded1]"
       />
       <span>Show Client Badge</span>
     </label>
@@ -157,7 +157,7 @@ export function ManagerClientBadgeToggle({
 export function ClientLogo({
   logo,
   name,
-  color = '#2563EB',
+  color = '#244530',
   sizeClassName = 'h-11 w-11 rounded-xl',
   className,
   textClassName = 'text-sm',
@@ -165,6 +165,8 @@ export function ClientLogo({
   const { getValidUrl, markFailed } = useFailedMediaUrls();
   const validSrc = getValidUrl(logo);
   const displayName = name || 'Client';
+  const resolvedColor =
+    !color || color.toUpperCase() === '#2563EB' ? '#244530' : color;
 
   if (validSrc) {
     return (
@@ -186,7 +188,7 @@ export function ClientLogo({
         textClassName,
         className
       )}
-      style={{ backgroundColor: color }}
+      style={{ backgroundColor: resolvedColor }}
     >
       {getInitials(displayName)}
     </div>

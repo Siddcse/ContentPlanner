@@ -57,7 +57,7 @@ export function TaskApprovalHistoryModal({
       <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
-            <History className="h-4 w-4 text-blue-600" />
+            <History className="h-4 w-4 text-[#244530]" />
             Approval Audit Trail
           </DialogTitle>
           <DialogDescription className="text-xs">
@@ -66,7 +66,7 @@ export function TaskApprovalHistoryModal({
         </DialogHeader>
 
         {historyQuery.isLoading ? (
-          <div className="flex items-center justify-center gap-2 py-8 text-sm text-slate-500">
+          <div className="flex items-center justify-center gap-2 py-8 text-sm text-[#546359]">
             <Loader2 className="h-4 w-4 animate-spin" />
             Loading approval history...
           </div>
@@ -84,21 +84,21 @@ export function TaskApprovalHistoryModal({
                     return (
                       <div
                         key={sub.version}
-                        className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 text-xs"
+                        className="rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-2.5 text-xs"
                       >
                         <div className="flex items-center justify-between">
-                          <Badge variant="outline" className="bg-white text-[11px]">
+                          <Badge variant="outline" className="bg-[#fefffb] text-[11px]">
                             Version v{sub.version}
                           </Badge>
                           <span className="text-[11px] text-slate-400">
                             {formatDateTime(sub.submittedAt)}
                           </span>
                         </div>
-                        <p className="mt-1 text-slate-600">
+                        <p className="mt-1 text-[#546359]">
                           By {empName} • {sub.media?.length || 0} file(s)
                         </p>
                         {sub.notes && (
-                          <p className="mt-1 line-clamp-2 text-[11px] text-slate-500">
+                          <p className="mt-1 line-clamp-2 text-[11px] text-[#546359]">
                             {sub.notes}
                           </p>
                         )}
@@ -114,7 +114,7 @@ export function TaskApprovalHistoryModal({
                 Immutable Decision Log ({logs.length})
               </p>
               {logs.length === 0 ? (
-                <p className="rounded-lg border border-slate-200 bg-slate-50 py-6 text-center text-xs text-slate-500">
+                <p className="rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] py-6 text-center text-xs text-[#546359]">
                   No approval decisions recorded for this task yet.
                 </p>
               ) : (
@@ -127,14 +127,14 @@ export function TaskApprovalHistoryModal({
                     return (
                       <div
                         key={log._id}
-                        className="rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-2xs"
+                        className="rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-3 text-xs shadow-2xs"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <Badge variant="outline" className="text-[11px] font-semibold">
                               {formatLabel(log.decision)}
                             </Badge>
-                            <span className="text-[11px] text-slate-500">
+                            <span className="text-[11px] text-[#546359]">
                               v{log.submissionVersion}
                             </span>
                           </div>
@@ -142,16 +142,16 @@ export function TaskApprovalHistoryModal({
                             {formatDateTime(log.createdAt)}
                           </span>
                         </div>
-                        <p className="mt-1.5 text-slate-600">
+                        <p className="mt-1.5 text-[#546359]">
                           Actor: <strong className="text-slate-800">{mgrName}</strong>
                           {empName ? ` • Employee: ${empName}` : ''}
                         </p>
-                        <p className="mt-0.5 text-[11px] text-slate-500">
+                        <p className="mt-0.5 text-[11px] text-[#546359]">
                           Status: {formatLabel(log.previousStatus)} →{' '}
                           <strong className="text-slate-700">{formatLabel(log.newStatus)}</strong>
                         </p>
                         {log.feedback && (
-                          <p className="mt-1.5 rounded bg-slate-50 p-2 text-slate-700">
+                          <p className="mt-1.5 rounded bg-[#f7f9f3] p-2 text-slate-700">
                             {log.feedback}
                           </p>
                         )}

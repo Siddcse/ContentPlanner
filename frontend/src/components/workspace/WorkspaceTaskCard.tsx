@@ -61,12 +61,12 @@ export type WorkspaceTaskItem = Omit<Post, 'clientId' | 'assignedTo' | 'importBa
 
 const EXECUTION_STATUS_BADGE: Record<ExecutionStatus, { badge: string; dot: string; label: string }> = {
   pending: {
-    badge: 'border-slate-200 bg-slate-100 text-slate-700',
+    badge: 'border-[#e1e6dc] bg-slate-100 text-slate-700',
     dot: 'bg-slate-400',
     label: 'Pending',
   },
   in_progress: {
-    badge: 'border-blue-200 bg-blue-50 text-blue-700',
+    badge: 'border-[#d5ded1] bg-[#e7f0e3] text-[#244530]',
     dot: 'bg-blue-500',
     label: 'In Progress',
   },
@@ -79,7 +79,7 @@ const EXECUTION_STATUS_BADGE: Record<ExecutionStatus, { badge: string; dot: stri
 
 const APPROVAL_STATUS_BADGE: Record<TaskApprovalStatus, { badge: string; dot: string; label: string }> = {
   not_submitted: {
-    badge: 'border-slate-200 bg-slate-50 text-slate-600',
+    badge: 'border-[#e1e6dc] bg-[#f7f9f3] text-[#546359]',
     dot: 'bg-slate-400',
     label: 'Not Submitted',
   },
@@ -146,7 +146,7 @@ export function getStageStyle(stage?: string) {
     ) || {
       value: stage,
       dotClass: 'bg-slate-400',
-      badgeClass: 'border-slate-200 bg-slate-100 text-slate-700',
+      badgeClass: 'border-[#e1e6dc] bg-slate-100 text-slate-700',
     }
   );
 }
@@ -255,11 +255,11 @@ export function WorkspaceTaskCard({
   return (
     <Card
       className={cn(
-        'overflow-hidden rounded-xl border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-blue-300/80 hover:shadow-md',
+        'overflow-hidden rounded-xl border-[#e1e6dc] bg-[#fefffb] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-[#d5ded1] hover:shadow-md',
         approvalStatus === 'revision_required' && 'border-l-4 border-l-orange-500',
         approvalStatus === 'rejected' && 'border-l-4 border-l-rose-500',
         isPostedStage && 'border-l-4 border-l-emerald-500',
-        isExpanded && 'border-blue-300 shadow-md ring-1 ring-blue-500/25'
+        isExpanded && 'border-[#d5ded1] shadow-md ring-1 ring-blue-500/25'
       )}
     >
       <CardContent className="p-0">
@@ -282,15 +282,15 @@ export function WorkspaceTaskCard({
               className={cn(
                 'flex h-[46px] w-[46px] shrink-0 flex-col items-center justify-center rounded-xl border',
                 hasDate
-                  ? 'border-blue-200 bg-blue-50 text-blue-700'
-                  : 'border-slate-200 bg-slate-100 text-slate-500'
+                  ? 'border-[#d5ded1] bg-[#e7f0e3] text-[#244530]'
+                  : 'border-[#e1e6dc] bg-slate-100 text-[#546359]'
               )}
             >
               <span className="text-[15px] font-bold leading-none">{dayNum}</span>
               <span
                 className={cn(
                   'mt-0.5 text-[9px] font-bold uppercase tracking-wider',
-                  hasDate ? 'text-blue-600' : 'text-slate-400'
+                  hasDate ? 'text-[#244530]' : 'text-slate-400'
                 )}
               >
                 {weekday}
@@ -308,7 +308,7 @@ export function WorkspaceTaskCard({
 
             {/* Center Title & Clean Metadata Pills */}
             <div className="min-w-0 flex-1 space-y-1.5">
-              <h3 className="truncate text-sm font-bold text-slate-900 sm:text-base">
+              <h3 className="truncate text-sm font-bold text-[#1d2d22] sm:text-base">
                 {task.title}
               </h3>
 
@@ -316,7 +316,7 @@ export function WorkspaceTaskCard({
                 {(!clientLogoUrl || showClientBadgeWithLogo) && (
                   <Badge
                     variant="outline"
-                    className="rounded-full border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700"
+                    className="rounded-full border-[#e1e6dc] bg-[#f7f9f3] px-2.5 py-0.5 text-[11px] font-medium text-slate-700"
                   >
                     {clientName}
                   </Badge>
@@ -356,7 +356,7 @@ export function WorkspaceTaskCard({
                 )}
 
                 {showApprovalWorkflow && submissionVersion > 0 && (
-                  <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                  <span className="inline-flex items-center rounded-full border border-[#e1e6dc] bg-[#fefffb] px-2 py-0.5 text-[11px] font-medium text-[#546359]">
                     v{submissionVersion}
                     {task.submittedAt ? ` · ${formatWorkspaceDeadline(task.submittedAt)}` : ''}
                   </span>
@@ -386,13 +386,13 @@ export function WorkspaceTaskCard({
                 )}
 
                 {showAssignee && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#e1e6dc] bg-[#fefffb] px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
                     <UserIcon className="h-3 w-3 text-slate-400" />
                     {empName}
                   </span>
                 )}
 
-                <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-blue-700">
+                <span className="inline-flex items-center rounded-full border border-[#d5ded1] bg-[#e7f0e3] px-2.5 py-0.5 text-[11px] font-medium text-[#244530]">
                   Due · {formatWorkspaceDeadline(dateRef)}
                 </span>
               </div>
@@ -415,7 +415,7 @@ export function WorkspaceTaskCard({
                   'h-8 gap-1.5 px-2.5 text-xs font-medium',
                   isResubmit
                     ? 'border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100'
-                    : 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
+                    : 'border-[#d5ded1] bg-[#e7f0e3] text-[#244530] hover:bg-[#e7f0e3]'
                 )}
               >
                 <Send className="h-3.5 w-3.5" />
@@ -428,7 +428,7 @@ export function WorkspaceTaskCard({
                 <DropdownMenuTrigger
                   disabled={isReviewPending || isStatusPending}
                   aria-label="Task actions"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#e1e6dc] bg-[#fefffb] text-[#546359] shadow-2xs transition hover:bg-[#f7f9f3] disabled:opacity-50"
                 >
                   <MoreVertical className="h-4 w-4" />
                 </DropdownMenuTrigger>
@@ -451,14 +451,14 @@ export function WorkspaceTaskCard({
                         disabled={execStatus === 'pending'}
                         onClick={() => onExecutionStatusChange('pending')}
                       >
-                        <RotateCcw className="mr-2 h-4 w-4 text-slate-500" />
+                        <RotateCcw className="mr-2 h-4 w-4 text-[#546359]" />
                         Mark Pending
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         disabled={execStatus === 'in_progress'}
                         onClick={() => onExecutionStatusChange('in_progress')}
                       >
-                        <PlayCircle className="mr-2 h-4 w-4 text-blue-600" />
+                        <PlayCircle className="mr-2 h-4 w-4 text-[#244530]" />
                         Mark In Progress
                       </DropdownMenuItem>
                       <DropdownMenuItem
@@ -506,7 +506,7 @@ export function WorkspaceTaskCard({
                       </DropdownMenuItem>
                       {onViewApprovalHistory && (
                         <DropdownMenuItem onClick={onViewApprovalHistory}>
-                          <History className="mr-2 h-4 w-4 text-slate-500" />
+                          <History className="mr-2 h-4 w-4 text-[#546359]" />
                           Approval History
                         </DropdownMenuItem>
                       )}
@@ -519,7 +519,7 @@ export function WorkspaceTaskCard({
                 <DropdownMenuTrigger
                   disabled={isStatusPending}
                   aria-label="Employee task actions"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#e1e6dc] bg-[#fefffb] text-[#546359] shadow-2xs transition hover:bg-[#f7f9f3] disabled:opacity-50"
                 >
                   <MoreVertical className="h-4 w-4" />
                 </DropdownMenuTrigger>
@@ -528,14 +528,14 @@ export function WorkspaceTaskCard({
                     disabled={execStatus === 'pending'}
                     onClick={() => onExecutionStatusChange('pending')}
                   >
-                    <RotateCcw className="mr-2 h-4 w-4 text-slate-500" />
+                    <RotateCcw className="mr-2 h-4 w-4 text-[#546359]" />
                     Mark Pending
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     disabled={execStatus === 'in_progress'}
                     onClick={() => onExecutionStatusChange('in_progress')}
                   >
-                    <PlayCircle className="mr-2 h-4 w-4 text-blue-600" />
+                    <PlayCircle className="mr-2 h-4 w-4 text-[#244530]" />
                     Mark In Progress
                   </DropdownMenuItem>
                   <DropdownMenuItem
@@ -553,7 +553,7 @@ export function WorkspaceTaskCard({
                   )}
                   {showApprovalWorkflow && onViewApprovalHistory && (
                     <DropdownMenuItem onClick={onViewApprovalHistory}>
-                      <History className="mr-2 h-4 w-4 text-slate-500" />
+                      <History className="mr-2 h-4 w-4 text-[#546359]" />
                       Approval History
                     </DropdownMenuItem>
                   )}
@@ -568,7 +568,7 @@ export function WorkspaceTaskCard({
                   size="sm"
                   onClick={onViewApprovalHistory}
                   title="Approval History"
-                  className="h-8 w-8 p-0 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                  className="h-8 w-8 p-0 text-[#546359] hover:bg-slate-100 hover:text-slate-700"
                 >
                   <History className="h-4 w-4" />
                 </Button>
@@ -580,8 +580,8 @@ export function WorkspaceTaskCard({
               onClick={onToggleExpand}
               aria-label={isExpanded ? 'Collapse task details' : 'Expand task details'}
               className={cn(
-                'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-blue-600 transition-transform duration-200 hover:bg-blue-50',
-                isExpanded && 'rotate-45 text-slate-500'
+                'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#244530] transition-transform duration-200 hover:bg-[#e7f0e3]',
+                isExpanded && 'rotate-45 text-[#546359]'
               )}
             >
               <Plus className="h-5 w-5" />
@@ -597,8 +597,8 @@ export function WorkspaceTaskCard({
           )}
         >
           <div className="overflow-hidden">
-            <div className="space-y-3 border-t border-slate-100 bg-slate-50/70 px-4 py-4 sm:px-5">
-              <div className="grid grid-cols-2 gap-2.5 rounded-lg border border-slate-200/80 bg-white p-3 text-xs sm:grid-cols-4">
+            <div className="space-y-3 border-t border-[#e1e6dc] bg-[#f7f9f3] px-4 py-4 sm:px-5">
+              <div className="grid grid-cols-2 gap-2.5 rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-3 text-xs sm:grid-cols-4">
                 <div>
                   <span className="text-[11px] font-medium text-slate-400">Deadline</span>
                   <p className="mt-0.5 font-semibold text-slate-800">
@@ -630,29 +630,29 @@ export function WorkspaceTaskCard({
                 task.onScreenText ||
                 task.cta ||
                 task.notes) && (
-                <div className="space-y-1.5 rounded-lg border border-slate-200/80 bg-white p-3 text-xs">
+                <div className="space-y-1.5 rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-3 text-xs">
                   <p className="font-semibold text-slate-800">Task Brief</p>
-                  {task.description && <p className="text-slate-600">{task.description}</p>}
+                  {task.description && <p className="text-[#546359]">{task.description}</p>}
                   {task.shotList && (
-                    <p className="text-slate-600">
+                    <p className="text-[#546359]">
                       <span className="font-medium text-slate-800">Shot List: </span>
                       {task.shotList}
                     </p>
                   )}
                   {task.onScreenText && (
-                    <p className="text-slate-600">
+                    <p className="text-[#546359]">
                       <span className="font-medium text-slate-800">On-Screen Text: </span>
                       {task.onScreenText}
                     </p>
                   )}
                   {task.cta && (
-                    <p className="text-slate-600">
+                    <p className="text-[#546359]">
                       <span className="font-medium text-slate-800">CTA: </span>
                       {task.cta}
                     </p>
                   )}
                   {task.notes && (
-                    <p className="text-slate-600">
+                    <p className="text-[#546359]">
                       <span className="font-medium text-slate-800">Notes: </span>
                       {task.notes}
                     </p>
@@ -661,7 +661,7 @@ export function WorkspaceTaskCard({
               )}
 
               {(task.contentCopy?.trim() || task.latestActivity?.comment) && (
-                <div className="space-y-1 text-xs text-slate-600">
+                <div className="space-y-1 text-xs text-[#546359]">
                   {task.contentCopy?.trim() && (
                     <p className="line-clamp-2">
                       <span className="font-medium text-slate-800">Caption: </span>
@@ -669,7 +669,7 @@ export function WorkspaceTaskCard({
                     </p>
                   )}
                   {task.latestActivity?.comment && (
-                    <p className="truncate text-[11px] text-slate-500">
+                    <p className="truncate text-[11px] text-[#546359]">
                       <span className="font-medium text-slate-700">Latest update: </span>
                       {task.latestActivity.comment}
                     </p>

@@ -21,7 +21,7 @@ const loginSchema = z.object({
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 const INPUT_CLASS =
-  'h-11 rounded-lg border-slate-200 bg-slate-50/50 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 focus-visible:bg-white focus-visible:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/15';
+  'h-12 rounded-[11px] border-[#d5ded1] bg-[#f7f9f3] px-4 text-[15px] text-[#1d2d22] placeholder:text-[#647367] focus:bg-[#fefffb] focus:border-[#244530] focus:ring-2 focus:ring-[#244530]/15 focus-visible:bg-[#fefffb] focus-visible:border-[#244530] focus-visible:ring-2 focus-visible:ring-[#244530]/15';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -61,18 +61,18 @@ export default function LoginPage() {
 
   return (
     <div className="w-full">
-      <div className="mb-8 space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-[1.65rem]">
+      <div className="mb-7 space-y-2.5">
+        <h1 className="text-3xl font-bold tracking-tight text-[#1d2d22] sm:text-[36px] sm:leading-[1.2]">
           Welcome back
         </h1>
-        <p className="text-sm text-slate-500">
+        <p className="text-[15px] text-[#546359]">
           Sign in to your KVT Planner agency or client workspace.
         </p>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
         <div className="space-y-2">
-          <Label htmlFor="email" className="text-[13px] font-medium text-slate-700">
+          <Label htmlFor="email" className="text-sm font-semibold text-[#1d2d22]">
             Email address
           </Label>
           <Input
@@ -93,12 +93,12 @@ export default function LoginPage() {
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <Label htmlFor="password" className="text-[13px] font-medium text-slate-700">
+            <Label htmlFor="password" className="text-sm font-semibold text-[#1d2d22]">
               Password
             </Label>
             <Link
               href="/forgot-password"
-              className="text-xs font-medium text-blue-600 transition-colors hover:text-blue-700 hover:underline"
+              className="text-[13px] font-semibold text-[#244530] transition-colors hover:underline"
             >
               Forgot password?
             </Link>
@@ -110,13 +110,13 @@ export default function LoginPage() {
               placeholder="••••••••"
               autoComplete="current-password"
               aria-invalid={!!errors.password}
-              className={`${INPUT_CLASS} pr-10`}
+              className={`${INPUT_CLASS} pr-11`}
               {...register('password')}
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute inset-y-0 right-3 flex items-center text-slate-400 transition-colors hover:text-slate-700"
+              className="absolute inset-y-0 right-3.5 flex items-center text-[#647367] transition-colors hover:text-[#1d2d22]"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
               {showPassword ? (
@@ -135,7 +135,8 @@ export default function LoginPage() {
 
         <Button
           type="submit"
-          className="h-11 w-full rounded-lg bg-blue-600 text-sm font-medium text-white shadow-sm shadow-blue-600/20 transition-all hover:bg-blue-700"
+          variant="lime"
+          className="h-[52px] w-full rounded-[11px] text-[15px]"
           disabled={isSubmitting}
         >
           {isSubmitting ? (
@@ -154,18 +155,20 @@ export default function LoginPage() {
 
       <div className="relative my-7">
         <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-slate-200/80" />
+          <div className="w-full border-t border-[#e1e6dc]" />
         </div>
-        <div className="relative flex justify-center text-xs">
-          <span className="bg-white px-3 text-slate-400">New to KVT Planner?</span>
+        <div className="relative flex justify-center text-[13px]">
+          <span className="bg-[#fefffb] px-3 font-medium text-[#546359]">
+            New to KVT Planner?
+          </span>
         </div>
       </div>
 
-      <p className="text-center text-sm text-slate-600">
+      <p className="text-center text-sm text-[#546359]">
         Don&apos;t have an agency workspace?{' '}
         <Link
           href="/register"
-          className="font-medium text-blue-600 transition-colors hover:text-blue-700 hover:underline"
+          className="font-semibold text-[#244530] transition-colors hover:underline"
         >
           Create one for free
         </Link>

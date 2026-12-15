@@ -102,8 +102,8 @@ interface CompanyStatItem {
 }
 
 const WORK_STATUS_BADGE: Record<string, string> = {
-  pending: 'border-slate-200 bg-slate-100 text-slate-700',
-  in_progress: 'border-blue-200 bg-blue-50 text-blue-700',
+  pending: 'border-[#e1e6dc] bg-slate-100 text-slate-700',
+  in_progress: 'border-[#d5ded1] bg-[#e7f0e3] text-[#244530]',
   submitted: 'border-amber-200 bg-amber-50 text-amber-800',
   approved: 'border-emerald-200 bg-emerald-50 text-emerald-700',
   changes_requested: 'border-orange-200 bg-orange-50 text-orange-800',
@@ -417,11 +417,11 @@ export function ManagerWorkspaceView() {
             <Briefcase className="h-3.5 w-3.5" />
             Manager Workspace (SMM)
           </span>
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-[#1d2d22]">
             My Works — Day-Wise Work Planner
           </h1>
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500">
-            <CalendarDays className="h-4 w-4 text-blue-600" />
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-[#546359]">
+            <CalendarDays className="h-4 w-4 text-[#244530]" />
             Showing scheduled work for <strong className="text-slate-800">{selectedDateDisplay}</strong>
           </p>
           <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
@@ -443,7 +443,7 @@ export function ManagerWorkspaceView() {
           )}
           <Link href="/monitoring">
             <Button variant="outline" size="sm" className="gap-1.5">
-              <Activity className="h-4 w-4 text-blue-600" />
+              <Activity className="h-4 w-4 text-[#244530]" />
               Work Monitoring
             </Button>
           </Link>
@@ -458,28 +458,28 @@ export function ManagerWorkspaceView() {
             key: 'all',
             label: 'Scheduled',
             value: stats.total,
-            cardClass: 'border-slate-200 hover:border-slate-300',
+            cardClass: 'border-[#e1e6dc] hover:border-[#e1e6dc]',
             activeClass: 'ring-2 ring-slate-400',
-            labelClass: 'text-slate-500',
-            valueClass: 'text-slate-900',
+            labelClass: 'text-[#546359]',
+            valueClass: 'text-[#1d2d22]',
           },
           {
             key: 'pending',
             label: 'Pending',
             value: stats.pending,
-            cardClass: 'border-slate-200 hover:border-slate-300',
+            cardClass: 'border-[#e1e6dc] hover:border-[#e1e6dc]',
             activeClass: 'ring-2 ring-slate-400',
-            labelClass: 'text-slate-500',
+            labelClass: 'text-[#546359]',
             valueClass: 'text-slate-700',
           },
           {
             key: 'in_progress',
             label: 'In Progress',
             value: stats.inProgress,
-            cardClass: 'border-blue-200 bg-blue-50/40 hover:border-blue-300',
+            cardClass: 'border-[#d5ded1] bg-[#e7f0e3] hover:border-[#d5ded1]',
             activeClass: 'ring-2 ring-blue-500',
-            labelClass: 'text-blue-700',
-            valueClass: 'text-blue-700',
+            labelClass: 'text-[#244530]',
+            valueClass: 'text-[#244530]',
           },
           {
             key: 'approved',
@@ -534,7 +534,7 @@ export function ManagerWorkspaceView() {
     </div>
 
       {/* Date & Search Filter Bar */}
-      <Card className="border-slate-200 shadow-2xs">
+      <Card className="border-[#e1e6dc] shadow-2xs">
         <CardContent className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -611,8 +611,8 @@ export function ManagerWorkspaceView() {
           <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
     </div>
       ) : filteredTasks.length === 0 ? (
-        <Card className="border-slate-200">
-          <CardContent className="py-12 text-center text-sm text-slate-500">
+        <Card className="border-[#e1e6dc]">
+          <CardContent className="py-12 text-center text-sm text-[#546359]">
             No scheduled tasks found for {selectedDateDisplay}.
           </CardContent>
         </Card>
@@ -695,17 +695,17 @@ export function ManagerWorkspaceView() {
 
               <div className="space-y-4 py-2 text-sm">
                 {/* Task Metadata */}
-                <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-xs sm:grid-cols-3">
+                <div className="grid grid-cols-2 gap-3 rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-3 text-xs sm:grid-cols-3">
                   <div>
-                    <span className="text-slate-500">Content Type</span>
-                    <p className="mt-0.5 font-medium capitalize text-slate-900">
+                    <span className="text-[#546359]">Content Type</span>
+                    <p className="mt-0.5 font-medium capitalize text-[#1d2d22]">
                       {selectedTask.contentFormat || selectedTask.postType}
                     </p>
                     <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
     </div>
                   <div>
-                    <span className="text-slate-500">Platforms</span>
-                    <p className="mt-0.5 font-medium capitalize text-slate-900">
+                    <span className="text-[#546359]">Platforms</span>
+                    <p className="mt-0.5 font-medium capitalize text-[#1d2d22]">
                       {selectedTask.platforms?.length
                         ? selectedTask.platforms.join(', ')
                         : '—'}
@@ -713,8 +713,8 @@ export function ManagerWorkspaceView() {
                     <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
     </div>
                   <div>
-                    <span className="text-slate-500">Content Plan</span>
-                    <p className="mt-0.5 truncate font-medium text-slate-900">
+                    <span className="text-[#546359]">Content Plan</span>
+                    <p className="mt-0.5 truncate font-medium text-[#1d2d22]">
                       {selectedTask.importBatchId?.campaignName || '—'}
                     </p>
                     <TaskApprovalHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />
@@ -728,31 +728,31 @@ export function ManagerWorkspaceView() {
                   selectedTask.onScreenText ||
                   selectedTask.cta ||
                   selectedTask.notes) && (
-                  <div className="space-y-2 rounded-lg border border-slate-200 p-3.5 text-xs">
+                  <div className="space-y-2 rounded-lg border border-[#e1e6dc] p-3.5 text-xs">
                     <p className="font-semibold text-slate-800">Task Brief</p>
                     {selectedTask.description && (
-                      <p className="text-slate-600">{selectedTask.description}</p>
+                      <p className="text-[#546359]">{selectedTask.description}</p>
                     )}
                     {selectedTask.shotList && (
-                      <p className="text-slate-600">
+                      <p className="text-[#546359]">
                         <span className="font-medium text-slate-800">Shot List: </span>
                         {selectedTask.shotList}
                       </p>
                     )}
                     {selectedTask.onScreenText && (
-                      <p className="text-slate-600">
+                      <p className="text-[#546359]">
                         <span className="font-medium text-slate-800">On-Screen Text: </span>
                         {selectedTask.onScreenText}
                       </p>
                     )}
                     {selectedTask.cta && (
-                      <p className="text-slate-600">
+                      <p className="text-[#546359]">
                         <span className="font-medium text-slate-800">CTA: </span>
                         {selectedTask.cta}
                       </p>
                     )}
                     {selectedTask.notes && (
-                      <p className="text-slate-600">
+                      <p className="text-[#546359]">
                         <span className="font-medium text-slate-800">Notes: </span>
                         {selectedTask.notes}
                       </p>
@@ -766,7 +766,7 @@ export function ManagerWorkspaceView() {
                   <Label className="text-xs font-semibold text-slate-700">
                     Caption / Copy
                   </Label>
-                  <div className="whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50/50 p-3 text-xs text-slate-800">
+                  <div className="whitespace-pre-wrap rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-3 text-xs text-slate-800">
                     {selectedTask.contentCopy ||
                       (selectedTask.captions
                         ? Object.values(selectedTask.captions)[0]

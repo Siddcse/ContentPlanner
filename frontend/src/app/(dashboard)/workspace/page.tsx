@@ -259,15 +259,15 @@ function EmployeeWorkspaceView() {
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d5ded1] bg-[#e7f0e3] px-2.5 py-0.5 text-xs font-semibold text-[#244530]">
             <Briefcase className="h-3.5 w-3.5" />
             Employee Workspace
           </span>
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-[#1d2d22]">
             My Works — Day-Wise Work Planner
           </h1>
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500">
-            <CalendarDays className="h-4 w-4 text-blue-600" />
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-[#546359]">
+            <CalendarDays className="h-4 w-4 text-[#244530]" />
             Showing scheduled work for{' '}
             <strong className="text-slate-800">{selectedDateDisplay}</strong>
           </p>
@@ -281,28 +281,28 @@ function EmployeeWorkspaceView() {
             key: 'all',
             label: 'Scheduled',
             value: stats.total,
-            cardClass: 'border-slate-200 hover:border-slate-300',
+            cardClass: 'border-[#e1e6dc] hover:border-[#e1e6dc]',
             activeClass: 'ring-2 ring-slate-400',
-            labelClass: 'text-slate-500',
-            valueClass: 'text-slate-900',
+            labelClass: 'text-[#546359]',
+            valueClass: 'text-[#1d2d22]',
           },
           {
             key: 'pending',
             label: 'Pending',
             value: stats.pending,
-            cardClass: 'border-slate-200 hover:border-slate-300',
+            cardClass: 'border-[#e1e6dc] hover:border-[#e1e6dc]',
             activeClass: 'ring-2 ring-slate-400',
-            labelClass: 'text-slate-500',
+            labelClass: 'text-[#546359]',
             valueClass: 'text-slate-700',
           },
           {
             key: 'in_progress',
             label: 'In Progress',
             value: stats.inProgress,
-            cardClass: 'border-blue-200 bg-blue-50/40 hover:border-blue-300',
+            cardClass: 'border-[#d5ded1] bg-[#e7f0e3] hover:border-[#d5ded1]',
             activeClass: 'ring-2 ring-blue-500',
-            labelClass: 'text-blue-700',
-            valueClass: 'text-blue-700',
+            labelClass: 'text-[#244530]',
+            valueClass: 'text-[#244530]',
           },
           {
             key: 'execution_completed',
@@ -366,9 +366,9 @@ function EmployeeWorkspaceView() {
 
       {/* Compact Assigned Companies & Plans Strip */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#e1e6dc] bg-[#fefffb] px-4 py-3 shadow-2xs">
           <span className="mr-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-            <Building2 className="h-3.5 w-3.5 text-blue-600" />
+            <Building2 className="h-3.5 w-3.5 text-[#244530]" />
             Companies ({assignedClients.length})
           </span>
           {assignedClients.length === 0 ? (
@@ -385,8 +385,8 @@ function EmployeeWorkspaceView() {
                   }
                   className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition ${
                     active
-                      ? 'border-blue-500 bg-blue-50 text-blue-700 ring-1 ring-blue-500/20'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100'
+                      ? 'border-blue-500 bg-[#e7f0e3] text-[#244530] ring-1 ring-blue-500/20'
+                      : 'border-[#e1e6dc] bg-[#f7f9f3] text-slate-700 hover:border-[#e1e6dc] hover:bg-slate-100'
                   }`}
                 >
                   {c.companyName || c.name}
@@ -396,7 +396,7 @@ function EmployeeWorkspaceView() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#e1e6dc] bg-[#fefffb] px-4 py-3 shadow-2xs">
           <span className="mr-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
             <FileText className="h-3.5 w-3.5 text-indigo-600" />
             Content Plans ({assignedPlans.length})
@@ -408,7 +408,7 @@ function EmployeeWorkspaceView() {
               <Badge
                 key={plan._id}
                 variant="outline"
-                className="rounded-full border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700"
+                className="rounded-full border-[#e1e6dc] bg-[#f7f9f3] px-2.5 py-0.5 text-xs font-medium text-slate-700"
               >
                 {plan.campaignName || plan.fileName} ({plan.totalPosts})
               </Badge>
@@ -418,7 +418,7 @@ function EmployeeWorkspaceView() {
       </div>
 
       {/* Date & Search Filter Bar */}
-      <Card className="border-slate-200 shadow-2xs">
+      <Card className="border-[#e1e6dc] shadow-2xs">
         <CardContent className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -494,8 +494,8 @@ function EmployeeWorkspaceView() {
           ))}
         </div>
       ) : sortedTasks.length === 0 ? (
-        <Card className="border-slate-200">
-          <CardContent className="py-12 text-center text-sm text-slate-500">
+        <Card className="border-[#e1e6dc]">
+          <CardContent className="py-12 text-center text-sm text-[#546359]">
             No scheduled tasks found for {selectedDateDisplay}.
           </CardContent>
         </Card>

@@ -14,7 +14,7 @@ function CalendarPageSkeleton() {
     <div className="space-y-5">
       <Skeleton className="h-16 w-full rounded-xl" />
       <Skeleton className="h-14 w-full rounded-xl" />
-      <Card className="border border-slate-200/80 bg-white ring-0">
+      <Card className="border border-[#e1e6dc] bg-[#fefffb] ring-0">
         <CardContent className="p-4">
           <div className="grid grid-cols-7 gap-2">
             {Array.from({ length: 35 }).map((_, index) => (
@@ -41,15 +41,15 @@ export default function CalendarPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-bold tracking-tight text-[#1d2d22]">
               Content Calendar
             </h1>
-            <span className="inline-flex items-center gap-1 rounded-full border border-blue-200/80 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#d5ded1] bg-[#e7f0e3] px-2.5 py-0.5 text-xs font-medium text-[#244530]">
               <CalendarDays className="h-3.5 w-3.5" />
               Schedule
             </span>
           </div>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-[#546359]">
             Plan, visualize, and drag-and-drop reschedule social media posts across
             all clients and channels.
           </p>
@@ -60,9 +60,9 @@ export default function CalendarPage() {
             type="button"
             variant="outline"
             onClick={() => setImportOpen(true)}
-            className="h-9 gap-2 self-start border-slate-300 bg-white text-slate-700 hover:bg-slate-50 sm:self-auto"
+            className="h-9 gap-2 self-start border-[#e1e6dc] bg-[#fefffb] text-slate-700 hover:bg-[#f7f9f3] sm:self-auto"
           >
-            <FileCode2 className="h-4 w-4 text-blue-600" />
+            <FileCode2 className="h-4 w-4 text-[#244530]" />
             Import HTML
           </Button>
         )}

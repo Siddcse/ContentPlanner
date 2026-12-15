@@ -216,13 +216,13 @@ export default function TaskApprovalsPage() {
 
   if (!isFeaturesLoading && !taskApprovalEnabled) {
     return (
-      <Card className="mx-auto mt-8 max-w-lg border-slate-200">
+      <Card className="mx-auto mt-8 max-w-lg border-[#e1e6dc]">
         <CardContent className="space-y-3 py-10 text-center">
           <CheckSquare className="mx-auto h-10 w-10 text-slate-400" />
-          <h2 className="text-lg font-semibold text-slate-900">
+          <h2 className="text-lg font-semibold text-[#1d2d22]">
             Task Approval Workflow is Turned OFF
           </h2>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-[#546359]">
             Task Approvals are currently disabled by your Super Admin. Enable{' '}
             <strong>Task Approval Workflow</strong> in Settings to use this section.
           </p>
@@ -293,10 +293,10 @@ export default function TaskApprovalsPage() {
       key: 'all',
       label: 'All Submissions',
       value: summary.total,
-      cardClass: 'border-slate-200 hover:border-slate-300',
+      cardClass: 'border-[#e1e6dc] hover:border-[#e1e6dc]',
       activeClass: 'ring-2 ring-slate-400',
-      labelClass: 'text-slate-500',
-      valueClass: 'text-slate-900',
+      labelClass: 'text-[#546359]',
+      valueClass: 'text-[#1d2d22]',
     },
   ];
 
@@ -309,10 +309,10 @@ export default function TaskApprovalsPage() {
             <CheckSquare className="h-3.5 w-3.5" />
             Manager Approval Queue
           </span>
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-[#1d2d22]">
             Task Approvals &amp; Reviews
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-[#546359]">
             Review employee deliverables, request revisions, or approve tasks for your assigned clients.
           </p>
         </div>
@@ -364,7 +364,7 @@ export default function TaskApprovalsPage() {
       </div>
 
       {/* Filter Bar */}
-      <Card className="border-slate-200 shadow-2xs">
+      <Card className="border-[#e1e6dc] shadow-2xs">
         <CardContent className="flex flex-col gap-3 p-3.5 lg:flex-row lg:items-center">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -436,8 +436,8 @@ export default function TaskApprovalsPage() {
           ))}
         </div>
       ) : tasks.length === 0 ? (
-        <Card className="border-slate-200">
-          <CardContent className="py-12 text-center text-sm text-slate-500">
+        <Card className="border-[#e1e6dc]">
+          <CardContent className="py-12 text-center text-sm text-[#546359]">
             No submissions found for the selected filters.
           </CardContent>
         </Card>

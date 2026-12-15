@@ -45,8 +45,8 @@ const PLATFORM_META: Record<
   },
   facebook: {
     description: 'Brand updates, community posts, events, and promotional campaigns.',
-    badgeClass: 'border-blue-200 bg-blue-50 text-blue-700',
-    accentClass: 'bg-blue-600',
+    badgeClass: 'border-[#d5ded1] bg-[#e7f0e3] text-[#244530]',
+    accentClass: 'bg-[#244530]',
   },
   linkedin: {
     description: 'Thought leadership, B2B insights, case studies, and company news.',
@@ -55,7 +55,7 @@ const PLATFORM_META: Record<
   },
   twitter: {
     description: 'Real-time updates, product announcements, and short-form threads.',
-    badgeClass: 'border-slate-200 bg-slate-100 text-slate-800',
+    badgeClass: 'border-[#e1e6dc] bg-slate-100 text-slate-800',
     accentClass: 'bg-slate-900',
   },
   youtube: {
@@ -79,10 +79,10 @@ export default function PlatformsPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-[#1d2d22]">
             Social Media Platforms
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-[#546359]">
             Monitor content distribution and manage planning across your supported social channels.
           </p>
         </div>
@@ -103,7 +103,7 @@ export default function PlatformsPage() {
           </Button>
           <Link
             href="/posts/new"
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-blue-700"
+            className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#ddf78c] px-4 text-sm font-medium font-semibold text-[#1d2d22] shadow-xs transition-colors hover:bg-[#d2f074]"
           >
             <Plus className="h-4 w-4" />
             New Content Plan
@@ -124,8 +124,8 @@ export default function PlatformsPage() {
             const stats = statsByPlatform.get(platform.value);
             const meta = PLATFORM_META[platform.value] ?? {
               description: 'Manage content plans for this social media platform.',
-              badgeClass: 'border-slate-200 bg-slate-50 text-slate-700',
-              accentClass: 'bg-blue-600',
+              badgeClass: 'border-[#e1e6dc] bg-[#f7f9f3] text-slate-700',
+              accentClass: 'bg-[#244530]',
             };
 
             const total = stats?.totalPosts ?? 0;
@@ -136,7 +136,7 @@ export default function PlatformsPage() {
             return (
               <Card
                 key={platform.value}
-                className="flex flex-col justify-between border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-md"
+                className="flex flex-col justify-between border-[#e1e6dc] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-md"
               >
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between gap-3">
@@ -144,7 +144,7 @@ export default function PlatformsPage() {
                       <span
                         className={cn('h-3 w-3 rounded-full', meta.accentClass)}
                       />
-                      <CardTitle className="text-lg font-semibold text-slate-900">
+                      <CardTitle className="text-lg font-semibold text-[#1d2d22]">
                         {platform.label}
                       </CardTitle>
                     </div>
@@ -155,18 +155,18 @@ export default function PlatformsPage() {
                       Active
                     </Badge>
                   </div>
-                  <CardDescription className="mt-1.5 text-xs leading-relaxed text-slate-500">
+                  <CardDescription className="mt-1.5 text-xs leading-relaxed text-[#546359]">
                     {meta.description}
                   </CardDescription>
                 </CardHeader>
 
                 <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 gap-2.5 rounded-lg border border-slate-100 bg-slate-50/70 p-3">
+                  <div className="grid grid-cols-2 gap-2.5 rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-3">
                     <div className="flex items-center gap-2">
                       <FileText className="h-3.5 w-3.5 text-indigo-500" />
                       <div>
-                        <p className="text-[11px] text-slate-500">Total Plans</p>
-                        <p className="text-sm font-bold text-slate-900 tabular-nums">
+                        <p className="text-[11px] text-[#546359]">Total Plans</p>
+                        <p className="text-sm font-bold text-[#1d2d22] tabular-nums">
                           {total}
                         </p>
                       </div>
@@ -174,8 +174,8 @@ export default function PlatformsPage() {
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
                       <div>
-                        <p className="text-[11px] text-slate-500">Published</p>
-                        <p className="text-sm font-bold text-slate-900 tabular-nums">
+                        <p className="text-[11px] text-[#546359]">Published</p>
+                        <p className="text-sm font-bold text-[#1d2d22] tabular-nums">
                           {published}
                         </p>
                       </div>
@@ -183,8 +183,8 @@ export default function PlatformsPage() {
                     <div className="flex items-center gap-2">
                       <CalendarClock className="h-3.5 w-3.5 text-sky-500" />
                       <div>
-                        <p className="text-[11px] text-slate-500">Scheduled</p>
-                        <p className="text-sm font-bold text-slate-900 tabular-nums">
+                        <p className="text-[11px] text-[#546359]">Scheduled</p>
+                        <p className="text-sm font-bold text-[#1d2d22] tabular-nums">
                           {scheduled}
                         </p>
                       </div>
@@ -192,8 +192,8 @@ export default function PlatformsPage() {
                     <div className="flex items-center gap-2">
                       <Clock className="h-3.5 w-3.5 text-amber-500" />
                       <div>
-                        <p className="text-[11px] text-slate-500">Pending</p>
-                        <p className="text-sm font-bold text-slate-900 tabular-nums">
+                        <p className="text-[11px] text-[#546359]">Pending</p>
+                        <p className="text-sm font-bold text-[#1d2d22] tabular-nums">
                           {pending}
                         </p>
                       </div>
@@ -203,7 +203,7 @@ export default function PlatformsPage() {
                   <div className="flex items-center justify-between pt-1">
                     <Link
                       href="/posts"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#244530] hover:text-[#244530]"
                     >
                       <Share2 className="h-3.5 w-3.5" />
                       View Content Plans
@@ -211,7 +211,7 @@ export default function PlatformsPage() {
                     </Link>
                     <Link
                       href="/posts/new"
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="inline-flex items-center gap-1 rounded-md border border-[#e1e6dc] bg-[#fefffb] px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-[#f7f9f3]"
                     >
                       <Plus className="h-3 w-3" />
                       Plan Post

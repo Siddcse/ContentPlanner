@@ -222,7 +222,7 @@ export function CaptionEditor({
               size="xs"
               disabled={disabled}
               onClick={handleCopyToAllPlatforms}
-              className="h-7 gap-1.5 border-blue-200 bg-blue-50/70 px-2.5 text-xs font-medium text-blue-700 hover:bg-blue-100 hover:text-blue-800"
+              className="h-7 gap-1.5 border-[#d5ded1] bg-[#e7f0e3] px-2.5 text-xs font-medium text-[#244530] hover:bg-[#e7f0e3] hover:text-[#244530]"
             >
               <CopyCheck className="h-3.5 w-3.5" />
               Copy to all platforms
@@ -231,7 +231,7 @@ export function CaptionEditor({
         </div>
 
         {platforms.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/80 p-1">
+          <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-1">
             {platforms.map((platform) => {
               const isActive = platform === effectivePlatform;
               const text = captions[platform] ?? '';
@@ -248,8 +248,8 @@ export function CaptionEditor({
                   className={cn(
                     'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-all',
                     isActive
-                      ? 'bg-white text-blue-700 shadow-xs ring-1 ring-slate-200'
-                      : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
+                      ? 'bg-[#fefffb] text-[#244530] shadow-xs ring-1 ring-slate-200'
+                      : 'text-[#546359] hover:bg-white/60 hover:text-[#1d2d22]'
                   )}
                 >
                   <span>{PLATFORM_LABELS[platform] ?? platform}</span>
@@ -261,7 +261,7 @@ export function CaptionEditor({
                   ) : filled ? (
                     <span
                       title="Caption added"
-                      className="h-1.5 w-1.5 rounded-full bg-blue-600"
+                      className="h-1.5 w-1.5 rounded-full bg-[#244530]"
                     />
                   ) : null}
                 </button>
@@ -269,14 +269,14 @@ export function CaptionEditor({
             })}
           </div>
         ) : (
-          <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-500">
+          <div className="rounded-lg border border-dashed border-[#e1e6dc] bg-[#f7f9f3] px-3 py-2 text-xs text-[#546359]">
             Select one or more social platforms above to tailor platform-specific captions and character limits.
           </div>
         )}
       </div>
 
       {/* Caption Textarea */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs transition-colors focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15">
+      <div className="overflow-hidden rounded-xl border border-[#e1e6dc] bg-[#fefffb] shadow-2xs transition-colors focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15">
         <Textarea
           ref={textareaRef}
           value={currentCaption}
@@ -288,14 +288,14 @@ export function CaptionEditor({
               ? `Write your ${PLATFORM_LABELS[effectivePlatform] ?? effectivePlatform} caption...`
               : 'Draft your caption here...'
           }
-          className="min-h-[132px] resize-y rounded-none border-0 bg-transparent px-3.5 py-3 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus-visible:ring-0"
+          className="min-h-[132px] resize-y rounded-none border-0 bg-transparent px-3.5 py-3 text-sm leading-relaxed text-[#1d2d22] placeholder:text-slate-400 focus-visible:ring-0"
         />
 
         {/* Quick Emoji Bar & Character Counter */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e1e6dc] bg-[#f7f9f3] px-3 py-2">
           <div className="flex flex-wrap items-center gap-1">
             <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-medium text-slate-400">
-              <Sparkles className="h-3 w-3 text-blue-500" />
+              <Sparkles className="h-3 w-3 text-[#244530]" />
             </span>
             {QUICK_EMOJIS.map((emoji) => (
               <button
@@ -318,7 +318,7 @@ export function CaptionEditor({
               size="xs"
               disabled={disabled || !currentCaption.trim()}
               onClick={handleCopyCaption}
-              className="h-6 gap-1 px-2 text-xs text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"
+              className="h-6 gap-1 px-2 text-xs text-[#546359] hover:bg-slate-200/70 hover:text-[#1d2d22]"
             >
               {copiedCaption ? (
                 <>
@@ -340,7 +340,7 @@ export function CaptionEditor({
                   ? 'bg-rose-50 font-semibold text-rose-600 ring-1 ring-rose-200'
                   : isApproachingLimit
                     ? 'bg-amber-50 font-medium text-amber-700 ring-1 ring-amber-200'
-                    : 'text-slate-500'
+                    : 'text-[#546359]'
               )}
             >
               {isOverLimit && <AlertTriangle className="h-3 w-3" />}
@@ -368,7 +368,7 @@ export function CaptionEditor({
             htmlFor="post-hashtags-input"
             className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-800"
           >
-            <Hash className="h-3.5 w-3.5 text-blue-600" />
+            <Hash className="h-3.5 w-3.5 text-[#244530]" />
             Hashtags
           </Label>
           <span className="text-xs text-slate-400">
@@ -376,7 +376,7 @@ export function CaptionEditor({
           </span>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs transition-colors focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15">
+        <div className="rounded-xl border border-[#e1e6dc] bg-[#fefffb] p-2.5 shadow-2xs transition-colors focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15">
           {hashtags.length > 0 && (
             <div className="mb-2 flex flex-wrap gap-1.5">
               {hashtags.map((tag) => {
@@ -385,14 +385,14 @@ export function CaptionEditor({
                   <Badge
                     key={tag}
                     variant="outline"
-                    className="inline-flex items-center gap-1 rounded-full border-blue-200 bg-blue-50/80 px-2.5 py-0.5 text-xs font-medium text-blue-700"
+                    className="inline-flex items-center gap-1 rounded-full border-[#d5ded1] bg-[#e7f0e3] px-2.5 py-0.5 text-xs font-medium text-[#244530]"
                   >
                     <span>#{clean}</span>
                     <button
                       type="button"
                       disabled={disabled}
                       onClick={() => removeHashtag(tag)}
-                      className="ml-0.5 rounded-full p-0.5 text-blue-500 transition-colors hover:bg-blue-200/70 hover:text-blue-900"
+                      className="ml-0.5 rounded-full p-0.5 text-[#244530] transition-colors hover:bg-blue-200/70 hover:text-[#244530]"
                       aria-label={`Remove hashtag ${clean}`}
                     >
                       <X className="h-3 w-3" />

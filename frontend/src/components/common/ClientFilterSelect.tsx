@@ -57,7 +57,7 @@ export function ClientFilterSelect({
         role="combobox"
         aria-expanded={open}
         className={cn(
-          'inline-flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-[190px]',
+          'inline-flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-[#e1e6dc] bg-[#fefffb] px-3 text-sm text-slate-700 shadow-2xs transition-colors hover:bg-[#f7f9f3] focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-[190px]',
           className
         )}
       >
@@ -80,7 +80,7 @@ export function ClientFilterSelect({
                 <Check
                   className={cn(
                     'mr-2 h-4 w-4 shrink-0',
-                    value === 'all' ? 'opacity-100 text-blue-600' : 'opacity-0'
+                    value === 'all' ? 'opacity-100 text-[#244530]' : 'opacity-0'
                   )}
                 />
                 <span className="truncate">{allLabel}</span>
@@ -100,7 +100,7 @@ export function ClientFilterSelect({
                       className={cn(
                         'mr-2 h-4 w-4 shrink-0',
                         value === client._id
-                          ? 'opacity-100 text-blue-600'
+                          ? 'opacity-100 text-[#244530]'
                           : 'opacity-0'
                       )}
                     />

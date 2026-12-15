@@ -19,8 +19,8 @@ export type StatColorClass =
 
 const COLOR_STYLES: Record<StatColorClass, { badge: string; icon: string }> = {
   indigo: {
-    badge: 'bg-blue-50/90 ring-1 ring-blue-200/70',
-    icon: 'text-blue-600',
+    badge: 'bg-[#e7f0e3] ring-1 ring-[#d5ded1]',
+    icon: 'text-[#244530]',
   },
   green: {
     badge: 'bg-emerald-50/90 ring-1 ring-emerald-200/70',
@@ -51,8 +51,8 @@ const COLOR_STYLES: Record<StatColorClass, { badge: string; icon: string }> = {
     icon: 'text-sky-600',
   },
   slate: {
-    badge: 'bg-slate-100/90 ring-1 ring-slate-200/80',
-    icon: 'text-slate-600',
+    badge: 'bg-[#f1f4ea] ring-1 ring-[#e1e6dc]',
+    icon: 'text-[#546359]',
   },
 };
 
@@ -88,7 +88,7 @@ export function StatCard({
     return (
       <Card
         className={cn(
-          'gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0',
+          'gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(29,45,34,0.04)] ring-0',
           className
         )}
       >
@@ -107,14 +107,14 @@ export function StatCard({
   const cardContent = (
     <Card
       className={cn(
-        'gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0 transition-all duration-200 hover:border-slate-300/80 hover:shadow-md',
-        href && 'cursor-pointer hover:border-blue-300/80',
+        'gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(29,45,34,0.04)] ring-0 transition-all duration-200 hover:border-[#d5ded1] hover:shadow-md',
+        href && 'cursor-pointer hover:border-[#244530]/35',
         className
       )}
     >
       <CardContent className="p-5">
         <div className="flex items-center justify-between gap-3">
-          <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-[#546359]">
             {title}
           </p>
           <div
@@ -128,7 +128,7 @@ export function StatCard({
         </div>
 
         <div className="mt-3 flex items-baseline gap-2">
-          <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+          <span className="text-2xl font-bold tracking-tight text-[#1d2d22] tabular-nums">
             {value}
           </span>
           {trend && (
@@ -146,7 +146,7 @@ export function StatCard({
         </div>
 
         {description && (
-          <p className="mt-1.5 truncate text-xs text-slate-500">{description}</p>
+          <p className="mt-1.5 truncate text-xs text-[#546359]">{description}</p>
         )}
       </CardContent>
     </Card>
@@ -156,7 +156,7 @@ export function StatCard({
     return (
       <Link
         href={href}
-        className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+        className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#244530]/30"
       >
         {cardContent}
       </Link>

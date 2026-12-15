@@ -87,19 +87,19 @@ export function UpcomingPosts({
     .slice(0, 5);
 
   return (
-    <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-slate-100 px-6 py-4">
+    <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(29,45,34,0.04)] ring-0">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[#e1e6dc] px-6 py-4">
         <div className="min-w-0">
-          <CardTitle className="text-base font-semibold tracking-tight text-slate-900">
+          <CardTitle className="text-base font-semibold tracking-tight text-[#1d2d22]">
             Upcoming Scheduled Posts
           </CardTitle>
-          <CardDescription className="mt-0.5 text-xs text-slate-500">
+          <CardDescription className="mt-0.5 text-xs text-[#546359]">
             Next posts queued for publishing
           </CardDescription>
         </div>
         <Link
           href={viewAllHref}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-blue-600 transition-colors hover:bg-blue-50/70 hover:text-blue-700"
+          className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[#244530] transition-colors hover:bg-[#e7f0e3]"
         >
           <span>View calendar</span>
           <ArrowRight className="h-3.5 w-3.5" />
@@ -107,7 +107,7 @@ export function UpcomingPosts({
       </CardHeader>
       <CardContent className="p-0">
         {loading ? (
-          <div className="divide-y divide-slate-100 px-6 py-2">
+          <div className="divide-y divide-[#e1e6dc] px-6 py-2">
             {[1, 2, 3].map((i) => (
               <div key={i} className="flex items-center justify-between py-3.5">
                 <div className="space-y-2">
@@ -120,19 +120,19 @@ export function UpcomingPosts({
           </div>
         ) : upcomingPosts.length === 0 ? (
           <div className="p-6">
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 py-8 text-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-50 text-blue-500 ring-1 ring-blue-100">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#d5ded1] bg-[#f7f9f3] px-4 py-8 text-center">
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e7f0e3] text-[#244530] ring-1 ring-[#d5ded1]">
                 <CalendarClock className="h-5 w-5" />
               </div>
-              <p className="mt-3 text-sm font-semibold text-slate-800">
+              <p className="mt-3 text-sm font-semibold text-[#1d2d22]">
                 No upcoming scheduled posts
               </p>
-              <p className="mt-1 max-w-xs text-xs text-slate-500">
+              <p className="mt-1 max-w-xs text-xs text-[#546359]">
                 Schedule approved content to keep your publishing pipeline moving smoothly.
               </p>
               <Link
                 href={emptyActionHref}
-                className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-medium text-white shadow-xs transition-colors hover:bg-blue-700"
+                className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#ddf78c] px-3 text-xs font-semibold text-[#1d2d22] shadow-2xs transition-colors hover:bg-[#d2f074]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Schedule a Post</span>
@@ -140,36 +140,36 @@ export function UpcomingPosts({
             </div>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#e1e6dc]">
             {upcomingPosts.map((post) => {
               const dotClass = STATUS_DOT_COLORS[post.status] ?? 'bg-slate-400';
               return (
                 <Link
                   key={post._id}
                   href={`${postLinkPrefix}/${post._id}`}
-                  className="flex items-start justify-between gap-3 px-6 py-3.5 transition-colors hover:bg-slate-50/80"
+                  className="flex items-start justify-between gap-3 px-6 py-3.5 transition-colors hover:bg-[#f7f9f3]"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {post.platforms?.slice(0, 2).map((platform) => (
                         <span
                           key={platform}
-                          className="inline-flex items-center rounded-md border border-slate-200/70 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                          className="inline-flex items-center rounded-md border border-[#e1e6dc] bg-[#f7f9f3] px-2 py-0.5 text-[11px] font-medium text-slate-700"
                         >
                           {PLATFORM_LABELS[platform] ?? platform}
                         </span>
                       ))}
                       {post.platforms && post.platforms.length > 2 && (
-                        <span className="inline-flex items-center rounded-md border border-slate-200/70 bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                        <span className="inline-flex items-center rounded-md border border-[#e1e6dc] bg-[#f7f9f3] px-1.5 py-0.5 text-[11px] font-medium text-[#546359]">
                           +{post.platforms.length - 2}
                         </span>
                       )}
                     </div>
-                    <p className="mt-1.5 truncate text-sm font-medium text-slate-900">
+                    <p className="mt-1.5 truncate text-sm font-medium text-[#1d2d22]">
                       {post.title}
                     </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-                      <span className="truncate font-medium text-slate-600">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#546359]">
+                      <span className="truncate font-medium text-[#546359]">
                         {getClientName(post)}
                       </span>
                       <span className="inline-flex items-center gap-1 tabular-nums">

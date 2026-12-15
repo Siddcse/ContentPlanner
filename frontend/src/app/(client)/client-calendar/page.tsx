@@ -68,9 +68,9 @@ const PLATFORM_LABELS: Record<string, string> = Object.fromEntries(
 
 const PLATFORM_PILL_STYLES: Record<string, string> = {
   instagram: 'bg-pink-50 text-pink-700 border-pink-200',
-  facebook: 'bg-blue-50 text-blue-700 border-blue-200',
+  facebook: 'bg-[#e7f0e3] text-[#244530] border-[#d5ded1]',
   linkedin: 'bg-sky-50 text-sky-700 border-sky-200',
-  twitter: 'bg-slate-100 text-slate-700 border-slate-200',
+  twitter: 'bg-slate-100 text-slate-700 border-[#e1e6dc]',
   pinterest: 'bg-rose-50 text-rose-700 border-rose-200',
   youtube: 'bg-red-50 text-red-700 border-red-200',
 };
@@ -150,7 +150,7 @@ function PostThumbnail({
       <img
         src={thumbUrl}
         alt={post.title}
-        className={cn(dims, 'shrink-0 border border-slate-200/80 object-cover')}
+        className={cn(dims, 'shrink-0 border border-[#e1e6dc] object-cover')}
       />
     );
   }
@@ -159,7 +159,7 @@ function PostThumbnail({
     <div
       className={cn(
         dims,
-        'flex shrink-0 items-center justify-center border border-slate-200/80 bg-slate-100 text-slate-400'
+        'flex shrink-0 items-center justify-center border border-[#e1e6dc] bg-slate-100 text-slate-400'
       )}
     >
       <TypeIcon className={size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'} />
@@ -282,10 +282,10 @@ export default function ClientCalendarPage() {
     return (
       <div className="flex min-h-[380px] flex-col items-center justify-center rounded-xl border border-rose-200 bg-rose-50/50 p-8 text-center">
         <AlertCircle className="h-10 w-10 text-rose-500" />
-        <h2 className="mt-3 text-lg font-semibold text-slate-900">
+        <h2 className="mt-3 text-lg font-semibold text-[#1d2d22]">
           Unable to load your content calendar
         </h2>
-        <p className="mt-1 max-w-md text-sm text-slate-600">
+        <p className="mt-1 max-w-md text-sm text-[#546359]">
           We couldn&apos;t fetch your scheduled posts right now. Please try again.
         </p>
         <Button
@@ -303,10 +303,10 @@ export default function ClientCalendarPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="flex flex-col gap-4 rounded-xl border border-[#e1e6dc] bg-[#fefffb] p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-bold tracking-tight text-[#1d2d22]">
               Content Calendar
             </h1>
             <Badge
@@ -316,7 +316,7 @@ export default function ClientCalendarPage() {
               {calendarQuery.isLoading ? '...' : `${posts.length} scheduled`}
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-[#546359]">
             View your upcoming, pending approval, approved, and published posts by date.
           </p>
         </div>
@@ -334,7 +334,7 @@ export default function ClientCalendarPage() {
       </div>
 
       {/* Controls Toolbar */}
-      <Card className="border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+      <Card className="border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
         <CardContent className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
           {/* Date Navigation + View Toggle */}
           <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-start">
@@ -345,7 +345,7 @@ export default function ClientCalendarPage() {
                 size="icon-sm"
                 onClick={handlePrev}
                 aria-label="Previous period"
-                className="border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                className="border-[#e1e6dc] bg-[#fefffb] text-slate-700 hover:bg-[#f7f9f3]"
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
@@ -354,7 +354,7 @@ export default function ClientCalendarPage() {
                 variant="outline"
                 size="sm"
                 onClick={handleToday}
-                className="h-8 border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="h-8 border-[#e1e6dc] bg-[#fefffb] px-3 text-xs font-medium text-slate-700 hover:bg-[#f7f9f3]"
               >
                 Today
               </Button>
@@ -364,13 +364,13 @@ export default function ClientCalendarPage() {
                 size="icon-sm"
                 onClick={handleNext}
                 aria-label="Next period"
-                className="border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                className="border-[#e1e6dc] bg-[#fefffb] text-slate-700 hover:bg-[#f7f9f3]"
               >
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
 
-            <h2 className="text-base font-semibold tracking-tight text-slate-900 sm:ml-1">
+            <h2 className="text-base font-semibold tracking-tight text-[#1d2d22] sm:ml-1">
               {periodLabel}
             </h2>
           </div>
@@ -381,7 +381,7 @@ export default function ClientCalendarPage() {
               value={platformFilter}
               onValueChange={(value) => setPlatformFilter(value ?? 'all')}
             >
-              <SelectTrigger className="h-9 w-full min-w-[150px] border-slate-200 bg-white text-sm text-slate-700 sm:w-[165px]">
+              <SelectTrigger className="h-9 w-full min-w-[150px] border-[#e1e6dc] bg-[#fefffb] text-sm text-slate-700 sm:w-[165px]">
                 <SelectValue placeholder="All Platforms" />
               </SelectTrigger>
               <SelectContent>
@@ -398,7 +398,7 @@ export default function ClientCalendarPage() {
               value={statusFilter}
               onValueChange={(value) => setStatusFilter(value ?? 'all')}
             >
-              <SelectTrigger className="h-9 w-full min-w-[165px] border-slate-200 bg-white text-sm text-slate-700 sm:w-[185px]">
+              <SelectTrigger className="h-9 w-full min-w-[165px] border-[#e1e6dc] bg-[#fefffb] text-sm text-slate-700 sm:w-[185px]">
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
               <SelectContent>
@@ -414,7 +414,7 @@ export default function ClientCalendarPage() {
             <div
               role="group"
               aria-label="Calendar view"
-              className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+              className="inline-flex h-9 items-center rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-0.5"
             >
               <button
                 type="button"
@@ -422,8 +422,8 @@ export default function ClientCalendarPage() {
                 className={cn(
                   'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors',
                   view === 'month'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#fefffb] text-[#1d2d22] shadow-xs'
+                    : 'text-[#546359] hover:text-[#1d2d22]'
                 )}
               >
                 <CalendarDays className="h-3.5 w-3.5" />
@@ -435,8 +435,8 @@ export default function ClientCalendarPage() {
                 className={cn(
                   'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors',
                   view === 'week'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#fefffb] text-[#1d2d22] shadow-xs'
+                    : 'text-[#546359] hover:text-[#1d2d22]'
                 )}
               >
                 <CalendarIcon className="h-3.5 w-3.5" />
@@ -448,8 +448,8 @@ export default function ClientCalendarPage() {
                 className={cn(
                   'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors',
                   view === 'list'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#fefffb] text-[#1d2d22] shadow-xs'
+                    : 'text-[#546359] hover:text-[#1d2d22]'
                 )}
               >
                 <ListIcon className="h-3.5 w-3.5" />
@@ -467,7 +467,7 @@ export default function ClientCalendarPage() {
             {Array.from({ length: 4 }).map((_, idx) => (
               <Card
                 key={idx}
-                className="border border-slate-200/80 bg-white py-0 shadow-none ring-0"
+                className="border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-none ring-0"
               >
                 <CardContent className="flex items-center gap-4 p-4">
                   <Skeleton className="h-14 w-14 rounded-lg" />
@@ -481,18 +481,18 @@ export default function ClientCalendarPage() {
             ))}
           </div>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/70">
+          <div className="overflow-hidden rounded-xl border border-[#e1e6dc] bg-[#fefffb] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <div className="grid grid-cols-7 border-b border-[#e1e6dc] bg-[#f7f9f3]">
               {WEEKDAYS.map((day) => (
                 <div
                   key={day}
-                  className="px-3 py-2.5 text-center text-xs font-semibold tracking-wide text-slate-500 uppercase"
+                  className="px-3 py-2.5 text-center text-xs font-semibold tracking-wide text-[#546359] uppercase"
                 >
                   {day}
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-7 divide-x divide-y divide-slate-100">
+            <div className="grid grid-cols-7 divide-x divide-y divide-[#e1e6dc]">
               {Array.from({ length: view === 'week' ? 7 : 35 }).map((_, idx) => (
                 <div key={idx} className="min-h-[120px] p-2.5">
                   <Skeleton className="h-5 w-6 rounded-full" />
@@ -505,15 +505,15 @@ export default function ClientCalendarPage() {
       ) : view === 'list' ? (
         /* List View */
         listGroups.length === 0 ? (
-          <Card className="border border-slate-200/80 bg-white py-0 shadow-none ring-0">
+          <Card className="border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-none ring-0">
             <CardContent className="flex flex-col items-center justify-center py-16 text-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
                 <CalendarDays className="h-6 w-6" />
               </div>
-              <h3 className="mt-3 text-base font-semibold text-slate-900">
+              <h3 className="mt-3 text-base font-semibold text-[#1d2d22]">
                 No scheduled posts in {periodLabel}
               </h3>
-              <p className="mt-1 max-w-sm text-sm text-slate-500">
+              <p className="mt-1 max-w-sm text-sm text-[#546359]">
                 {hasActiveFilters
                   ? 'No posts match the selected platform or status filters.'
                   : 'Scheduled content for your brand will appear here once your agency adds dates.'}
@@ -560,12 +560,12 @@ export default function ClientCalendarPage() {
                     </span>
                   </div>
 
-                  <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                  <div className="divide-y divide-[#e1e6dc] overflow-hidden rounded-xl border border-[#e1e6dc] bg-[#fefffb] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
                     {group.items.map((post) => {
                       const caption = getCaptionPreview(post.captions);
                       const statusClass =
                         STATUS_COLORS[post.status] ??
-                        'bg-slate-100 text-slate-700 border-slate-200';
+                        'bg-slate-100 text-slate-700 border-[#e1e6dc]';
                       const dotClass =
                         STATUS_DOT_COLORS[post.status] ?? 'bg-slate-400';
 
@@ -573,24 +573,24 @@ export default function ClientCalendarPage() {
                         <Link
                           key={post._id}
                           href={`/client-posts/${post._id}`}
-                          className="group flex flex-col gap-3 p-4 transition-colors hover:bg-slate-50/80 sm:flex-row sm:items-center sm:justify-between"
+                          className="group flex flex-col gap-3 p-4 transition-colors hover:bg-[#f7f9f3] sm:flex-row sm:items-center sm:justify-between"
                         >
                           <div className="flex min-w-0 items-start gap-3.5">
                             <PostThumbnail post={post} size="md" />
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="truncate text-sm font-semibold text-slate-900 group-hover:text-teal-700">
+                                <span className="truncate text-sm font-semibold text-[#1d2d22] group-hover:text-teal-700">
                                   {post.title}
                                 </span>
                                 {post.scheduledTime && (
-                                  <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                                  <span className="inline-flex items-center gap-1 text-xs text-[#546359]">
                                     <Clock className="h-3 w-3" />
                                     {post.scheduledTime}
                                   </span>
                                 )}
                               </div>
                               {caption && (
-                                <p className="mt-1 line-clamp-1 text-xs text-slate-500">
+                                <p className="mt-1 line-clamp-1 text-xs text-[#546359]">
                                   {caption}
                                 </p>
                               )}
@@ -601,7 +601,7 @@ export default function ClientCalendarPage() {
                                     className={cn(
                                       'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium',
                                       PLATFORM_PILL_STYLES[platform] ??
-                                        'border-slate-200 bg-slate-100 text-slate-700'
+                                        'border-[#e1e6dc] bg-slate-100 text-slate-700'
                                     )}
                                   >
                                     {PLATFORM_LABELS[platform] ?? platform}
@@ -641,7 +641,7 @@ export default function ClientCalendarPage() {
         /* Month & Week Grid Views */
         <div className="space-y-4">
           {posts.length === 0 && (
-            <Card className="border border-slate-200/80 bg-white py-0 shadow-none ring-0">
+            <Card className="border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-none ring-0">
               <CardContent className="flex flex-col items-center justify-between gap-3 px-5 py-4 sm:flex-row">
                 <div className="flex items-center gap-3">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400">
@@ -651,7 +651,7 @@ export default function ClientCalendarPage() {
                     <p className="text-sm font-medium text-slate-800">
                       No scheduled posts for {periodLabel}
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-[#546359]">
                       {hasActiveFilters
                         ? 'Try clearing your platform or status filter to see more posts.'
                         : 'Posts with scheduled dates will appear on the calendar below.'}
@@ -672,14 +672,14 @@ export default function ClientCalendarPage() {
             </Card>
           )}
 
-          <div className="overflow-x-auto rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <div className="overflow-x-auto rounded-xl border border-[#e1e6dc] bg-[#fefffb] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <div className="min-w-[780px]">
               {/* Weekday Header */}
-              <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/80">
+              <div className="grid grid-cols-7 border-b border-[#e1e6dc] bg-[#f7f9f3]">
                 {WEEKDAYS.map((day) => (
                   <div
                     key={day}
-                    className="px-3 py-2.5 text-center text-xs font-semibold tracking-wide text-slate-500 uppercase"
+                    className="px-3 py-2.5 text-center text-xs font-semibold tracking-wide text-[#546359] uppercase"
                   >
                     {day}
                   </div>
@@ -687,7 +687,7 @@ export default function ClientCalendarPage() {
               </div>
 
               {/* Date Cells */}
-              <div className="grid grid-cols-7 divide-x divide-y divide-slate-100">
+              <div className="grid grid-cols-7 divide-x divide-y divide-[#e1e6dc]">
                 {calendarDays.map((day) => {
                   const key = format(day, 'yyyy-MM-dd');
                   const dayPosts = postsByDate[key] ?? [];
@@ -704,7 +704,7 @@ export default function ClientCalendarPage() {
                       className={cn(
                         'flex flex-col p-2 transition-colors',
                         view === 'week' ? 'min-h-[260px]' : 'min-h-[136px]',
-                        !inCurrentMonth && 'bg-slate-50/60 text-slate-400',
+                        !inCurrentMonth && 'bg-[#f7f9f3] text-slate-400',
                         today && 'bg-teal-50/30'
                       )}
                     >
@@ -732,7 +732,7 @@ export default function ClientCalendarPage() {
                         {visiblePosts.map((post) => {
                           const statusClass =
                             STATUS_COLORS[post.status] ??
-                            'bg-slate-100 text-slate-700 border-slate-200';
+                            'bg-slate-100 text-slate-700 border-[#e1e6dc]';
                           const dotClass =
                             STATUS_DOT_COLORS[post.status] ?? 'bg-slate-400';
 
@@ -740,7 +740,7 @@ export default function ClientCalendarPage() {
                             <Link
                               key={post._id}
                               href={`/client-posts/${post._id}`}
-                              className="group block rounded-lg border border-slate-200/80 bg-white p-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all hover:border-teal-300 hover:shadow-xs"
+                              className="group block rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all hover:border-teal-300 hover:shadow-xs"
                             >
                               <div className="flex items-start gap-1.5">
                                 <PostThumbnail post={post} size="sm" />
@@ -748,7 +748,7 @@ export default function ClientCalendarPage() {
                                   <p className="truncate text-xs font-medium text-slate-800 group-hover:text-teal-700">
                                     {post.title}
                                   </p>
-                                  <div className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-500">
+                                  <div className="mt-0.5 flex items-center gap-1 text-[10px] text-[#546359]">
                                     {post.scheduledTime && (
                                       <span>{post.scheduledTime}</span>
                                     )}
@@ -764,7 +764,7 @@ export default function ClientCalendarPage() {
                                       className={cn(
                                         'inline-flex items-center rounded border px-1 py-0 text-[10px] font-medium leading-4',
                                         PLATFORM_PILL_STYLES[platform] ??
-                                          'border-slate-200 bg-slate-100 text-slate-600'
+                                          'border-[#e1e6dc] bg-slate-100 text-[#546359]'
                                       )}
                                     >
                                       {PLATFORM_LABELS[platform] ?? platform}

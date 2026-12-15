@@ -142,7 +142,7 @@ export function TaskSubmitModal({ task, onClose }: TaskSubmitModalProps) {
             <Badge variant="outline">
               {task.clientId?.companyName || task.clientId?.name || 'Client'}
             </Badge>
-            <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700">
+            <Badge variant="outline" className="border-[#d5ded1] bg-[#e7f0e3] text-[#244530]">
               Submitting Version v{(task.submissionVersion || 0) + 1}
             </Badge>
           </div>
@@ -169,11 +169,11 @@ export function TaskSubmitModal({ task, onClose }: TaskSubmitModalProps) {
               Attach / Upload Deliverables
             </Label>
             <div className="flex items-center gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#e1e6dc] bg-[#fefffb] px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-[#f7f9f3]">
                 {uploading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#244530]" />
                 ) : (
-                  <Upload className="h-3.5 w-3.5 text-blue-600" />
+                  <Upload className="h-3.5 w-3.5 text-[#244530]" />
                 )}
                 {uploading ? 'Uploading...' : 'Upload Files'}
                 <Input
@@ -195,13 +195,13 @@ export function TaskSubmitModal({ task, onClose }: TaskSubmitModalProps) {
                 {mediaList.map((m, idx) => (
                   <div
                     key={`${m.url}-${idx}`}
-                    className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-md border border-[#e1e6dc] bg-[#f7f9f3] px-2.5 py-1.5 text-xs"
                   >
                     <a
                       href={m.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="truncate text-blue-600 hover:underline"
+                      className="truncate text-[#244530] hover:underline"
                     >
                       {m.fileName || m.url}
                     </a>
@@ -245,16 +245,16 @@ export function TaskSubmitModal({ task, onClose }: TaskSubmitModalProps) {
           </div>
 
           {previousVersions.length > 0 && (
-            <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+            <div className="space-y-1.5 rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-3">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                <History className="h-3.5 w-3.5 text-slate-500" />
+                <History className="h-3.5 w-3.5 text-[#546359]" />
                 Previous Submissions ({previousVersions.length})
               </p>
               <div className="max-h-32 space-y-1.5 overflow-y-auto pr-1">
                 {previousVersions.map((sub) => (
                   <div
                     key={sub.version}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 bg-white px-2.5 py-1.5 text-[11px]"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#e1e6dc] bg-[#fefffb] px-2.5 py-1.5 text-[11px]"
                   >
                     <div className="min-w-0 flex-1">
                       <span className="font-semibold text-slate-800">v{sub.version}</span>
@@ -264,7 +264,7 @@ export function TaskSubmitModal({ task, onClose }: TaskSubmitModalProps) {
                           : ''}
                       </span>
                       {sub.notes && (
-                        <p className="truncate text-slate-600">{sub.notes}</p>
+                        <p className="truncate text-[#546359]">{sub.notes}</p>
                       )}
                     </div>
                     {sub.media?.[0]?.url && (
@@ -272,7 +272,7 @@ export function TaskSubmitModal({ task, onClose }: TaskSubmitModalProps) {
                         href={sub.media[0].url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex shrink-0 items-center gap-1 text-blue-600 hover:underline"
+                        className="inline-flex shrink-0 items-center gap-1 text-[#244530] hover:underline"
                       >
                         {sub.media.length} file(s)
                         <ExternalLink className="h-3 w-3" />
@@ -300,7 +300,7 @@ export function TaskSubmitModal({ task, onClose }: TaskSubmitModalProps) {
             size="sm"
             onClick={() => submitMutation.mutate()}
             disabled={submitMutation.isPending || uploading}
-            className="gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
+            className="gap-1.5 bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
           >
             {submitMutation.isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

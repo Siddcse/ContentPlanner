@@ -263,17 +263,17 @@ export default function MediaPage() {
         <div className="flex items-center gap-3">
           <div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              <h1 className="text-2xl font-bold tracking-tight text-[#1d2d22]">
                 Media Library
               </h1>
               <Badge
                 variant="secondary"
-                className="bg-blue-50 text-blue-700 border border-blue-200 font-semibold"
+                className="bg-[#e7f0e3] text-[#244530] border border-[#d5ded1] font-semibold"
               >
                 {totalCount}
               </Badge>
             </div>
-            <p className="text-sm text-slate-500 mt-1">
+            <p className="text-sm text-[#546359] mt-1">
               Manage and organize creative assets for your agency clients.
             </p>
           </div>
@@ -284,14 +284,14 @@ export default function MediaPage() {
             type="button"
             variant="outline"
             onClick={() => setShowUploadZone((prev) => !prev)}
-            className="border-slate-200 text-slate-700"
+            className="border-[#e1e6dc] text-slate-700"
           >
             {showUploadZone ? 'Hide Uploader' : 'Show Uploader'}
           </Button>
           <Button
             type="button"
             onClick={handleUploadButtonClick}
-            className="bg-blue-600 hover:bg-blue-700 text-white gap-2"
+            className="bg-[#244530] hover:bg-[#1d3827] text-white gap-2"
           >
             <UploadCloud className="h-4 w-4" />
             Upload Creative
@@ -303,15 +303,15 @@ export default function MediaPage() {
       {showUploadZone && (
         <Card
           ref={uploadZoneRef}
-          className="border-slate-200 shadow-xs bg-white"
+          className="border-[#e1e6dc] shadow-xs bg-[#fefffb]"
         >
           <CardContent className="p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">
+                <h2 className="text-sm font-semibold text-[#1d2d22]">
                   Upload Creatives
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#546359]">
                   Optionally assign uploaded files to a client workspace.
                 </p>
               </div>
@@ -320,7 +320,7 @@ export default function MediaPage() {
                   value={uploadClientId}
                   onValueChange={(val) => setUploadClientId(val ?? 'none')}
                 >
-                  <SelectTrigger className="w-full border-slate-200 bg-white">
+                  <SelectTrigger className="w-full border-[#e1e6dc] bg-[#fefffb]">
                     <SelectValue placeholder="Assign to client (optional)" />
                   </SelectTrigger>
                   <SelectContent>
@@ -340,13 +340,13 @@ export default function MediaPage() {
               className={cn(
                 'flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors cursor-pointer',
                 isDragActive
-                  ? 'border-blue-600 bg-blue-50/70'
-                  : 'border-slate-300 bg-slate-50/60 hover:border-blue-400 hover:bg-slate-50',
+                  ? 'border-blue-600 bg-[#e7f0e3]'
+                  : 'border-[#e1e6dc] bg-[#f7f9f3] hover:border-blue-400 hover:bg-[#f7f9f3]',
                 uploadMutation.isPending && 'opacity-60 cursor-not-allowed'
               )}
             >
               <input {...getInputProps()} />
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-600 mb-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#e7f0e3] text-[#244530] mb-3">
                 {uploadMutation.isPending ? (
                   <Loader2 className="h-6 w-6 animate-spin" />
                 ) : (
@@ -358,7 +358,7 @@ export default function MediaPage() {
                   ? 'Drop files to upload'
                   : 'Drag & drop images or videos here, or click to select'}
               </p>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-[#546359] mt-1">
                 JPG, JPEG, PNG, WEBP, or MP4 • Max 50MB per file • Multiple
                 files supported
               </p>
@@ -366,7 +366,7 @@ export default function MediaPage() {
               {uploadMutation.isPending && (
                 <div className="w-full max-w-md mt-4 space-y-1.5">
                   <Progress value={uploadProgress} className="h-2" />
-                  <p className="text-xs font-medium text-slate-600">
+                  <p className="text-xs font-medium text-[#546359]">
                     Uploading {uploadingCount}{' '}
                     {uploadingCount === 1 ? 'file' : 'files'}...{' '}
                     {uploadProgress}%
@@ -379,20 +379,20 @@ export default function MediaPage() {
       )}
 
       {/* Filter Bar */}
-      <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+      <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between bg-[#fefffb] p-4 rounded-xl border border-[#e1e6dc] shadow-xs">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by filename..."
-            className="pl-9 pr-8 border-slate-200 focus-visible:ring-blue-600"
+            className="pl-9 pr-8 border-[#e1e6dc] focus-visible:ring-blue-600"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#546359] cursor-pointer"
               aria-label="Clear search"
             >
               <X className="h-4 w-4" />
@@ -417,8 +417,8 @@ export default function MediaPage() {
                 className={cn(
                   'px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer',
                   typeFilter === option.value
-                    ? 'bg-white text-blue-600 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#fefffb] text-[#244530] shadow-xs'
+                    : 'text-[#546359] hover:text-[#1d2d22]'
                 )}
               >
                 {option.label}
@@ -442,7 +442,7 @@ export default function MediaPage() {
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {Array.from({ length: 8 }).map((_, idx) => (
-            <Card key={idx} className="overflow-hidden border-slate-200">
+            <Card key={idx} className="overflow-hidden border-[#e1e6dc]">
               <Skeleton className="aspect-video w-full" />
               <CardContent className="p-4 space-y-2.5">
                 <Skeleton className="h-4 w-3/4" />
@@ -456,15 +456,15 @@ export default function MediaPage() {
           ))}
         </div>
       ) : mediaItems.length === 0 ? (
-        <Card className="border-dashed border-slate-300 bg-slate-50/50">
+        <Card className="border-dashed border-[#e1e6dc] bg-[#f7f9f3]">
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-blue-50 text-blue-600 mb-4">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e7f0e3] text-[#244530] mb-4">
               <ImageIcon className="h-7 w-7" />
             </div>
-            <h3 className="text-base font-semibold text-slate-900">
+            <h3 className="text-base font-semibold text-[#1d2d22]">
               No creatives found
             </h3>
-            <p className="text-sm text-slate-500 max-w-sm mt-1">
+            <p className="text-sm text-[#546359] max-w-sm mt-1">
               {search || typeFilter !== 'all' || clientFilter !== 'all'
                 ? 'No media matches your current filters. Try clearing or adjusting your search.'
                 : 'Upload your first image or video creative to start building your agency media library.'}
@@ -495,7 +495,7 @@ export default function MediaPage() {
             return (
               <Card
                 key={item._id}
-                className="group overflow-hidden border-slate-200 bg-white shadow-xs hover:shadow-md transition-shadow flex flex-col"
+                className="group overflow-hidden border-[#e1e6dc] bg-[#fefffb] shadow-xs hover:shadow-md transition-shadow flex flex-col"
               >
                 {/* Thumbnail */}
                 <button
@@ -512,7 +512,7 @@ export default function MediaPage() {
                         playsInline
                       />
                       <div className="absolute inset-0 flex items-center justify-center bg-slate-950/25 group-hover:bg-slate-950/40 transition-colors">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-blue-600 shadow-sm">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#fefffb] text-[#244530] shadow-sm">
                           <Play className="h-5 w-5 fill-current ml-0.5" />
                         </div>
                       </div>
@@ -544,30 +544,30 @@ export default function MediaPage() {
                 <CardContent className="p-4 flex-1 flex flex-col justify-between gap-3">
                   <div className="space-y-1.5">
                     <p
-                      className="text-sm font-semibold text-slate-900 truncate"
+                      className="text-sm font-semibold text-[#1d2d22] truncate"
                       title={item.fileName}
                     >
                       {item.fileName}
                     </p>
-                    <div className="flex items-center justify-between text-xs text-slate-500">
+                    <div className="flex items-center justify-between text-xs text-[#546359]">
                       <span>{formatFileSize(item.fileSize)}</span>
                       <span>{formatUploadDate(item.createdAt)}</span>
                     </div>
                     {clientName && (
-                      <div className="flex items-center gap-1.5 text-xs text-slate-600 pt-0.5">
+                      <div className="flex items-center gap-1.5 text-xs text-[#546359] pt-0.5">
                         <Building2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                         <span className="truncate">{clientName}</span>
                       </div>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#e1e6dc]">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => handleCopyUrl(item)}
-                      className="flex-1 gap-1.5 text-xs border-slate-200 text-slate-700 hover:text-blue-600"
+                      className="flex-1 gap-1.5 text-xs border-[#e1e6dc] text-slate-700 hover:text-[#244530]"
                     >
                       {isCopied ? (
                         <>
@@ -609,10 +609,10 @@ export default function MediaPage() {
       >
         <DialogContent className="sm:max-w-3xl p-6">
           <DialogHeader>
-            <DialogTitle className="truncate pr-6 text-slate-900">
+            <DialogTitle className="truncate pr-6 text-[#1d2d22]">
               {previewMedia?.fileName}
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-[#546359]">
               {previewMedia
                 ? `${formatFileSize(previewMedia.fileSize)} • Uploaded ${formatUploadDate(previewMedia.createdAt)}`
                 : ''}
@@ -652,7 +652,7 @@ export default function MediaPage() {
             <AlertDialogTitle>Delete Creative</AlertDialogTitle>
             <AlertDialogDescription>
               Are you sure you want to delete{' '}
-              <span className="font-medium text-slate-900">
+              <span className="font-medium text-[#1d2d22]">
                 {deleteTarget?.fileName}
               </span>
               ? This action cannot be undone.

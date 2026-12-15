@@ -595,7 +595,7 @@ export default function ApprovalsPage() {
                                 className={cn(
                                   'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium',
                                   PLATFORM_PILL_STYLES[platform] ??
-                                    'border-slate-200 bg-slate-50 text-slate-700'
+                                    'border-[#e1e6dc] bg-[#f7f9f3] text-slate-700'
                                 )}
                               >
                                 {getPlatformLabel(platform)}
@@ -716,7 +716,7 @@ export default function ApprovalsPage() {
                                   className={cn(
                                     'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium',
                                     PLATFORM_PILL_STYLES[platform] ??
-                                      'border-slate-200 bg-slate-50 text-slate-700'
+                                      'border-[#e1e6dc] bg-[#f7f9f3] text-slate-700'
                                   )}
                                 >
                                   {getPlatformLabel(platform)}
@@ -880,7 +880,7 @@ export default function ApprovalsPage() {
                                 className={cn(
                                   'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium',
                                   PLATFORM_PILL_STYLES[platform] ??
-                                    'border-slate-200 bg-slate-50 text-slate-700'
+                                    'border-[#e1e6dc] bg-[#f7f9f3] text-slate-700'
                                 )}
                               >
                                 {getPlatformLabel(platform)}

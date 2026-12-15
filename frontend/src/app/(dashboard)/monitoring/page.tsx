@@ -77,8 +77,8 @@ interface CompanyStatRow {
 }
 
 const WORK_STATUS_BADGE: Record<string, string> = {
-  pending: 'border-slate-200 bg-slate-100 text-slate-700',
-  in_progress: 'border-blue-200 bg-blue-50 text-blue-700',
+  pending: 'border-[#e1e6dc] bg-slate-100 text-slate-700',
+  in_progress: 'border-[#d5ded1] bg-[#e7f0e3] text-[#244530]',
   submitted: 'border-amber-200 bg-amber-50 text-amber-800',
   approved: 'border-emerald-200 bg-emerald-50 text-emerald-700',
   changes_requested: 'border-orange-200 bg-orange-50 text-orange-800',
@@ -261,10 +261,10 @@ function AdminMonitoringPage() {
             <Activity className="h-3.5 w-3.5" />
             Admin Work Monitoring
           </span>
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-[#1d2d22]">
             Employee Work &amp; Submission Review
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-[#546359]">
             Monitor live team timers, track deadlines, review employee submissions, and watch real-time plan changes.
           </p>
         </div>
@@ -277,9 +277,9 @@ function AdminMonitoringPage() {
       {/* Summary Cards (Click to filter) */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         {[
-          { key: 'all', label: 'Total', value: summary.total, cls: 'text-slate-900' },
-          { key: 'pending', label: 'Pending', value: summary.pending, cls: 'text-slate-600' },
-          { key: 'in_progress', label: 'In Progress', value: summary.inProgress, cls: 'text-blue-600' },
+          { key: 'all', label: 'Total', value: summary.total, cls: 'text-[#1d2d22]' },
+          { key: 'pending', label: 'Pending', value: summary.pending, cls: 'text-[#546359]' },
+          { key: 'in_progress', label: 'In Progress', value: summary.inProgress, cls: 'text-[#244530]' },
           { key: 'submitted', label: 'Submitted', value: summary.submitted, cls: 'text-amber-600' },
           { key: 'changes_requested', label: 'Changes Req.', value: summary.changesRequested, cls: 'text-orange-600' },
           { key: 'approved', label: 'Approved', value: summary.approved, cls: 'text-emerald-600' },
@@ -302,12 +302,12 @@ function AdminMonitoringPage() {
                   setActiveTab('tasks');
                 }
               }}
-              className={`cursor-pointer transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md ${
-                isSelected ? 'border-blue-500 ring-1 ring-blue-500/20 shadow-sm' : 'border-slate-200'
+              className={`cursor-pointer transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#d5ded1] hover:shadow-md ${
+                isSelected ? 'border-blue-500 ring-1 ring-blue-500/20 shadow-sm' : 'border-[#e1e6dc]'
               }`}
             >
               <CardContent className="p-3.5">
-                <p className="text-xs font-medium text-slate-500">{card.label}</p>
+                <p className="text-xs font-medium text-[#546359]">{card.label}</p>
                 <p className={`mt-1 text-2xl font-bold ${card.cls}`}>{card.value}</p>
               </CardContent>
             </Card>
@@ -333,7 +333,7 @@ function AdminMonitoringPage() {
             }}
             className={
               statusFilter === 'submitted'
-                ? 'h-8 border-amber-300 bg-white text-xs text-amber-800 hover:bg-amber-100'
+                ? 'h-8 border-amber-300 bg-[#fefffb] text-xs text-amber-800 hover:bg-amber-100'
                 : 'h-8 bg-amber-600 text-xs text-white hover:bg-amber-700'
             }
           >
@@ -354,7 +354,7 @@ function AdminMonitoringPage() {
 
         {/* Tasks Tab */}
         <TabsContent value="tasks" className="space-y-4">
-          <Card className="border-slate-200">
+          <Card className="border-[#e1e6dc]">
             <CardContent className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -415,8 +415,8 @@ function AdminMonitoringPage() {
           {monitoringQuery.isLoading ? (
             <Skeleton className="h-64 w-full rounded-xl" />
           ) : tasks.length === 0 ? (
-            <Card className="border-slate-200">
-              <CardContent className="py-12 text-center text-sm text-slate-500">
+            <Card className="border-[#e1e6dc]">
+              <CardContent className="py-12 text-center text-sm text-[#546359]">
                 No tasks found.
               </CardContent>
             </Card>
@@ -428,7 +428,7 @@ function AdminMonitoringPage() {
                 return (
                   <Card
                     key={task._id}
-                    className="border-slate-200 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
+                    className="border-[#e1e6dc] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#d5ded1] hover:shadow-md"
                   >
                     <CardContent className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
                       <div className="space-y-1.5">
@@ -443,8 +443,8 @@ function AdminMonitoringPage() {
                             <Badge className="bg-rose-100 text-rose-700">Overdue</Badge>
                           )}
                         </div>
-                        <h3 className="font-semibold text-slate-900">{task.title}</h3>
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                        <h3 className="font-semibold text-[#1d2d22]">{task.title}</h3>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#546359]">
                           <span>
                             Employee: <strong>{task.assignedTo?.name || 'Unassigned'}</strong>
                           </span>
@@ -484,7 +484,7 @@ function AdminMonitoringPage() {
                         <Button
                           size="sm"
                           onClick={() => openReviewModal(task)}
-                          className="h-8 gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
+                          className="h-8 gap-1.5 bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
                         >
                           <ClipboardCheck className="h-3.5 w-3.5" />
                           Review
@@ -504,15 +504,15 @@ function AdminMonitoringPage() {
             {employeeStats.map((row) => (
               <Card
                 key={row.employee._id}
-                className="border-slate-200 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
+                className="border-[#e1e6dc] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#d5ded1] hover:shadow-md"
               >
                 <CardContent className="space-y-3 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="font-semibold text-slate-900">
+                      <h3 className="font-semibold text-[#1d2d22]">
                         {row.employee.name}
                       </h3>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-[#546359]">
                         {row.employee.profession || row.employee.email}
                       </p>
                     </div>
@@ -527,15 +527,15 @@ function AdminMonitoringPage() {
                     </Button>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-center text-xs sm:grid-cols-6">
-                    <div className="rounded bg-slate-50 p-1.5">
+                    <div className="rounded bg-[#f7f9f3] p-1.5">
                       <div className="font-bold">{row.total}</div>
-                      <div className="text-slate-500">Total</div>
+                      <div className="text-[#546359]">Total</div>
                     </div>
-                    <div className="rounded bg-slate-50 p-1.5">
+                    <div className="rounded bg-[#f7f9f3] p-1.5">
                       <div className="font-bold">{row.pending}</div>
-                      <div className="text-slate-500">Pending</div>
+                      <div className="text-[#546359]">Pending</div>
                     </div>
-                    <div className="rounded bg-blue-50 p-1.5 text-blue-700">
+                    <div className="rounded bg-[#e7f0e3] p-1.5 text-[#244530]">
                       <div className="font-bold">{row.inProgress}</div>
                       <div>Active</div>
                     </div>
@@ -564,7 +564,7 @@ function AdminMonitoringPage() {
             {companyStats.map((row) => (
               <Card
                 key={row.client._id}
-                className="border-slate-200 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
+                className="border-[#e1e6dc] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#d5ded1] hover:shadow-md"
               >
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base">
@@ -572,7 +572,7 @@ function AdminMonitoringPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 text-xs">
-                  <div className="flex justify-between text-slate-600">
+                  <div className="flex justify-between text-[#546359]">
                     <span>Completion ({row.approved}/{row.total})</span>
                     <span className="font-semibold">{row.progressPct}%</span>
                   </div>
@@ -691,12 +691,12 @@ function AdminMonitoringPage() {
               .sort((a, b) => Number(b.isOnline) - Number(a.isOnline) || b.activityPct - a.activityPct);
 
             return (
-              <Card className="border-slate-200">
+              <Card className="border-[#e1e6dc]">
                 <CardHeader className="space-y-3 pb-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <CardTitle className="text-base font-bold text-slate-900">
+                        <CardTitle className="text-base font-bold text-[#1d2d22]">
                           Real-time insights
                         </CardTitle>
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
@@ -704,7 +704,7 @@ function AdminMonitoringPage() {
                           Live
                         </span>
                       </div>
-                      <p className="mt-0.5 text-xs text-slate-500">
+                      <p className="mt-0.5 text-xs text-[#546359]">
                         What the team is doing right now
                       </p>
                     </div>
@@ -717,8 +717,8 @@ function AdminMonitoringPage() {
                         onClick={() => setMemberPresenceFilter('all')}
                         className={`rounded-md px-3 py-1 font-medium transition ${
                           memberPresenceFilter === 'all'
-                            ? 'bg-white text-slate-900 shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
+                            ? 'bg-[#fefffb] text-[#1d2d22] shadow-xs'
+                            : 'text-[#546359] hover:text-[#1d2d22]'
                         }`}
                       >
                         All ({memberRows.length})
@@ -728,8 +728,8 @@ function AdminMonitoringPage() {
                         onClick={() => setMemberPresenceFilter('online')}
                         className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition ${
                           memberPresenceFilter === 'online'
-                            ? 'bg-white text-slate-900 shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
+                            ? 'bg-[#fefffb] text-[#1d2d22] shadow-xs'
+                            : 'text-[#546359] hover:text-[#1d2d22]'
                         }`}
                       >
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -740,8 +740,8 @@ function AdminMonitoringPage() {
                         onClick={() => setMemberPresenceFilter('offline')}
                         className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition ${
                           memberPresenceFilter === 'offline'
-                            ? 'bg-white text-slate-900 shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
+                            ? 'bg-[#fefffb] text-[#1d2d22] shadow-xs'
+                            : 'text-[#546359] hover:text-[#1d2d22]'
                         }`}
                       >
                         <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
@@ -764,7 +764,7 @@ function AdminMonitoringPage() {
                 <CardContent className="p-0">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
-                      <thead className="border-y border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      <thead className="border-y border-[#e1e6dc] bg-[#f7f9f3] text-[11px] font-semibold uppercase tracking-wider text-[#546359]">
                         <tr>
                           <th className="px-4 py-2.5">Member</th>
                           <th className="px-4 py-2.5">Team</th>
@@ -773,10 +773,10 @@ function AdminMonitoringPage() {
                           <th className="px-4 py-2.5 text-right">Timer Control</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-[#e1e6dc]">
                         {filteredMembers.length === 0 ? (
                           <tr>
-                            <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                            <td colSpan={5} className="px-4 py-8 text-center text-[#546359]">
                               No team members match the current filter.
                             </td>
                           </tr>
@@ -796,7 +796,7 @@ function AdminMonitoringPage() {
                               <tr
                                 key={m.row.employee._id}
                                 onClick={() => setHistoryEmployee(m.row.employee)}
-                                className="cursor-pointer transition hover:bg-slate-50/80"
+                                className="cursor-pointer transition hover:bg-[#f7f9f3]"
                               >
                                 <td className="px-4 py-3">
                                   <div className="flex items-center gap-3">
@@ -809,7 +809,7 @@ function AdminMonitoringPage() {
                                       />
                                     </div>
                                     <div>
-                                      <p className="font-semibold text-slate-900">
+                                      <p className="font-semibold text-[#1d2d22]">
                                         {m.row.employee.name}
                                       </p>
                                       <p
@@ -826,7 +826,7 @@ function AdminMonitoringPage() {
                                     </div>
                                   </div>
                                 </td>
-                                <td className="px-4 py-3 text-slate-600 capitalize">
+                                <td className="px-4 py-3 text-[#546359] capitalize">
                                   {m.row.employee.profession ||
                                     (m.row.employee.role || '').replace('_', ' ')}
                                 </td>
@@ -844,11 +844,11 @@ function AdminMonitoringPage() {
                                     <div className="flex items-center gap-2">
                                       <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500 animate-pulse" />
                                       <div className="min-w-0">
-                                        <p className="truncate font-medium text-slate-900 max-w-[260px]">
+                                        <p className="truncate font-medium text-[#1d2d22] max-w-[260px]">
                                           {m.activeTask.title}
                                         </p>
                                         {clientLabel && (
-                                          <p className="text-[11px] text-slate-500">
+                                          <p className="text-[11px] text-[#546359]">
                                             {clientLabel}
                                           </p>
                                         )}
@@ -856,7 +856,7 @@ function AdminMonitoringPage() {
                                     </div>
                                   ) : m.resumableTask ? (
                                     <div className="min-w-0">
-                                      <p className="truncate text-slate-600 max-w-[260px]">
+                                      <p className="truncate text-[#546359] max-w-[260px]">
                                         Last: {m.resumableTask.title}
                                       </p>
                                     </div>
@@ -890,7 +890,7 @@ function AdminMonitoringPage() {
             );
           })()}
 
-          <Card className="border-slate-200">
+          <Card className="border-[#e1e6dc]">
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Activity className="h-4 w-4 text-emerald-600" />
@@ -901,7 +901,7 @@ function AdminMonitoringPage() {
               {liveFeedQuery.isLoading ? (
                 <Skeleton className="h-48 w-full" />
               ) : liveFeed.length === 0 ? (
-                <p className="py-8 text-center text-slate-500">
+                <p className="py-8 text-center text-[#546359]">
                   No activity recorded yet.
                 </p>
               ) : (
@@ -918,18 +918,18 @@ function AdminMonitoringPage() {
                   return (
                     <div
                       key={act._id}
-                      className="flex flex-col gap-1.5 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-start sm:justify-between"
+                      className="flex flex-col gap-1.5 rounded-lg border border-[#e1e6dc] p-3 sm:flex-row sm:items-start sm:justify-between"
                     >
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge variant="outline" className="capitalize">
                             {act.action.replace(/_/g, ' ')}
                           </Badge>
-                          <span className="font-semibold text-slate-900">
+                          <span className="font-semibold text-[#1d2d22]">
                             {actorName}
                           </span>
-                          <span className="text-slate-500">on</span>
-                          <span className="font-semibold text-blue-700">
+                          <span className="text-[#546359]">on</span>
+                          <span className="font-semibold text-[#244530]">
                             {postTitle}
                           </span>
                           {clientName && (
@@ -939,7 +939,7 @@ function AdminMonitoringPage() {
                         {act.previousWorkStatus &&
                           act.newWorkStatus &&
                           act.previousWorkStatus !== act.newWorkStatus && (
-                            <p className="text-slate-600">
+                            <p className="text-[#546359]">
                               Status:{' '}
                               <span className="capitalize">
                                 {act.previousWorkStatus.replace(/_/g, ' ')}
@@ -951,7 +951,7 @@ function AdminMonitoringPage() {
                             </p>
                           )}
                         {changes.length > 0 ? (
-                          <div className="space-y-0.5 text-slate-600">
+                          <div className="space-y-0.5 text-[#546359]">
                             {changes.map((c, idx) => (
                               <p key={idx}>
                                 <strong>{c.label}:</strong>{' '}
@@ -967,7 +967,7 @@ function AdminMonitoringPage() {
                           </div>
                         ) : (
                           act.comment && (
-                            <p className="text-slate-600">{act.comment}</p>
+                            <p className="text-[#546359]">{act.comment}</p>
                           )
                         )}
                       </div>
@@ -1005,16 +1005,16 @@ function AdminMonitoringPage() {
               </DialogHeader>
 
               <div className="space-y-3 py-2 text-sm">
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+                <div className="rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-3 text-xs">
                   <p className="font-semibold text-slate-700">Employee Work Notes</p>
-                  <p className="mt-1 whitespace-pre-wrap text-slate-600">
+                  <p className="mt-1 whitespace-pre-wrap text-[#546359]">
                     {reviewTarget.workNotes || 'No work notes provided.'}
                   </p>
                 </div>
 
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+                <div className="rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-3 text-xs">
                   <p className="font-semibold text-slate-700">Caption / Copy</p>
-                  <p className="mt-1 whitespace-pre-wrap text-slate-600">
+                  <p className="mt-1 whitespace-pre-wrap text-[#546359]">
                     {reviewTarget.contentCopy || '—'}
                   </p>
                 </div>
@@ -1031,7 +1031,7 @@ function AdminMonitoringPage() {
                           href={m.url.trim()}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="rounded border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs text-blue-700 hover:underline"
+                          className="rounded border border-[#d5ded1] bg-[#e7f0e3] px-2.5 py-1 text-xs text-[#244530] hover:underline"
                         >
                           View {m.type} #{idx + 1}
                         </a>
@@ -1040,12 +1040,12 @@ function AdminMonitoringPage() {
                   </div>
                 )}
 
-                <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+                <div className="space-y-2 rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-3 text-xs">
                   <p className="font-semibold text-slate-700">Task Activity Timeline</p>
                   {taskHistoryQuery.isLoading ? (
                     <Skeleton className="h-16 w-full" />
                   ) : taskHistory.length === 0 ? (
-                    <p className="text-slate-500">No activity recorded for this task yet.</p>
+                    <p className="text-[#546359]">No activity recorded for this task yet.</p>
                   ) : (
                     <div className="max-h-36 space-y-1.5 overflow-y-auto pr-1">
                       {taskHistory.map((act) => {
@@ -1055,24 +1055,24 @@ function AdminMonitoringPage() {
                         return (
                           <div
                             key={act._id}
-                            className="flex items-start justify-between gap-2 rounded border border-slate-200 bg-white p-2"
+                            className="flex items-start justify-between gap-2 rounded border border-[#e1e6dc] bg-[#fefffb] p-2"
                           >
                             <div className="space-y-0.5">
                               <div>
                                 <span className="font-semibold capitalize">
                                   {act.action.replace(/_/g, ' ')}
                                 </span>{' '}
-                                <span className="text-slate-500">by {actorName}</span>
+                                <span className="text-[#546359]">by {actorName}</span>
                               </div>
                               {changes.length > 0 ? (
                                 changes.map((c, idx) => (
-                                  <p key={idx} className="text-slate-600">
+                                  <p key={idx} className="text-[#546359]">
                                     {c.label}: {String(c.previousValue ?? 'None')} →{' '}
                                     <strong>{String(c.newValue ?? 'None')}</strong>
                                   </p>
                                 ))
                               ) : (
-                                act.comment && <p className="text-slate-500">{act.comment}</p>
+                                act.comment && <p className="text-[#546359]">{act.comment}</p>
                               )}
                             </div>
                             <span className="shrink-0 text-slate-400">
@@ -1155,12 +1155,12 @@ function AdminMonitoringPage() {
             {employeeHistoryQuery.isLoading ? (
               <Skeleton className="h-32 w-full" />
             ) : empHistory.length === 0 ? (
-              <p className="text-slate-500">No activity recorded for this employee yet.</p>
+              <p className="text-[#546359]">No activity recorded for this employee yet.</p>
             ) : (
               empHistory.map((act) => (
                 <div
                   key={act._id}
-                  className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 p-2.5"
+                  className="flex items-start justify-between gap-3 rounded-lg border border-[#e1e6dc] p-2.5"
                 >
                   <div>
                     <span className="font-semibold capitalize">
@@ -1170,7 +1170,7 @@ function AdminMonitoringPage() {
                       <span> on &ldquo;{act.postId.title}&rdquo;</span>
                     )}
                     {act.comment && (
-                      <p className="mt-0.5 text-slate-500">{act.comment}</p>
+                      <p className="mt-0.5 text-[#546359]">{act.comment}</p>
                     )}
                   </div>
                   <span className="shrink-0 text-slate-400">

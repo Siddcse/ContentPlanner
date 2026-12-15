@@ -261,10 +261,10 @@ export function ManagerMonitoringView() {
             <ClipboardCheck className="h-3.5 w-3.5" />
             Manager Work Monitoring
           </span>
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-[#1d2d22]">
             Assigned Clients &amp; Employee Activity
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-[#546359]">
             Monitor client-wise progress, assigned employees, and live task updates. Click any client for full details.
           </p>
         </div>
@@ -278,7 +278,7 @@ export function ManagerMonitoringView() {
       </div>
 
       {/* Client Search & Filter */}
-      <Card className="border-slate-200 shadow-2xs">
+      <Card className="border-[#e1e6dc] shadow-2xs">
         <CardContent className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -339,8 +339,8 @@ export function ManagerMonitoringView() {
 
       {/* Assigned Clients Overview */}
       <div className="space-y-3">
-        <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-          <Building2 className="h-4 w-4 text-blue-600" />
+        <h2 className="flex items-center gap-2 text-base font-semibold text-[#1d2d22]">
+          <Building2 className="h-4 w-4 text-[#244530]" />
           Assigned Clients ({filteredClients.length})
         </h2>
 
@@ -351,18 +351,18 @@ export function ManagerMonitoringView() {
             ))}
           </div>
         ) : filteredClients.length === 0 ? (
-          <Card className="border-slate-200">
-            <CardContent className="py-10 text-center text-sm text-slate-500">
+          <Card className="border-[#e1e6dc]">
+            <CardContent className="py-10 text-center text-sm text-[#546359]">
               {companyStats.length === 0
                 ? 'No clients are currently assigned to you.'
                 : 'No assigned clients match your current search or filter.'}
             </CardContent>
           </Card>
         ) : (
-          <Card className="overflow-hidden rounded-2xl border-slate-200/80 shadow-2xs">
+          <Card className="overflow-hidden rounded-2xl border-[#e1e6dc] shadow-2xs">
             <div className="overflow-x-auto">
               <Table>
-                <TableHeader className="bg-slate-50/80">
+                <TableHeader className="bg-[#f7f9f3]">
                   <TableRow>
                     <TableHead className="w-[32%]">Client</TableHead>
                     <TableHead>Health</TableHead>
@@ -391,10 +391,10 @@ export function ManagerMonitoringView() {
                             router.push(clientHref);
                           }
                         }}
-                        className="cursor-pointer transition-colors hover:bg-slate-50/70"
+                        className="cursor-pointer transition-colors hover:bg-[#f7f9f3]"
                       >
                         <TableCell>
-                          <div className="flex items-center gap-3 font-medium text-slate-900">
+                          <div className="flex items-center gap-3 font-medium text-[#1d2d22]">
                             {clientLogoUrl ? (
                               <UploadedClientLogo
                                 src={clientLogoUrl}
@@ -411,7 +411,7 @@ export function ManagerMonitoringView() {
                             )}
                             <div className="min-w-0">
                               <p className="truncate font-semibold">{clientName}</p>
-                              <p className="text-[11px] text-slate-500">
+                              <p className="text-[11px] text-[#546359]">
                                 {item.totalPlans} plan{item.totalPlans === 1 ? '' : 's'}
                               </p>
                             </div>
@@ -454,7 +454,7 @@ export function ManagerMonitoringView() {
                             </div>
                           )}
                         </TableCell>
-                        <TableCell className="text-xs text-slate-600 whitespace-nowrap">
+                        <TableCell className="text-xs text-[#546359] whitespace-nowrap">
                           {item.totalTasks} total • {item.completedTasks} done
                           {item.overdueTasks > 0 ? (
                             <span className="ml-1 font-semibold text-rose-600">

@@ -137,8 +137,8 @@ interface MonitoringEmployeeItem {
 }
 
 const WORK_STATUS_BADGE: Record<string, string> = {
-  pending: 'border-slate-200 bg-slate-100 text-slate-700',
-  in_progress: 'border-blue-200 bg-blue-50 text-blue-700',
+  pending: 'border-[#e1e6dc] bg-slate-100 text-slate-700',
+  in_progress: 'border-[#d5ded1] bg-[#e7f0e3] text-[#244530]',
   submitted: 'border-amber-200 bg-amber-50 text-amber-800',
   approved: 'border-emerald-200 bg-emerald-50 text-emerald-700',
   changes_requested: 'border-orange-200 bg-orange-50 text-orange-800',
@@ -391,9 +391,9 @@ export default function ManagerClientWorkDetailPage({
 
   if (user && !isManager(user.role)) {
     return (
-      <Card className="border-slate-200">
+      <Card className="border-[#e1e6dc]">
         <CardContent className="space-y-3 py-10 text-center">
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-[#546359]">
             This client workspace detail page is available for Managers only.
           </p>
           <Link href="/workspace">
@@ -441,7 +441,7 @@ export default function ManagerClientWorkDetailPage({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1.5">
           <Link href="/workspace">
-            <Button variant="ghost" size="sm" className="-ml-2 h-8 gap-1.5 text-slate-600">
+            <Button variant="ghost" size="sm" className="-ml-2 h-8 gap-1.5 text-[#546359]">
               <ArrowLeft className="h-4 w-4" />
               Back to My Works
             </Button>
@@ -455,13 +455,13 @@ export default function ManagerClientWorkDetailPage({
                 onError={() => markFailed(clientLogoUrl)}
               />
             ) : (
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#e7f0e3] text-[#244530]">
                 <Building2 className="h-5 w-5" />
               </span>
             )}
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                <h1 className="text-2xl font-bold tracking-tight text-[#1d2d22]">
                   {clientDetailQuery.isLoading ? 'Loading...' : clientName}
                 </h1>
                 {clientInfo?.healthStatus && (
@@ -473,7 +473,7 @@ export default function ManagerClientWorkDetailPage({
                   </Badge>
                 )}
               </div>
-              <p className="flex items-center gap-1.5 text-sm text-slate-500">
+              <p className="flex items-center gap-1.5 text-sm text-[#546359]">
                 <Users className="h-3.5 w-3.5" />
                 {empNames.length > 0
                   ? `Assigned Team: ${empNames.join(', ')}`
@@ -485,7 +485,7 @@ export default function ManagerClientWorkDetailPage({
 
         <Link href="/monitoring">
           <Button variant="outline" size="sm" className="gap-1.5">
-            <Activity className="h-4 w-4 text-blue-600" />
+            <Activity className="h-4 w-4 text-[#244530]" />
             Open Work Monitoring
           </Button>
         </Link>
@@ -496,14 +496,14 @@ export default function ManagerClientWorkDetailPage({
         <Skeleton className="h-28 w-full rounded-xl" />
       ) : (
         clientInfo && (
-          <Card className="border-slate-200">
+          <Card className="border-[#e1e6dc]">
             <CardContent className="space-y-4 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium text-slate-500">
+                <span className="text-xs font-medium text-[#546359]">
                   Overall Client Completion ({clientInfo.completedTasks}/
                   {clientInfo.totalTasks} tasks approved)
                 </span>
-                <span className="text-sm font-bold text-slate-900">
+                <span className="text-sm font-bold text-[#1d2d22]">
                   {clientInfo.progressPct}%
                 </span>
               </div>
@@ -554,16 +554,16 @@ export default function ManagerClientWorkDetailPage({
                       }
                       className={`rounded-lg border p-2.5 text-left transition ${
                         item.nonFilter
-                          ? 'cursor-default border-slate-200 bg-slate-50'
+                          ? 'cursor-default border-[#e1e6dc] bg-[#f7f9f3]'
                           : isActive
-                            ? 'border-blue-500 bg-blue-50/50 ring-1 ring-blue-500/30'
-                            : 'border-slate-200 bg-white hover:border-slate-300'
+                            ? 'border-blue-500 bg-[#e7f0e3] ring-1 ring-blue-500/30'
+                            : 'border-[#e1e6dc] bg-[#fefffb] hover:border-[#e1e6dc]'
                       }`}
                     >
-                      <p className="text-[11px] font-medium text-slate-500">
+                      <p className="text-[11px] font-medium text-[#546359]">
                         {item.label}
                       </p>
-                      <p className="mt-0.5 text-lg font-bold text-slate-900">
+                      <p className="mt-0.5 text-lg font-bold text-[#1d2d22]">
                         {item.value}
                       </p>
                     </button>
@@ -578,7 +578,7 @@ export default function ManagerClientWorkDetailPage({
       {/* Content Plans (Expandable) & Tasks */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-[#1d2d22]">
             <FileText className="h-4 w-4 text-indigo-600" />
             Content Plans ({allClientPlans.length})
           </h2>
@@ -586,7 +586,7 @@ export default function ManagerClientWorkDetailPage({
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 text-xs text-slate-600"
+              className="h-7 text-xs text-[#546359]"
               onClick={() => setStatusFilter('all')}
             >
               Show All Statuses
@@ -601,8 +601,8 @@ export default function ManagerClientWorkDetailPage({
             ))}
           </div>
         ) : allClientPlans.length === 0 && tasksByPlan.standalone.length === 0 ? (
-          <Card className="border-slate-200">
-            <CardContent className="py-12 text-center text-sm text-slate-500">
+          <Card className="border-[#e1e6dc]">
+            <CardContent className="py-12 text-center text-sm text-[#546359]">
               No content plans or tasks found for this client yet.
             </CardContent>
           </Card>
@@ -613,7 +613,7 @@ export default function ManagerClientWorkDetailPage({
               const isExpanded = expandedPlans[plan._id] ?? true;
 
               return (
-                <Card key={plan._id} className="overflow-hidden border-slate-200">
+                <Card key={plan._id} className="overflow-hidden border-[#e1e6dc]">
                   <button
                     type="button"
                     onClick={() =>
@@ -622,19 +622,19 @@ export default function ManagerClientWorkDetailPage({
                         [plan._id]: !isExpanded,
                       }))
                     }
-                    className="flex w-full items-center justify-between gap-3 bg-slate-50/70 px-4 py-3.5 text-left transition hover:bg-slate-100/70"
+                    className="flex w-full items-center justify-between gap-3 bg-[#f7f9f3] px-4 py-3.5 text-left transition hover:bg-slate-100/70"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       {isExpanded ? (
-                        <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" />
+                        <ChevronDown className="h-4 w-4 shrink-0 text-[#546359]" />
                       ) : (
-                        <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" />
+                        <ChevronRight className="h-4 w-4 shrink-0 text-[#546359]" />
                       )}
                       <div className="min-w-0">
-                        <p className="truncate font-semibold text-slate-900">
+                        <p className="truncate font-semibold text-[#1d2d22]">
                           {plan.campaignName || plan.fileName}
                         </p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-[#546359]">
                           {plan.dateRange ? `${plan.dateRange} • ` : ''}
                           {plan.totalTasks} tasks • {plan.completedTasks} completed •{' '}
                           {plan.pendingTasks} remaining
@@ -653,9 +653,9 @@ export default function ManagerClientWorkDetailPage({
                   </button>
 
                   {isExpanded && (
-                    <CardContent className="divide-y divide-slate-100 p-0">
+                    <CardContent className="divide-y divide-[#e1e6dc] p-0">
                       {planTasks.length === 0 ? (
-                        <p className="px-4 py-6 text-center text-xs text-slate-500">
+                        <p className="px-4 py-6 text-center text-xs text-[#546359]">
                           No tasks in this content plan match the selected filter.
                         </p>
                       ) : (
@@ -683,7 +683,7 @@ export default function ManagerClientWorkDetailPage({
             })}
 
             {tasksByPlan.standalone.length > 0 && (
-              <Card className="overflow-hidden border-slate-200">
+              <Card className="overflow-hidden border-[#e1e6dc]">
                 <button
                   type="button"
                   onClick={() =>
@@ -692,26 +692,26 @@ export default function ManagerClientWorkDetailPage({
                       __standalone: !(prev.__standalone ?? true),
                     }))
                   }
-                  className="flex w-full items-center justify-between gap-3 bg-slate-50/70 px-4 py-3.5 text-left transition hover:bg-slate-100/70"
+                  className="flex w-full items-center justify-between gap-3 bg-[#f7f9f3] px-4 py-3.5 text-left transition hover:bg-slate-100/70"
                 >
                   <div className="flex items-center gap-2.5">
                     {expandedPlans.__standalone ?? true ? (
-                      <ChevronDown className="h-4 w-4 text-slate-500" />
+                      <ChevronDown className="h-4 w-4 text-[#546359]" />
                     ) : (
-                      <ChevronRight className="h-4 w-4 text-slate-500" />
+                      <ChevronRight className="h-4 w-4 text-[#546359]" />
                     )}
                     <div>
-                      <p className="font-semibold text-slate-900">
+                      <p className="font-semibold text-[#1d2d22]">
                         Other Client Tasks ({tasksByPlan.standalone.length})
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-[#546359]">
                         Tasks not linked to an imported content plan
                       </p>
                     </div>
                   </div>
                 </button>
                 {(expandedPlans.__standalone ?? true) && (
-                  <CardContent className="divide-y divide-slate-100 p-0">
+                  <CardContent className="divide-y divide-[#e1e6dc] p-0">
                     {tasksByPlan.standalone.map((task) => (
                       <TaskRow
                         key={task._id}
@@ -777,15 +777,15 @@ export default function ManagerClientWorkDetailPage({
 
               <div className="space-y-4 py-2 text-sm">
                 {/* Progress Summary */}
-                <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <div className="grid grid-cols-2 gap-3 rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-3">
                   <div>
-                    <span className="text-xs text-slate-500">Progress</span>
-                    <p className="font-semibold text-slate-900">
+                    <span className="text-xs text-[#546359]">Progress</span>
+                    <p className="font-semibold text-[#1d2d22]">
                       {selectedTask.progressPct ?? 0}%
                     </p>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-500">Submitted At</span>
+                    <span className="text-xs text-[#546359]">Submitted At</span>
                     <p className="text-xs font-medium text-slate-800">
                       {formatDateTimeSafe(selectedTask.submittedAt)}
                     </p>
@@ -797,25 +797,25 @@ export default function ManagerClientWorkDetailPage({
                   selectedTask.shotList ||
                   selectedTask.onScreenText ||
                   selectedTask.cta) && (
-                  <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-xs">
+                  <div className="space-y-2 rounded-lg border border-[#e1e6dc] p-3 text-xs">
                     <p className="font-semibold text-slate-800">Task Brief</p>
                     {selectedTask.description && (
-                      <p className="text-slate-600">{selectedTask.description}</p>
+                      <p className="text-[#546359]">{selectedTask.description}</p>
                     )}
                     {selectedTask.shotList && (
-                      <p className="text-slate-600">
+                      <p className="text-[#546359]">
                         <span className="font-medium text-slate-800">Shot List: </span>
                         {selectedTask.shotList}
                       </p>
                     )}
                     {selectedTask.onScreenText && (
-                      <p className="text-slate-600">
+                      <p className="text-[#546359]">
                         <span className="font-medium text-slate-800">On-Screen Text: </span>
                         {selectedTask.onScreenText}
                       </p>
                     )}
                     {selectedTask.cta && (
-                      <p className="text-slate-600">
+                      <p className="text-[#546359]">
                         <span className="font-medium text-slate-800">CTA: </span>
                         {selectedTask.cta}
                       </p>
@@ -824,9 +824,9 @@ export default function ManagerClientWorkDetailPage({
                 )}
 
                 {/* Submission & Deliverables */}
-                <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/30 p-3.5">
+                <div className="space-y-3 rounded-lg border border-[#d5ded1] bg-blue-50/30 p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-blue-800">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[#244530]">
                       Work &amp; Submission Details
                     </p>
                     {selectedTask.assignedTo?._id && (
@@ -836,7 +836,7 @@ export default function ManagerClientWorkDetailPage({
                         }`}
                       >
                         <Button variant="outline" size="sm" className="h-7 gap-1 text-xs">
-                          <Activity className="h-3 w-3 text-blue-600" />
+                          <Activity className="h-3 w-3 text-[#244530]" />
                           Monitor Work
                         </Button>
                       </Link>
@@ -844,8 +844,8 @@ export default function ManagerClientWorkDetailPage({
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs text-slate-600">Caption / Copy</Label>
-                    <div className="whitespace-pre-wrap rounded-md border border-slate-200 bg-white p-2.5 text-xs text-slate-800">
+                    <Label className="text-xs text-[#546359]">Caption / Copy</Label>
+                    <div className="whitespace-pre-wrap rounded-md border border-[#e1e6dc] bg-[#fefffb] p-2.5 text-xs text-slate-800">
                       {selectedTask.contentCopy ||
                         (selectedTask.captions
                           ? Object.values(selectedTask.captions)[0]
@@ -868,7 +868,7 @@ export default function ManagerClientWorkDetailPage({
                 {/* Review Actions (for Submitted tasks or explicit review intent) */}
                 {((selectedTask.workStatus || 'pending') === 'submitted' ||
                   reviewActionIntent !== null) && (
-                  <div className="space-y-2 rounded-lg border border-slate-200 p-3.5">
+                  <div className="space-y-2 rounded-lg border border-[#e1e6dc] p-3.5">
                     <Label
                       htmlFor="client-detail-review-feedback"
                       className="text-xs font-semibold"
@@ -945,13 +945,13 @@ export default function ManagerClientWorkDetailPage({
                   {taskHistoryQuery.isLoading ? (
                     <Skeleton className="h-16 w-full rounded-lg" />
                   ) : taskHistory.length === 0 ? (
-                    <p className="text-xs text-slate-500">No activity recorded yet.</p>
+                    <p className="text-xs text-[#546359]">No activity recorded yet.</p>
                   ) : (
-                    <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 p-2.5">
+                    <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-[#e1e6dc] p-2.5">
                       {taskHistory.map((act) => (
                         <div
                           key={act._id}
-                          className="flex items-start justify-between gap-2 border-b border-slate-100 pb-1.5 text-xs last:border-b-0 last:pb-0"
+                          className="flex items-start justify-between gap-2 border-b border-[#e1e6dc] pb-1.5 text-xs last:border-b-0 last:pb-0"
                         >
                           <div className="min-w-0">
                             <span className="font-medium text-slate-800">
@@ -959,11 +959,11 @@ export default function ManagerClientWorkDetailPage({
                                 ? act.actorId.name
                                 : 'System'}
                             </span>{' '}
-                            <span className="text-slate-600">
+                            <span className="text-[#546359]">
                               {act.action.replace(/_/g, ' ')}
                             </span>
                             {act.comment && (
-                              <p className="mt-0.5 text-[11px] text-slate-500">
+                              <p className="mt-0.5 text-[11px] text-[#546359]">
                                 {act.comment}
                               </p>
                             )}
@@ -1019,13 +1019,13 @@ function TaskRow({
   const stageStyle = getStageStyle(task.stage);
 
   return (
-    <div className="flex flex-col gap-3 p-4 transition hover:bg-slate-50/70 lg:flex-row lg:items-center lg:justify-between">
+    <div className="flex flex-col gap-3 p-4 transition hover:bg-[#f7f9f3] lg:flex-row lg:items-center lg:justify-between">
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => onOpenDetails(null)}
-            className="text-left font-semibold text-slate-900 hover:text-blue-700 hover:underline"
+            className="text-left font-semibold text-[#1d2d22] hover:text-[#244530] hover:underline"
           >
             {task.title}
           </button>
@@ -1055,7 +1055,7 @@ function TaskRow({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#546359]">
           <span className="flex items-center gap-1">
             <UserIcon className="h-3.5 w-3.5" />
             {task.assignedTo?.name || 'Unassigned'}
@@ -1064,7 +1064,7 @@ function TaskRow({
             <CalendarClock className="h-3.5 w-3.5" />
             Due: {formatDateSafe(task.deadline || task.scheduledDate)}
           </span>
-          <span className="truncate text-[11px] text-slate-500">
+          <span className="truncate text-[11px] text-[#546359]">
             Last update:{' '}
             {task.latestActivity?.comment ||
               (task.latestActivity?.action
@@ -1076,7 +1076,7 @@ function TaskRow({
 
         <div className="flex max-w-xs items-center gap-2">
           <Progress value={progressPct} className="h-1.5 flex-1" />
-          <span className="text-[11px] font-semibold text-slate-600">
+          <span className="text-[11px] font-semibold text-[#546359]">
             {progressPct}%
           </span>
         </div>
@@ -1088,7 +1088,7 @@ function TaskRow({
           <DropdownMenuTrigger
             disabled={isMutating}
             aria-label="Task actions"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#e1e6dc] bg-[#fefffb] text-[#546359] shadow-2xs transition hover:bg-[#f7f9f3] disabled:opacity-50"
           >
             <MoreVertical className="h-4 w-4" />
           </DropdownMenuTrigger>

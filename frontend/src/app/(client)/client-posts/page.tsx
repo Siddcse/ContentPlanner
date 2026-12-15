@@ -144,10 +144,10 @@ export default function ClientPostsPage() {
     return (
       <div className="flex min-h-[380px] flex-col items-center justify-center rounded-xl border border-rose-200 bg-rose-50/50 p-8 text-center">
         <AlertCircle className="h-10 w-10 text-rose-500" />
-        <h2 className="mt-3 text-lg font-semibold text-slate-900">
+        <h2 className="mt-3 text-lg font-semibold text-[#1d2d22]">
           Unable to load your posts
         </h2>
-        <p className="mt-1 max-w-md text-sm text-slate-600">
+        <p className="mt-1 max-w-md text-sm text-[#546359]">
           We couldn&apos;t fetch your posts right now. Please try again.
         </p>
         <Button
@@ -165,10 +165,10 @@ export default function ClientPostsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="flex flex-col gap-4 rounded-xl border border-[#e1e6dc] bg-[#fefffb] p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-bold tracking-tight text-[#1d2d22]">
               My Posts
             </h1>
             <Badge
@@ -178,7 +178,7 @@ export default function ClientPostsPage() {
               {postsQuery.isLoading ? '...' : `${filteredPosts.length} posts`}
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-[#546359]">
             Browse all content created for your brand, review captions, and track publishing status.
           </p>
         </div>
@@ -196,7 +196,7 @@ export default function ClientPostsPage() {
       </div>
 
       {/* Filters */}
-      <Card className="border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+      <Card className="border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1 sm:max-w-md">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -204,17 +204,17 @@ export default function ClientPostsPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by post title, caption, or platform..."
-              className="h-9 border-slate-200 bg-slate-50/50 pl-9 text-sm focus-visible:border-teal-500 focus-visible:ring-teal-500/20"
+              className="h-9 border-[#e1e6dc] bg-[#f7f9f3] pl-9 text-sm focus-visible:border-teal-500 focus-visible:ring-teal-500/20"
             />
           </div>
 
           <div className="flex items-center gap-2.5">
-            <span className="text-xs font-medium text-slate-500">Status:</span>
+            <span className="text-xs font-medium text-[#546359]">Status:</span>
             <Select
               value={statusFilter}
               onValueChange={(value) => setStatusFilter(value ?? 'all')}
             >
-              <SelectTrigger className="h-9 w-full min-w-[190px] border-slate-200 bg-white text-sm text-slate-700 sm:w-[200px]">
+              <SelectTrigger className="h-9 w-full min-w-[190px] border-[#e1e6dc] bg-[#fefffb] text-sm text-slate-700 sm:w-[200px]">
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
               <SelectContent>
@@ -235,7 +235,7 @@ export default function ClientPostsPage() {
           {Array.from({ length: 6 }).map((_, idx) => (
             <Card
               key={idx}
-              className="border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0"
+              className="border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0"
             >
               <CardContent className="space-y-3 p-5">
                 <div className="flex items-center justify-between gap-2">
@@ -253,17 +253,17 @@ export default function ClientPostsPage() {
           ))}
         </div>
       ) : filteredPosts.length === 0 ? (
-        <Card className="border border-dashed border-slate-300 bg-white py-0 shadow-none ring-0">
+        <Card className="border border-dashed border-[#e1e6dc] bg-[#fefffb] py-0 shadow-none ring-0">
           <CardContent className="flex flex-col items-center justify-center px-6 py-14 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-teal-50 text-teal-600 ring-1 ring-teal-100">
               <FileText className="h-6 w-6" />
             </div>
-            <h2 className="mt-4 text-base font-semibold text-slate-900">
+            <h2 className="mt-4 text-base font-semibold text-[#1d2d22]">
               {searchQuery || statusFilter !== 'all'
                 ? 'No matching posts found'
                 : 'No posts yet'}
             </h2>
-            <p className="mt-1 max-w-sm text-sm text-slate-500">
+            <p className="mt-1 max-w-sm text-sm text-[#546359]">
               {searchQuery || statusFilter !== 'all'
                 ? 'Try adjusting your search query or clearing the status filter.'
                 : 'Posts shared by your agency team for review and scheduling will appear here.'}
@@ -272,7 +272,7 @@ export default function ClientPostsPage() {
               <Button
                 variant="outline"
                 size="sm"
-                className="mt-4 border-slate-200 text-slate-700 hover:bg-slate-50"
+                className="mt-4 border-[#e1e6dc] text-slate-700 hover:bg-[#f7f9f3]"
                 onClick={() => {
                   setSearchQuery('');
                   setStatusFilter('all');
@@ -294,7 +294,7 @@ export default function ClientPostsPage() {
             return (
               <Card
                 key={post._id}
-                className="group flex flex-col justify-between border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0 transition-all hover:border-teal-300/80 hover:shadow-md"
+                className="group flex flex-col justify-between border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0 transition-all hover:border-teal-300/80 hover:shadow-md"
               >
                 <CardContent className="flex flex-1 flex-col justify-between gap-4 p-5">
                   <div className="space-y-3">
@@ -304,7 +304,7 @@ export default function ClientPostsPage() {
                         {post.platforms?.map((platform) => (
                           <span
                             key={platform}
-                            className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                            className="inline-flex items-center rounded-md border border-[#e1e6dc] bg-[#f7f9f3] px-2 py-0.5 text-[11px] font-medium text-slate-700"
                           >
                             {PLATFORM_LABELS[platform] ?? platform}
                           </span>
@@ -320,7 +320,7 @@ export default function ClientPostsPage() {
                         className={cn(
                           'gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium',
                           STATUS_COLORS[post.status] ??
-                            'border-slate-200 bg-slate-100 text-slate-700'
+                            'border-[#e1e6dc] bg-slate-100 text-slate-700'
                         )}
                       >
                         <span className={cn('h-1.5 w-1.5 rounded-full', dotClass)} />
@@ -331,7 +331,7 @@ export default function ClientPostsPage() {
                     {/* Title + optional thumbnail */}
                     <div className="flex items-start gap-3">
                       {thumbnail && (
-                        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-[#e1e6dc] bg-slate-100">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={thumbnail}
@@ -341,10 +341,10 @@ export default function ClientPostsPage() {
                         </div>
                       )}
                       <div className="min-w-0 flex-1">
-                        <h3 className="truncate text-base font-semibold text-slate-900 group-hover:text-teal-700">
+                        <h3 className="truncate text-base font-semibold text-[#1d2d22] group-hover:text-teal-700">
                           {post.title}
                         </h3>
-                        <p className="mt-1 line-clamp-2 text-sm text-slate-600">
+                        <p className="mt-1 line-clamp-2 text-sm text-[#546359]">
                           {captionPreview || 'No caption provided yet.'}
                         </p>
                       </div>
@@ -352,8 +352,8 @@ export default function ClientPostsPage() {
                   </div>
 
                   {/* Footer: Scheduled Date/Time + Review Post Link */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-                    <div className="flex items-center gap-3 text-xs text-slate-500 tabular-nums">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e1e6dc] pt-3">
+                    <div className="flex items-center gap-3 text-xs text-[#546359] tabular-nums">
                       <span className="inline-flex items-center gap-1.5">
                         <Calendar className="h-3.5 w-3.5 text-slate-400" />
                         {formatScheduledDate(post.scheduledDate)}

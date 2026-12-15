@@ -46,12 +46,12 @@ export function AssignWorkDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="border-slate-200 bg-white sm:max-w-md">
+      <DialogContent className="border-[#e1e6dc] bg-[#fefffb] sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-base font-semibold text-slate-900">
+          <DialogTitle className="text-base font-semibold text-[#1d2d22]">
             Assign Work to {member?.name}
           </DialogTitle>
-          <DialogDescription className="text-xs text-slate-500">
+          <DialogDescription className="text-xs text-[#546359]">
             Assign a task or work instruction for this team member (e.g.
             &quot;Edit 2 reels for Jho&quot;).
           </DialogDescription>
@@ -69,7 +69,7 @@ export function AssignWorkDialog({
             onChange={(e) => onChange(e.target.value)}
             placeholder="e.g. Jho company ki reel video edit karni hai"
             disabled={isPending}
-            className="border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+            className="border-[#e1e6dc] focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
           />
           <DialogFooter>
             <Button
@@ -83,7 +83,7 @@ export function AssignWorkDialog({
             <Button
               type="submit"
               disabled={isPending}
-              className="bg-blue-600 text-white hover:bg-blue-700"
+              className="bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
             >
               {isPending ? 'Assigning...' : 'Assign Work'}
             </Button>
@@ -118,12 +118,12 @@ export function EditCurrentWorkDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="border-slate-200 bg-white sm:max-w-md">
+      <DialogContent className="border-[#e1e6dc] bg-[#fefffb] sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-base font-semibold text-slate-900">
+          <DialogTitle className="text-base font-semibold text-[#1d2d22]">
             Update Current Work
           </DialogTitle>
-          <DialogDescription className="text-xs text-slate-500">
+          <DialogDescription className="text-xs text-[#546359]">
             Write what you are currently working on so your admin can see your
             progress.
           </DialogDescription>
@@ -141,7 +141,7 @@ export function EditCurrentWorkDialog({
             onChange={(e) => onChange(e.target.value)}
             placeholder="e.g. Video edit kar raha hu for Jho"
             disabled={isPending}
-            className="border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+            className="border-[#e1e6dc] focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
           />
           <DialogFooter>
             <Button
@@ -155,7 +155,7 @@ export function EditCurrentWorkDialog({
             <Button
               type="submit"
               disabled={isPending}
-              className="bg-blue-600 text-white hover:bg-blue-700"
+              className="bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
             >
               {isPending ? 'Saving...' : 'Save'}
             </Button>
@@ -191,7 +191,7 @@ export function RemoveMemberDialog({
           <AlertDialogTitle>Remove team member?</AlertDialogTitle>
           <AlertDialogDescription>
             This will permanently remove{' '}
-            <span className="font-semibold text-slate-900">
+            <span className="font-semibold text-[#1d2d22]">
               {member?.name}
             </span>{' '}
             from your agency and unassign them from all clients. This action

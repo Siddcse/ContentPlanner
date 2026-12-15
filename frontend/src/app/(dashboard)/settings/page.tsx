@@ -86,14 +86,14 @@ const ROLE_CONFIG: Record<UserRole, { label: string; className: string }> = {
   },
   client: {
     label: 'Client',
-    className: 'border-slate-200 bg-slate-100 text-slate-700',
+    className: 'border-[#e1e6dc] bg-slate-100 text-slate-700',
   },
 };
 
 const PLAN_CONFIG: Record<SubscriptionPlan, { label: string; className: string }> = {
   free: {
     label: 'Free Plan',
-    className: 'border-slate-200 bg-slate-100 text-slate-700',
+    className: 'border-[#e1e6dc] bg-slate-100 text-slate-700',
   },
   starter: {
     label: 'Starter Plan',
@@ -120,7 +120,7 @@ const AGENCY_STATUS_CONFIG: Record<
   },
   inactive: {
     label: 'Inactive',
-    className: 'border-slate-200 bg-slate-100 text-slate-600',
+    className: 'border-[#e1e6dc] bg-slate-100 text-[#546359]',
     dotClass: 'bg-slate-400',
   },
   suspended: {
@@ -215,7 +215,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
 function ProfileSkeleton() {
   return (
     <div className="space-y-6">
-      <Card className="border-slate-200/80 shadow-xs">
+      <Card className="border-[#e1e6dc] shadow-xs">
         <CardHeader>
           <Skeleton className="h-6 w-40" />
           <Skeleton className="h-4 w-72" />
@@ -236,7 +236,7 @@ function ProfileSkeleton() {
           </div>
         </CardContent>
       </Card>
-      <Card className="border-slate-200/80 shadow-xs">
+      <Card className="border-[#e1e6dc] shadow-xs">
         <CardHeader>
           <Skeleton className="h-6 w-44" />
           <Skeleton className="h-4 w-64" />
@@ -253,7 +253,7 @@ function ProfileSkeleton() {
 
 function AgencySkeleton() {
   return (
-    <Card className="border-slate-200/80 shadow-xs">
+    <Card className="border-[#e1e6dc] shadow-xs">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-2">
@@ -570,7 +570,7 @@ export default function SettingsPage() {
       {/* Header */}
       <div>
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-[#1d2d22]">
             Settings
           </h1>
           {roleBadge ? (
@@ -585,7 +585,7 @@ export default function SettingsPage() {
             <Skeleton className="h-6 w-28 rounded-full" />
           ) : null}
         </div>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-[#546359]">
           {isAgencyAdmin
             ? 'Manage your personal profile, security credentials, trash, and agency workspace.'
             : 'Manage your personal profile, security credentials, and trash.'}
@@ -629,7 +629,7 @@ export default function SettingsPage() {
           ) : (
             <>
               {/* Update Profile Card */}
-              <Card className="border-slate-200/80 shadow-xs">
+              <Card className="border-[#e1e6dc] shadow-xs">
                 <CardHeader>
                   <CardTitle className="text-lg">Profile Information</CardTitle>
                   <CardDescription>
@@ -649,7 +649,7 @@ export default function SettingsPage() {
                           className="group relative cursor-pointer"
                           title="Click to upload profile photo"
                         >
-                          <Avatar className="h-16 w-16 border border-slate-200 transition group-hover:opacity-80">
+                          <Avatar className="h-16 w-16 border border-[#e1e6dc] transition group-hover:opacity-80">
                             <AvatarImage
                               src={resolveAvatarUrl(avatarPreview) || undefined}
                               alt={namePreview || user.name}
@@ -675,19 +675,19 @@ export default function SettingsPage() {
                           />
                         </label>
                         <div className="space-y-1">
-                          <p className="text-sm font-medium text-slate-900">
+                          <p className="text-sm font-medium text-[#1d2d22]">
                             {namePreview || user.name}
                           </p>
-                          <p className="text-xs text-slate-500">{user.email}</p>
+                          <p className="text-xs text-[#546359]">{user.email}</p>
                         </div>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#e1e6dc] bg-[#fefffb] px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-[#f7f9f3]">
                           {uploadingAvatar ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#244530]" />
                           ) : (
-                            <Upload className="h-3.5 w-3.5 text-blue-600" />
+                            <Upload className="h-3.5 w-3.5 text-[#244530]" />
                           )}
                           {uploadingAvatar ? 'Uploading...' : 'Upload Photo'}
                           <input
@@ -740,7 +740,7 @@ export default function SettingsPage() {
                             id="profile-email"
                             readOnly
                             disabled
-                            className="bg-slate-50 pl-9 text-slate-500"
+                            className="bg-[#f7f9f3] pl-9 text-[#546359]"
                             {...profileForm.register('email')}
                           />
                         </div>
@@ -787,10 +787,10 @@ export default function SettingsPage() {
                     {/* Additional Details Section */}
                     <div className="space-y-4">
                       <div>
-                        <h3 className="text-sm font-semibold text-slate-900">
+                        <h3 className="text-sm font-semibold text-[#1d2d22]">
                           Additional Details
                         </h3>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-[#546359]">
                           Share your role details, skills, location, and bio with your team.
                         </p>
                       </div>
@@ -881,10 +881,10 @@ export default function SettingsPage() {
 
         {/* Tab 2: Security Changes */}
         <TabsContent value="security" className="space-y-6">
-          <Card className="border-slate-200/80 shadow-xs">
+          <Card className="border-[#e1e6dc] shadow-xs">
             <CardHeader>
               <div className="flex items-center gap-2">
-                <KeyRound className="h-5 w-5 text-slate-600" />
+                <KeyRound className="h-5 w-5 text-[#546359]" />
                 <CardTitle className="text-lg">Change Password</CardTitle>
               </div>
               <CardDescription>
@@ -911,7 +911,7 @@ export default function SettingsPage() {
                         <button
                           type="button"
                           onClick={() => setShowCurrentPassword((prev) => !prev)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#546359]"
                           aria-label={
                             showCurrentPassword
                               ? 'Hide current password'
@@ -945,7 +945,7 @@ export default function SettingsPage() {
                         <button
                           type="button"
                           onClick={() => setShowNewPassword((prev) => !prev)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#546359]"
                           aria-label={
                             showNewPassword ? 'Hide new password' : 'Show new password'
                           }
@@ -977,7 +977,7 @@ export default function SettingsPage() {
                         <button
                           type="button"
                           onClick={() => setShowConfirmPassword((prev) => !prev)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#546359]"
                           aria-label={
                             showConfirmPassword
                               ? 'Hide confirm password'
@@ -1020,7 +1020,7 @@ export default function SettingsPage() {
 
         {/* Tab 3: Trash */}
         <TabsContent value="trash" className="space-y-6">
-          <Card className="border-slate-200/80 shadow-xs">
+          <Card className="border-[#e1e6dc] shadow-xs">
             <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="flex items-center gap-2">
@@ -1041,7 +1041,7 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent>
               {!canUseTrash ? (
-                <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
+                <p className="rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] px-4 py-8 text-center text-sm text-[#546359]">
                   Only Managers and Admins can view and restore items in Trash.
                 </p>
               ) : trashQuery.isLoading ? (
@@ -1050,11 +1050,11 @@ export default function SettingsPage() {
                   <Skeleton className="h-14 w-full rounded-lg" />
                 </div>
               ) : trashedPosts.length === 0 ? (
-                <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
+                <p className="rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] px-4 py-8 text-center text-sm text-[#546359]">
                   Trash is empty. Deleted content plans will appear here.
                 </p>
               ) : (
-                <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                <div className="divide-y divide-[#e1e6dc] rounded-lg border border-[#e1e6dc]">
                   {trashedPosts.map((item) => {
                     const clientName =
                       typeof item.clientId === 'object'
@@ -1066,10 +1066,10 @@ export default function SettingsPage() {
                         className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
                       >
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-slate-900">
+                          <p className="truncate text-sm font-semibold text-[#1d2d22]">
                             {item.title}
                           </p>
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-[#546359]">
                             {clientName ? `${clientName} • ` : ''}
                             {item.contentFormat || item.postType}
                           </p>
@@ -1083,7 +1083,7 @@ export default function SettingsPage() {
                             onClick={() => restorePostMutation.mutate(item._id)}
                             className="gap-1.5 text-xs"
                           >
-                            <RotateCcw className="h-3.5 w-3.5 text-blue-600" />
+                            <RotateCcw className="h-3.5 w-3.5 text-[#244530]" />
                             Restore
                           </Button>
                           {canPurgeTrash && (
@@ -1134,7 +1134,7 @@ export default function SettingsPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => agencyQuery.refetch()}
-                  className="gap-1.5 border-rose-200 bg-white text-rose-700 hover:bg-rose-50"
+                  className="gap-1.5 border-rose-200 bg-[#fefffb] text-rose-700 hover:bg-rose-50"
                 >
                   <RefreshCw className="h-4 w-4" />
                   Retry
@@ -1142,7 +1142,7 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           ) : (
-            <Card className="border-slate-200/80 shadow-xs">
+            <Card className="border-[#e1e6dc] shadow-xs">
               <CardHeader>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -1324,7 +1324,7 @@ export default function SettingsPage() {
           )}
 
           {canEditAgency && !agencyQuery.isLoading && !agencyQuery.isError && (
-            <Card className="border-slate-200/80 shadow-xs">
+            <Card className="border-[#e1e6dc] shadow-xs">
               <CardHeader>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -1339,7 +1339,7 @@ export default function SettingsPage() {
                       'rounded-full px-2.5 py-0.5 text-xs font-semibold',
                       agency?.taskApprovalEnabled
                         ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                        : 'border-slate-200 bg-slate-100 text-slate-600'
+                        : 'border-[#e1e6dc] bg-slate-100 text-[#546359]'
                     )}
                   >
                     {agency?.taskApprovalEnabled ? 'ON' : 'OFF'}
@@ -1347,7 +1347,7 @@ export default function SettingsPage() {
                 </div>
               </CardHeader>
               <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#546359]">
                   When turned <strong>OFF</strong>, Task Approvals and Review actions are hidden from Managers, Admins, and Employees. Turn <strong>ON</strong> whenever your agency needs formal task review &amp; approval.
                 </p>
                 <button
@@ -1365,7 +1365,7 @@ export default function SettingsPage() {
                 >
                   <span
                     className={cn(
-                      'inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform',
+                      'inline-block h-5 w-5 transform rounded-full bg-[#fefffb] shadow-sm transition-transform',
                       agency?.taskApprovalEnabled ? 'translate-x-5' : 'translate-x-0.5'
                     )}
                   />

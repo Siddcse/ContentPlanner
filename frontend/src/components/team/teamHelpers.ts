@@ -55,7 +55,7 @@ export const STATUS_CONFIG: Record<
   },
   inactive: {
     label: 'Inactive',
-    badgeClass: 'border-slate-200 bg-slate-100 text-slate-600',
+    badgeClass: 'border-[#e1e6dc] bg-slate-100 text-[#546359]',
     dotClass: 'bg-slate-400',
   },
 };

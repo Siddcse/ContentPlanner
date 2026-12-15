@@ -91,14 +91,14 @@ export function InviteClientDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="p-0 sm:max-w-md">
-        <DialogHeader className="border-b border-slate-100 px-6 py-5">
-          <div className="mb-1 flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-blue-200/70">
+        <DialogHeader className="border-b border-[#e1e6dc] px-6 py-5">
+          <div className="mb-1 flex h-9 w-9 items-center justify-center rounded-lg bg-[#e7f0e3] text-[#244530] ring-1 ring-[#d5ded1]">
             <UserPlus className="h-4 w-4" />
           </div>
-          <DialogTitle className="text-lg font-semibold text-slate-900">
+          <DialogTitle className="text-lg font-semibold text-[#1d2d22]">
             Invite to Client Portal
           </DialogTitle>
-          <DialogDescription className="text-sm text-slate-500">
+          <DialogDescription className="text-sm text-[#546359]">
             {clientName
               ? `Grant ${clientName} isolated access to review posts, leave feedback, and approve schedules.`
               : 'Create Client Portal credentials scoped strictly to this client workspace.'}
@@ -106,8 +106,8 @@ export function InviteClientDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 px-6 py-5">
-          <div className="flex items-start gap-2.5 rounded-lg border border-blue-200/70 bg-blue-50/60 px-3 py-2.5 text-xs text-blue-800">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+          <div className="flex items-start gap-2.5 rounded-lg border border-[#d5ded1] bg-blue-50/60 px-3 py-2.5 text-xs text-[#244530]">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#244530]" />
             <span>
               This user will only see posts, calendar items, and approvals belonging to{' '}
               <strong className="font-semibold">{clientName || 'this client'}</strong>.
@@ -121,7 +121,7 @@ export function InviteClientDialog({
             <Input
               id="invite-name"
               placeholder="e.g. Jordan Taylor"
-              className="h-10 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+              className="h-10 border-[#e1e6dc] focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
               {...register('name')}
             />
             {errors.name && (
@@ -139,7 +139,7 @@ export function InviteClientDialog({
                 id="invite-email"
                 type="email"
                 placeholder="client@company.com"
-                className="h-10 border-slate-200 pl-9 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+                className="h-10 border-[#e1e6dc] pl-9 focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
                 {...register('email')}
               />
             </div>
@@ -160,13 +160,13 @@ export function InviteClientDialog({
                 id="invite-password"
                 type={showPassword ? 'text' : 'password'}
                 placeholder="Min. 6 characters"
-                className="h-10 border-slate-200 pr-10 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+                className="h-10 border-[#e1e6dc] pr-10 focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
                 {...register('password')}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-600"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-[#546359]"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? (
@@ -181,20 +181,20 @@ export function InviteClientDialog({
             )}
           </div>
 
-          <DialogFooter className="-mx-6 -mb-5 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
+          <DialogFooter className="-mx-6 -mb-5 border-t border-[#e1e6dc] bg-[#f7f9f3] px-6 py-4">
             <Button
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
-              className="border-slate-200 bg-white"
+              className="border-[#e1e6dc] bg-[#fefffb]"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={isSubmitting}
-              className="bg-blue-600 text-white hover:bg-blue-700"
+              className="bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
             >
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Send Portal Invite

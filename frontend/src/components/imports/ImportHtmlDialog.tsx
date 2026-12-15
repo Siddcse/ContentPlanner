@@ -425,7 +425,7 @@ export function ImportHtmlDialog({
       <DialogContent className="max-h-[94vh] w-[95vw] max-w-[95vw] overflow-y-auto sm:max-w-[92vw]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
-            <FileCode2 className="h-5 w-5 text-blue-600" />
+            <FileCode2 className="h-5 w-5 text-[#244530]" />
             Adaptive HTML Content Calendar Import
           </DialogTitle>
           <DialogDescription>
@@ -436,7 +436,7 @@ export function ImportHtmlDialog({
         {!preview ? (
           <div className="space-y-5 py-2">
             {/* Import Method Switcher */}
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100/70 p-1">
+            <div className="inline-flex rounded-lg border border-[#e1e6dc] bg-slate-100/70 p-1">
               <button
                 type="button"
                 onClick={() => {
@@ -445,8 +445,8 @@ export function ImportHtmlDialog({
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
                   importMode === 'file'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#fefffb] text-[#1d2d22] shadow-sm'
+                    : 'text-[#546359] hover:text-[#1d2d22]'
                 }`}
               >
                 <Upload className="h-3.5 w-3.5" />
@@ -460,8 +460,8 @@ export function ImportHtmlDialog({
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
                   importMode === 'url'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#fefffb] text-[#1d2d22] shadow-sm'
+                    : 'text-[#546359] hover:text-[#1d2d22]'
                 }`}
               >
                 <Globe className="h-3.5 w-3.5" />
@@ -488,12 +488,12 @@ export function ImportHtmlDialog({
             {importMode === 'file' ? (
               <div className="space-y-2">
                 <Label>HTML Content Calendar File (.html / .htm)</Label>
-                <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-8 text-center transition hover:border-blue-400 hover:bg-blue-50/40">
-                  <Upload className="h-8 w-8 text-blue-600" />
+                <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#e1e6dc] bg-[#f7f9f3] p-8 text-center transition hover:border-blue-400 hover:bg-[#e7f0e3]">
+                  <Upload className="h-8 w-8 text-[#244530]" />
                   <span className="mt-2 text-sm font-medium text-slate-800">
                     {selectedFile ? selectedFile.name : 'Click to choose an HTML file'}
                   </span>
-                  <span className="mt-1 text-xs text-slate-500">
+                  <span className="mt-1 text-xs text-[#546359]">
                     Works with any table, card, or JS data HTML file (max 5MB). Uploaded scripts are never executed.
                   </span>
                   <input
@@ -508,7 +508,7 @@ export function ImportHtmlDialog({
                 </label>
               </div>
             ) : (
-              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <div className="space-y-3 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] p-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="import-url-input">Public Website URL</Label>
                   <Input
@@ -520,9 +520,9 @@ export function ImportHtmlDialog({
                       if (fetchError) setFetchError(null);
                     }}
                     placeholder="https://example.com/calendar#november"
-                    className="bg-white"
+                    className="bg-[#fefffb]"
                   />
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#546359]">
                     Supports public HTML pages, embedded JSON, and JS calendar variables. URL fragments (e.g.{' '}
                     <code className="rounded bg-slate-200/70 px-1 py-0.5 text-[11px]">#november</code>) are
                     preserved as section-selection hints.
@@ -550,7 +550,7 @@ export function ImportHtmlDialog({
                   type="button"
                   disabled={!selectedFile || !selectedClientId || parseMutation.isPending}
                   onClick={() => parseMutation.mutate()}
-                  className="gap-2 bg-blue-600 text-white hover:bg-blue-700"
+                  className="gap-2 bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
                 >
                   {parseMutation.isPending ? (
                     <>
@@ -569,7 +569,7 @@ export function ImportHtmlDialog({
                   type="button"
                   disabled={!sourceUrlInput.trim() || !selectedClientId || fetchUrlMutation.isPending}
                   onClick={() => fetchUrlMutation.mutate()}
-                  className="gap-2 bg-blue-600 text-white hover:bg-blue-700"
+                  className="gap-2 bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
                 >
                   {fetchUrlMutation.isPending ? (
                     <>
@@ -589,16 +589,16 @@ export function ImportHtmlDialog({
         ) : (
           <div className="space-y-5 py-2">
             {/* Strategy & Profile Status Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] px-4 py-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 {preview.sourceUrl && (
-                  <Badge variant="outline" className="max-w-md truncate gap-1 bg-white text-slate-700">
-                    <Globe className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                  <Badge variant="outline" className="max-w-md truncate gap-1 bg-[#fefffb] text-slate-700">
+                    <Globe className="h-3.5 w-3.5 shrink-0 text-[#244530]" />
                     <span className="truncate">{preview.sourceUrl}</span>
                   </Badge>
                 )}
-                <Badge variant="outline" className="gap-1 bg-white">
-                  <Layers className="h-3.5 w-3.5 text-blue-600" />
+                <Badge variant="outline" className="gap-1 bg-[#fefffb]">
+                  <Layers className="h-3.5 w-3.5 text-[#244530]" />
                   {STRATEGY_LABELS[preview.strategy || 'static_table'] || preview.strategy}
                 </Badge>
                 {preview.matchedProfile && (
@@ -619,7 +619,7 @@ export function ImportHtmlDialog({
                   size="sm"
                   variant="outline"
                   onClick={() => setShowMappingPanel((v) => !v)}
-                  className="h-7 gap-1.5 bg-white text-xs"
+                  className="h-7 gap-1.5 bg-[#fefffb] text-xs"
                 >
                   <SlidersHorizontal className="h-3.5 w-3.5" />
                   {showMappingPanel ? 'Hide Field Mapping' : `Field Mapping (${preview.rawKeys!.length})`}
@@ -629,9 +629,9 @@ export function ImportHtmlDialog({
 
             {/* Adaptive Field Mapping Panel */}
             {showMappingPanel && (preview.rawKeys?.length ?? 0) > 0 && (
-              <Card className="border-blue-200 bg-blue-50/30">
+              <Card className="border-[#d5ded1] bg-blue-50/30">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-semibold text-slate-900">
+                  <CardTitle className="text-sm font-semibold text-[#1d2d22]">
                     Field Mapping &amp; Reusable Profile
                   </CardTitle>
                 </CardHeader>
@@ -643,8 +643,8 @@ export function ImportHtmlDialog({
                       return (
                         <div
                           key={rawKey}
-                          className={`rounded-lg border bg-white p-2.5 ${
-                            isUnmapped ? 'border-amber-300' : 'border-slate-200'
+                          className={`rounded-lg border bg-[#fefffb] p-2.5 ${
+                            isUnmapped ? 'border-amber-300' : 'border-[#e1e6dc]'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2 pb-1">
@@ -660,7 +660,7 @@ export function ImportHtmlDialog({
                           <select
                             value={currentTarget}
                             onChange={(e) => handleFieldMappingChange(rawKey, e.target.value)}
-                            className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700 outline-none focus:border-blue-500"
+                            className="h-8 w-full rounded-md border border-[#e1e6dc] bg-[#fefffb] px-2 text-xs text-slate-700 outline-none focus:border-[#244530]"
                           >
                             {MAPPING_TARGET_OPTIONS.map((opt) => (
                               <option key={opt.value} value={opt.value}>
@@ -673,7 +673,7 @@ export function ImportHtmlDialog({
                     })}
                   </div>
 
-                  <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-col gap-3 rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-3 sm:flex-row sm:items-center sm:justify-between">
                     <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
                       <Checkbox
                         checked={saveMappingProfile}
@@ -719,13 +719,13 @@ export function ImportHtmlDialog({
             )}
 
             {/* Client & Employee Assignment Bar */}
-            <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] p-4 md:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold uppercase text-slate-500">
+                <Label className="text-xs font-semibold uppercase text-[#546359]">
                   Company / Client
                 </Label>
                 <Select value={selectedClientId} onValueChange={(v) => setSelectedClientId(v ?? '')}>
-                  <SelectTrigger className="bg-white">
+                  <SelectTrigger className="bg-[#fefffb]">
                     <SelectValue>{selectedClientLabel}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -739,14 +739,14 @@ export function ImportHtmlDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase text-slate-500">
+                <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase text-[#546359]">
                   <Users className="h-3.5 w-3.5" />
                   {preview.assignedEmployees.length > 0
                     ? `Auto-Assigned Team (${preview.assignedEmployees.length})`
                     : 'Select Employee (None Assigned to Client)'}
                 </Label>
                 <Select value={defaultAssigneeId} onValueChange={(v) => handleBulkAssign(v ?? '')}>
-                  <SelectTrigger className="bg-white">
+                  <SelectTrigger className="bg-[#fefffb]">
                     <SelectValue>{getEmployeeLabel(defaultAssigneeId)}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -758,7 +758,7 @@ export function ImportHtmlDialog({
                   </SelectContent>
                 </Select>
                 {preview.assignedEmployees.length === 0 && defaultAssigneeId && (
-                  <label className="mt-1 flex items-center gap-2 text-xs text-slate-600">
+                  <label className="mt-1 flex items-center gap-2 text-xs text-[#546359]">
                     <Checkbox
                       checked={assignToClient}
                       onCheckedChange={(v) => setAssignToClient(Boolean(v))}
@@ -771,7 +771,7 @@ export function ImportHtmlDialog({
 
             {/* Campaign Overview */}
             {editablePlan && (
-              <Card className="border-slate-200">
+              <Card className="border-[#e1e6dc]">
                 <CardHeader className="pb-3">
                   <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
                     <span>Campaign Overview</span>
@@ -780,7 +780,7 @@ export function ImportHtmlDialog({
                         Total Posts: {editablePosts.length}
                       </Badge>
                       {(preview.detectedMonth || preview.detectedYear) && (
-                        <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700">
+                        <Badge variant="outline" className="border-[#d5ded1] bg-[#e7f0e3] text-[#244530]">
                           {[preview.detectedMonth, preview.detectedYear].filter(Boolean).join(' ')}
                         </Badge>
                       )}
@@ -812,8 +812,8 @@ export function ImportHtmlDialog({
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2 text-xs">
-                    <span className="font-medium text-blue-900">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#d5ded1] bg-[#e7f0e3] px-3 py-2 text-xs">
+                    <span className="font-medium text-[#244530]">
                       Importing for Next Month? Shift all post dates to target month:
                     </span>
                     <div className="flex items-center gap-2">
@@ -846,13 +846,13 @@ export function ImportHtmlDialog({
                           );
                           toast.success(`Shifted post dates to ${ym}`);
                         }}
-                        className="h-7 rounded border border-blue-200 bg-white px-2 text-xs text-slate-700 outline-none focus:border-blue-500"
+                        className="h-7 rounded border border-[#d5ded1] bg-[#fefffb] px-2 text-xs text-slate-700 outline-none focus:border-[#244530]"
                       />
                     </div>
                   </div>
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                     <div>
-                      <Label className="text-xs text-slate-500">Campaign Name</Label>
+                      <Label className="text-xs text-[#546359]">Campaign Name</Label>
                       <Input
                         value={editablePlan.campaignName}
                         onChange={(e) =>
@@ -861,7 +861,7 @@ export function ImportHtmlDialog({
                       />
                     </div>
                     <div>
-                      <Label className="text-xs text-slate-500">Brand / Company Name</Label>
+                      <Label className="text-xs text-[#546359]">Brand / Company Name</Label>
                       <Input
                         value={editablePlan.brandName}
                         onChange={(e) =>
@@ -870,7 +870,7 @@ export function ImportHtmlDialog({
                       />
                     </div>
                     <div>
-                      <Label className="text-xs text-slate-500">Date Range</Label>
+                      <Label className="text-xs text-[#546359]">Date Range</Label>
                       <Input
                         value={editablePlan.dateRange}
                         onChange={(e) =>
@@ -882,7 +882,7 @@ export function ImportHtmlDialog({
 
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div>
-                      <Label className="text-xs text-slate-500">Strategy &amp; Goals</Label>
+                      <Label className="text-xs text-[#546359]">Strategy &amp; Goals</Label>
                       <Textarea
                         rows={2}
                         value={editablePlan.strategyGoals}
@@ -894,7 +894,7 @@ export function ImportHtmlDialog({
                     </div>
                     <div className="space-y-2">
                       <div>
-                        <Label className="text-xs text-slate-500">Posting Frequency</Label>
+                        <Label className="text-xs text-[#546359]">Posting Frequency</Label>
                         <Input
                           value={editablePlan.postingFrequency}
                           onChange={(e) =>
@@ -920,7 +920,7 @@ export function ImportHtmlDialog({
 
                   {editablePlan.weeklyThemes.length > 0 && (
                     <div>
-                      <Label className="text-xs text-slate-500">Weekly Themes</Label>
+                      <Label className="text-xs text-[#546359]">Weekly Themes</Label>
                       <div className="mt-1 flex flex-wrap gap-2">
                         {editablePlan.weeklyThemes.map((wt, i) => (
                           <Badge key={i} variant="outline" className="text-xs">
@@ -950,14 +950,14 @@ export function ImportHtmlDialog({
                   >
                     {groupByDate ? 'Flat List View' : 'Group by Date'}
                   </Button>
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-[#546359]">
                     Posts will be saved as Planned (never auto-published)
                   </span>
                 </div>
               </div>
 
               {(preview.skippedRecords?.length ?? 0) > 0 && (
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                <div className="rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-3 text-xs text-slate-700">
                   <div className="font-semibold text-slate-800">
                     Skipped / Empty Records ({preview.skippedRecords?.length})
                   </div>
@@ -985,7 +985,7 @@ export function ImportHtmlDialog({
                         ? 'border-rose-300 bg-rose-50/30'
                         : post.needsReview
                           ? 'border-amber-300 bg-amber-50/30'
-                          : 'border-slate-200'
+                          : 'border-[#e1e6dc]'
                     }
                   >
                     <CardContent className="space-y-3 p-4">
@@ -1048,7 +1048,7 @@ export function ImportHtmlDialog({
 
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
                         <div className="md:col-span-2">
-                          <Label className="text-xs text-slate-500">Title</Label>
+                          <Label className="text-xs text-[#546359]">Title</Label>
                           <Input
                             value={post.title}
                             onChange={(e) =>
@@ -1057,7 +1057,7 @@ export function ImportHtmlDialog({
                           />
                         </div>
                         <div>
-                          <Label className="text-xs text-slate-500">Scheduled Date</Label>
+                          <Label className="text-xs text-[#546359]">Scheduled Date</Label>
                           <Input
                             type="date"
                             value={post.scheduledDate || ''}
@@ -1069,7 +1069,7 @@ export function ImportHtmlDialog({
                           />
                         </div>
                         <div>
-                          <Label className="text-xs text-slate-500">End Date</Label>
+                          <Label className="text-xs text-[#546359]">End Date</Label>
                           <Input
                             type="date"
                             value={post.scheduledEndDate || ''}
@@ -1081,7 +1081,7 @@ export function ImportHtmlDialog({
                           />
                         </div>
                         <div>
-                          <Label className="text-xs text-slate-500">Content Type</Label>
+                          <Label className="text-xs text-[#546359]">Content Type</Label>
                           <Select
                             value={post.postType}
                             onValueChange={(v) =>
@@ -1104,7 +1104,7 @@ export function ImportHtmlDialog({
 
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                         <div>
-                          <Label className="text-xs text-slate-500">Assigned Employee</Label>
+                          <Label className="text-xs text-[#546359]">Assigned Employee</Label>
                           <Select
                             value={post.assignedTo || ''}
                             onValueChange={(v) =>
@@ -1124,7 +1124,7 @@ export function ImportHtmlDialog({
                           </Select>
                         </div>
                         <div>
-                          <Label className="text-xs text-slate-500">Content Goal</Label>
+                          <Label className="text-xs text-[#546359]">Content Goal</Label>
                           <Input
                             value={post.contentPillar || ''}
                             onChange={(e) =>
@@ -1136,7 +1136,7 @@ export function ImportHtmlDialog({
                           />
                         </div>
                         <div>
-                          <Label className="text-xs text-slate-500">Target Audience</Label>
+                          <Label className="text-xs text-[#546359]">Target Audience</Label>
                           <Input
                             value={post.contentPillarSubtype || ''}
                             onChange={(e) =>
@@ -1150,7 +1150,7 @@ export function ImportHtmlDialog({
                       </div>
 
                       <div>
-                        <Label className="text-xs text-slate-500">Platforms</Label>
+                        <Label className="text-xs text-[#546359]">Platforms</Label>
                         <div className="mt-1 flex flex-wrap gap-1.5">
                           {PLATFORMS.map((pl) => {
                             const active = post.platforms.includes(pl.value);
@@ -1161,8 +1161,8 @@ export function ImportHtmlDialog({
                                 onClick={() => togglePlatform(post.tempId, pl.value)}
                                 className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
                                   active
-                                    ? 'border-blue-600 bg-blue-50 text-blue-700'
-                                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                                    ? 'border-blue-600 bg-[#e7f0e3] text-[#244530]'
+                                    : 'border-[#e1e6dc] bg-[#fefffb] text-[#546359] hover:bg-[#f7f9f3]'
                                 }`}
                               >
                                 {pl.label}
@@ -1174,7 +1174,7 @@ export function ImportHtmlDialog({
 
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div>
-                          <Label className="text-xs text-slate-500">
+                          <Label className="text-xs text-[#546359]">
                             Description / Concept
                           </Label>
                           <Textarea
@@ -1186,7 +1186,7 @@ export function ImportHtmlDialog({
                           />
                         </div>
                         <div>
-                          <Label className="text-xs text-slate-500">
+                          <Label className="text-xs text-[#546359]">
                             Shot List / Visual Instructions
                           </Label>
                           <Textarea
@@ -1200,7 +1200,7 @@ export function ImportHtmlDialog({
                       </div>
 
                       <div>
-                        <Label className="text-xs text-slate-500">Caption / Copy</Label>
+                        <Label className="text-xs text-[#546359]">Caption / Copy</Label>
                         <Textarea
                           rows={2}
                           value={post.caption || ''}
@@ -1213,7 +1213,7 @@ export function ImportHtmlDialog({
 
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                         <div>
-                          <Label className="text-xs text-slate-500">On-Screen Text</Label>
+                          <Label className="text-xs text-[#546359]">On-Screen Text</Label>
                           <Input
                             value={post.onScreenText || ''}
                             onChange={(e) =>
@@ -1224,7 +1224,7 @@ export function ImportHtmlDialog({
                           />
                         </div>
                         <div>
-                          <Label className="text-xs text-slate-500">CTA</Label>
+                          <Label className="text-xs text-[#546359]">CTA</Label>
                           <Input
                             value={post.cta || ''}
                             onChange={(e) =>
@@ -1233,7 +1233,7 @@ export function ImportHtmlDialog({
                           />
                         </div>
                         <div>
-                          <Label className="text-xs text-slate-500">Notes</Label>
+                          <Label className="text-xs text-[#546359]">Notes</Label>
                           <Input
                             value={post.notes || ''}
                             onChange={(e) =>

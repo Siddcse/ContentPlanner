@@ -152,11 +152,11 @@ export function SocialAccountDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="p-0 sm:max-w-md">
-        <DialogHeader className="border-b border-slate-100 px-6 py-5">
-          <DialogTitle className="text-lg font-semibold text-slate-900">
+        <DialogHeader className="border-b border-[#e1e6dc] px-6 py-5">
+          <DialogTitle className="text-lg font-semibold text-[#1d2d22]">
             {isEditing ? 'Edit Social Account' : 'Add Social Account'}
           </DialogTitle>
-          <DialogDescription className="text-sm text-slate-500">
+          <DialogDescription className="text-sm text-[#546359]">
             Register social channel metadata for planning and simulated publishing.
           </DialogDescription>
         </DialogHeader>
@@ -185,7 +185,7 @@ export function SocialAccountDialog({
                   }
                   disabled={isEditing}
                 >
-                  <SelectTrigger className="h-10 w-full border-slate-200 bg-white">
+                  <SelectTrigger className="h-10 w-full border-[#e1e6dc] bg-[#fefffb]">
                     <SelectValue placeholder="Select platform" />
                   </SelectTrigger>
                   <SelectContent>
@@ -199,7 +199,7 @@ export function SocialAccountDialog({
               )}
             />
             {isEditing && (
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[#546359]">
                 Platform cannot be changed after registration.
               </p>
             )}
@@ -212,7 +212,7 @@ export function SocialAccountDialog({
             <Input
               id="sa-name"
               placeholder="e.g. Lumina Skincare Official"
-              className="h-10 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+              className="h-10 border-[#e1e6dc] focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
               {...register('accountName')}
             />
             {errors.accountName && (
@@ -227,7 +227,7 @@ export function SocialAccountDialog({
             <Input
               id="sa-username"
               placeholder="e.g. @luminaskincare"
-              className="h-10 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+              className="h-10 border-[#e1e6dc] focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
               {...register('username')}
             />
           </div>
@@ -239,7 +239,7 @@ export function SocialAccountDialog({
             <Input
               id="sa-image"
               placeholder="https://example.com/avatar.jpg"
-              className="h-10 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+              className="h-10 border-[#e1e6dc] focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
               {...register('profileImage')}
             />
             {errors.profileImage && (
@@ -247,20 +247,20 @@ export function SocialAccountDialog({
             )}
           </div>
 
-          <DialogFooter className="-mx-6 -mb-5 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
+          <DialogFooter className="-mx-6 -mb-5 border-t border-[#e1e6dc] bg-[#f7f9f3] px-6 py-4">
             <Button
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
-              className="border-slate-200 bg-white"
+              className="border-[#e1e6dc] bg-[#fefffb]"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={isSubmitting}
-              className="bg-blue-600 text-white hover:bg-blue-700"
+              className="bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
             >
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isEditing ? 'Save Changes' : 'Add Account'}

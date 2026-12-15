@@ -246,10 +246,10 @@ export function PostsDateFilter({
       <PopoverTrigger
         type="button"
         aria-label="Filter by date, week, month, or custom range"
-        className="inline-flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+        className="inline-flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-[#e1e6dc] bg-[#fefffb] px-3 text-sm text-slate-700 shadow-2xs transition-colors hover:bg-[#f7f9f3] focus:outline-none focus:ring-2 focus:ring-blue-500/20"
       >
         <span className="truncate">{triggerLabel}</span>
-        <CalendarIcon className="h-4 w-4 shrink-0 text-slate-500" />
+        <CalendarIcon className="h-4 w-4 shrink-0 text-[#546359]" />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-auto min-w-[240px] p-2">
         {!showCustom ? (
@@ -262,12 +262,12 @@ export function PostsDateFilter({
                 className={cn(
                   'flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs font-medium transition-colors',
                   item.active
-                    ? 'bg-blue-50 text-blue-700'
+                    ? 'bg-[#e7f0e3] text-[#244530]'
                     : 'text-slate-700 hover:bg-slate-100'
                 )}
               >
                 <span>{item.label}</span>
-                {item.active && <Check className="h-3.5 w-3.5 text-blue-600" />}
+                {item.active && <Check className="h-3.5 w-3.5 text-[#244530]" />}
               </button>
             ))}
 
@@ -277,7 +277,7 @@ export function PostsDateFilter({
               className={cn(
                 'flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs font-medium transition-colors',
                 isCustomActive
-                  ? 'bg-blue-50 text-blue-700'
+                  ? 'bg-[#e7f0e3] text-[#244530]'
                   : 'text-slate-700 hover:bg-slate-100'
               )}
             >
@@ -287,11 +287,11 @@ export function PostsDateFilter({
           </div>
         ) : (
           <div>
-            <div className="mb-1.5 flex items-center justify-between border-b border-slate-100 pb-1.5">
+            <div className="mb-1.5 flex items-center justify-between border-b border-[#e1e6dc] pb-1.5">
               <button
                 type="button"
                 onClick={() => setShowCustom(false)}
-                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-[#546359] hover:bg-slate-100 hover:text-[#1d2d22]"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
                 Back
@@ -317,7 +317,7 @@ export function PostsDateFilter({
               startMonth={new Date(currentYear - 4, 0)}
               endMonth={new Date(currentYear + 2, 11)}
             />
-            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[#e1e6dc] pt-2">
               <Button
                 type="button"
                 size="sm"
@@ -346,7 +346,7 @@ export function PostsDateFilter({
                   }
                   onOpenChange(false);
                 }}
-                className="h-7 bg-blue-600 px-3 text-xs text-white hover:bg-blue-700"
+                className="h-7 bg-[#ddf78c] px-3 text-xs font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
               >
                 Done
               </Button>

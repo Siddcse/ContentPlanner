@@ -27,7 +27,7 @@ const resetPasswordSchema = z
 type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
 
 const INPUT_CLASS =
-  'h-11 rounded-lg border-slate-200 bg-slate-50/50 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 focus-visible:bg-white focus-visible:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/15';
+  'h-12 rounded-[11px] border-[#d5ded1] bg-[#f7f9f3] px-4 text-[15px] text-[#1d2d22] placeholder:text-[#647367] focus:bg-[#fefffb] focus:border-[#244530] focus:ring-2 focus:ring-[#244530]/15 focus-visible:bg-[#fefffb] focus-visible:border-[#244530] focus-visible:ring-2 focus-visible:ring-[#244530]/15';
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -69,11 +69,11 @@ function ResetPasswordForm() {
 
   return (
     <div className="w-full">
-      <div className="mb-8 space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-[1.65rem]">
+      <div className="mb-7 space-y-2">
+        <h1 className="text-3xl font-bold tracking-tight text-[#1d2d22] sm:text-[34px]">
           Set a new password
         </h1>
-        <p className="text-sm text-slate-500">
+        <p className="text-[15px] text-[#546359]">
           Choose a strong password to regain access to your workspace.
         </p>
       </div>
@@ -81,7 +81,7 @@ function ResetPasswordForm() {
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         {!initialToken && (
           <div className="space-y-2">
-            <Label htmlFor="token" className="text-[13px] font-medium text-slate-700">
+            <Label htmlFor="token" className="text-sm font-semibold text-[#1d2d22]">
               Reset Token
             </Label>
             <Input
@@ -101,7 +101,7 @@ function ResetPasswordForm() {
         )}
 
         <div className="space-y-2">
-          <Label htmlFor="password" className="text-[13px] font-medium text-slate-700">
+          <Label htmlFor="password" className="text-sm font-semibold text-[#1d2d22]">
             New Password
           </Label>
           <div className="relative">
@@ -117,7 +117,7 @@ function ResetPasswordForm() {
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute inset-y-0 right-3 flex items-center text-slate-400 transition-colors hover:text-slate-700"
+              className="absolute inset-y-0 right-3.5 flex items-center text-[#647367] transition-colors hover:text-[#1d2d22]"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
               {showPassword ? (
@@ -137,7 +137,7 @@ function ResetPasswordForm() {
         <div className="space-y-2">
           <Label
             htmlFor="confirmPassword"
-            className="text-[13px] font-medium text-slate-700"
+            className="text-sm font-semibold text-[#1d2d22]"
           >
             Confirm New Password
           </Label>
@@ -159,7 +159,8 @@ function ResetPasswordForm() {
 
         <Button
           type="submit"
-          className="mt-1 h-11 w-full rounded-lg bg-blue-600 text-sm font-medium text-white shadow-sm shadow-blue-600/20 transition-all hover:bg-blue-700"
+          variant="lime"
+          className="mt-1 h-[52px] w-full rounded-[11px] text-[15px]"
           disabled={isSubmitting}
         >
           {isSubmitting ? (
@@ -176,10 +177,10 @@ function ResetPasswordForm() {
         </Button>
       </form>
 
-      <div className="mt-7 border-t border-slate-200/80 pt-6 text-center">
+      <div className="mt-7 border-t border-[#e1e6dc] pt-6 text-center">
         <Link
           href="/login"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#244530] transition-colors hover:underline"
         >
           <ArrowLeft className="size-4" />
           Back to Sign In
@@ -194,7 +195,7 @@ export default function ResetPasswordPage() {
     <Suspense
       fallback={
         <div className="flex items-center justify-center py-16">
-          <Loader2 className="size-6 animate-spin text-blue-600" />
+          <Loader2 className="size-6 animate-spin text-[#244530]" />
         </div>
       }
     >

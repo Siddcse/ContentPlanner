@@ -172,7 +172,7 @@ export function TopNav({
   const roleLabel = user?.role ? ROLE_LABELS[user.role] : 'Member';
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/80 px-4 backdrop-blur-md sm:px-6">
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-[#e1e6dc] bg-[#fefffb]/90 px-4 backdrop-blur-md sm:px-6">
       {/* Left: Mobile Menu Button + Desktop Expand Sidebar Button + Breadcrumb Trail */}
       <div className="flex min-w-0 items-center gap-2.5">
         {onOpenMobileMenu && (
@@ -182,7 +182,7 @@ export function TopNav({
             size="icon"
             onClick={onOpenMobileMenu}
             aria-label="Open navigation menu"
-            className="text-slate-600 hover:bg-slate-100 lg:hidden"
+            className="text-[#546359] hover:bg-[#eef2e8] lg:hidden"
           >
             <Menu className="h-5 w-5" />
           </Button>
@@ -196,7 +196,7 @@ export function TopNav({
             onClick={onToggleSidebar}
             aria-label="Expand sidebar"
             title="Expand sidebar"
-            className="hidden text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:inline-flex"
+            className="hidden text-[#546359] hover:bg-[#eef2e8] hover:text-[#1d2d22] lg:inline-flex"
           >
             <PanelLeftOpen className="h-5 w-5" />
           </Button>
@@ -206,31 +206,31 @@ export function TopNav({
           <Link
             href={homeHref}
             aria-label="Workspace home"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200/80 bg-slate-50/80 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#e1e6dc] bg-[#f7f9f3] text-[#546359] transition-colors hover:bg-[#eef2e8] hover:text-[#1d2d22]"
           >
             <Home className="h-3.5 w-3.5" />
           </Link>
 
-          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#9aa89d]" />
 
           {breadcrumbs.length === 0 ? (
-            <span className="truncate font-semibold tracking-tight text-slate-900">
+            <span className="truncate font-semibold tracking-tight text-[#1d2d22]">
               Dashboard
             </span>
           ) : (
             breadcrumbs.map((crumb, idx) => (
               <React.Fragment key={crumb.href}>
                 {idx > 0 && (
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#9aa89d]" />
                 )}
                 {crumb.isLast ? (
-                  <span className="truncate font-semibold tracking-tight text-slate-900">
+                  <span className="truncate font-semibold tracking-tight text-[#1d2d22]">
                     {crumb.label}
                   </span>
                 ) : (
                   <Link
                     href={crumb.href}
-                    className="truncate font-medium text-slate-500 transition-colors hover:text-slate-900"
+                    className="truncate font-medium text-[#546359] transition-colors hover:text-[#1d2d22]"
                   >
                     {crumb.label}
                   </Link>
@@ -246,17 +246,17 @@ export function TopNav({
         onSubmit={handleSearchSubmit}
         className="hidden max-w-md flex-1 items-center md:flex"
       >
-        <div className="relative flex w-full items-center rounded-lg border border-slate-200/80 bg-slate-100/70 transition-all duration-150 hover:bg-slate-100 focus-within:border-blue-400 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-500/20">
-          <Search className="pointer-events-none ml-3 h-4 w-4 shrink-0 text-slate-400" />
+        <div className="relative flex w-full items-center rounded-lg border border-[#d5ded1] bg-[#f7f9f3] transition-all duration-150 hover:bg-[#f1f4ea] focus-within:border-[#244530] focus-within:bg-[#fefffb] focus-within:ring-2 focus-within:ring-[#244530]/15">
+          <Search className="pointer-events-none ml-3 h-4 w-4 shrink-0 text-[#647367]" />
           <input
             ref={searchInputRef}
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search posts, clients, campaigns..."
-            className="h-9 w-full bg-transparent px-2.5 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
+            className="h-9 w-full bg-transparent px-2.5 text-sm text-[#1d2d22] placeholder:text-[#647367] focus:outline-none"
           />
-          <kbd className="pointer-events-none mr-2 hidden shrink-0 select-none items-center gap-0.5 rounded border border-slate-200/90 bg-white/90 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-400 shadow-2xs sm:inline-flex">
+          <kbd className="pointer-events-none mr-2 hidden shrink-0 select-none items-center gap-0.5 rounded border border-[#d5ded1] bg-[#fefffb] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#546359] shadow-2xs sm:inline-flex">
             ⌘K
           </kbd>
         </div>
@@ -273,13 +273,13 @@ export function TopNav({
                 variant="ghost"
                 size="icon"
                 aria-label="Notifications"
-                className="relative h-9 w-9 rounded-lg border border-transparent text-slate-600 transition-all duration-150 hover:border-slate-200/70 hover:bg-slate-100/80 hover:text-slate-900"
+                className="relative h-9 w-9 rounded-lg border border-transparent text-[#546359] transition-all duration-150 hover:border-[#e1e6dc] hover:bg-[#f7f9f3] hover:text-[#1d2d22]"
               />
             }
           >
             <Bell className="h-[18px] w-[18px]" />
             {unreadCount > 0 && (
-              <span className="tabular-nums absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-white">
+              <span className="tabular-nums absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#244530] px-1 text-[10px] font-semibold leading-none text-[#fefffb] ring-2 ring-[#fefffb]">
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
@@ -288,17 +288,17 @@ export function TopNav({
           <DropdownMenuContent
             align="end"
             sideOffset={8}
-            className="w-80 rounded-xl border border-slate-200/90 bg-white p-0 shadow-xl shadow-slate-900/5"
+            className="w-80 rounded-xl border border-[#e1e6dc] bg-[#fefffb] p-0 shadow-xl shadow-[#1d2d22]/5"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+            <div className="flex items-center justify-between border-b border-[#e1e6dc] px-4 py-3">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold text-slate-900">
+                <span className="text-sm font-semibold text-[#1d2d22]">
                   Notifications
                 </span>
                 {unreadCount > 0 && (
                   <Badge
                     variant="secondary"
-                    className="tabular-nums bg-blue-50 px-1.5 py-0 text-[11px] font-medium text-blue-700"
+                    className="tabular-nums bg-[#e7f0e3] px-1.5 py-0 text-[11px] font-medium text-[#244530]"
                   >
                     {unreadCount} new
                   </Badge>
@@ -310,24 +310,24 @@ export function TopNav({
                     type="button"
                     onClick={() => markAllReadMutation.mutate()}
                     disabled={unreadCount === 0 || markAllReadMutation.isPending}
-                    className="text-xs font-medium text-blue-600 transition-colors hover:text-blue-700 disabled:cursor-not-allowed disabled:text-slate-400"
+                    className="text-xs font-medium text-[#244530] transition-colors hover:underline disabled:cursor-not-allowed disabled:text-[#8a998e]"
                   >
                     {markAllReadMutation.isPending ? 'Marking...' : 'Mark all as read'}
                   </button>
                 )}
                 <Link
                   href={notificationsHref}
-                  className="text-xs font-medium text-slate-500 transition-colors hover:text-blue-600"
+                  className="text-xs font-medium text-[#546359] transition-colors hover:text-[#244530]"
                 >
                   Manage
                 </Link>
               </div>
             </div>
 
-            <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
+            <div className="max-h-72 divide-y divide-[#e1e6dc] overflow-y-auto">
               {notifications.length === 0 ? (
                 <div className="px-4 py-8 text-center">
-                  <p className="text-sm font-medium text-slate-600">
+                  <p className="text-sm font-medium text-[#546359]">
                     You&apos;re all caught up
                   </p>
                   <p className="mt-0.5 text-xs text-slate-400">
@@ -356,19 +356,19 @@ export function TopNav({
                       }
                     }}
                     className={cn(
-                      'flex cursor-pointer flex-col items-start gap-1 rounded-none px-4 py-3 transition-colors focus:bg-slate-50',
-                      !notification.isRead && 'bg-blue-50/35'
+                      'flex cursor-pointer flex-col items-start gap-1 rounded-none px-4 py-3 transition-colors focus:bg-[#f7f9f3]',
+                      !notification.isRead && 'bg-[#e7f0e3]/40'
                     )}
                   >
                     <div className="flex w-full items-center justify-between gap-2">
-                      <span className="line-clamp-1 text-xs font-semibold text-slate-900">
+                      <span className="line-clamp-1 text-xs font-semibold text-[#1d2d22]">
                         {notification.title}
                       </span>
                       {!notification.isRead && (
-                        <span className="h-2 w-2 shrink-0 rounded-full bg-blue-600" />
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-[#244530]" />
                       )}
                     </div>
-                    <p className="line-clamp-2 text-xs leading-relaxed text-slate-600">
+                    <p className="line-clamp-2 text-xs leading-relaxed text-[#546359]">
                       {notification.message}
                     </p>
                   </DropdownMenuItem>
@@ -376,10 +376,10 @@ export function TopNav({
               )}
             </div>
 
-            <div className="border-t border-slate-100 p-1.5">
+            <div className="border-t border-[#e1e6dc] p-1.5">
               <Link
                 href={notificationsHref}
-                className="flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium text-blue-600 transition-colors hover:bg-blue-50/80"
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium text-[#244530] transition-colors hover:bg-[#e7f0e3]/70"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
                 View All Activity
@@ -388,7 +388,7 @@ export function TopNav({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <div className="hidden h-5 w-px bg-slate-200/80 sm:block" aria-hidden="true" />
+        <div className="hidden h-5 w-px bg-[#e1e6dc] sm:block" aria-hidden="true" />
 
         {/* User Profile Pill Dropdown */}
         <DropdownMenu>
@@ -397,42 +397,42 @@ export function TopNav({
               <Button
                 type="button"
                 variant="ghost"
-                className="flex h-9 items-center gap-2 rounded-full border border-slate-200/80 bg-white/90 pl-1.5 pr-2.5 shadow-2xs transition-all duration-150 hover:border-slate-300 hover:bg-slate-50"
+                className="flex h-9 items-center gap-2 rounded-full border border-[#e1e6dc] bg-[#fefffb] pl-1.5 pr-2.5 shadow-2xs transition-all duration-150 hover:border-[#d5ded1] hover:bg-[#f7f9f3]"
               />
             }
           >
-            <Avatar className="h-6 w-6 ring-1 ring-slate-200/80">
+            <Avatar className="h-6 w-6 ring-1 ring-[#d5ded1]">
               <AvatarImage src={resolveAvatarUrl(user?.avatar)} alt={user?.name || 'User'} />
-              <AvatarFallback className="bg-blue-100 text-[10px] font-semibold text-blue-700">
+              <AvatarFallback className="bg-[#e7f0e3] text-[10px] font-semibold text-[#244530]">
                 {getInitials(user?.name)}
               </AvatarFallback>
             </Avatar>
-            <span className="hidden max-w-[116px] truncate text-xs font-medium text-slate-700 sm:inline-block">
+            <span className="hidden max-w-[116px] truncate text-xs font-semibold text-[#1d2d22] sm:inline-block">
               {user?.name || 'Account'}
             </span>
-            <span className="hidden rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 md:inline-flex">
+            <span className="hidden rounded-full bg-[#f7f9f3] px-2 py-0.5 text-[10px] font-medium text-[#546359] md:inline-flex">
               {roleLabel}
             </span>
-            <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+            <ChevronDown className="h-3.5 w-3.5 text-[#546359]" />
           </DropdownMenuTrigger>
 
           <DropdownMenuContent
             align="end"
             sideOffset={8}
-            className="w-60 rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-xl shadow-slate-900/5"
+            className="w-60 rounded-xl border border-[#e1e6dc] bg-[#fefffb] p-1.5 shadow-xl shadow-[#1d2d22]/5"
           >
             <DropdownMenuGroup>
               <DropdownMenuLabel className="px-2.5 py-2">
                 <div className="flex flex-col space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-sm font-semibold text-slate-900">
+                    <p className="truncate text-sm font-semibold text-[#1d2d22]">
                       {user?.name || 'KVT Planner User'}
                     </p>
-                    <span className="shrink-0 rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">
+                    <span className="shrink-0 rounded-md bg-[#e7f0e3] px-1.5 py-0.5 text-[10px] font-medium text-[#244530]">
                       {roleLabel}
                     </span>
                   </div>
-                  <p className="truncate text-xs font-normal text-slate-500">
+                  <p className="truncate text-xs font-normal text-[#546359]">
                     {user?.email || ''}
                   </p>
                 </div>
@@ -445,7 +445,7 @@ export function TopNav({
               onClick={() => router.push(settingsHref)}
               className="cursor-pointer rounded-lg px-2.5 py-2 text-sm text-slate-700 focus:bg-slate-100/80"
             >
-              <UserIcon className="h-4 w-4 text-slate-500" />
+              <UserIcon className="h-4 w-4 text-[#546359]" />
               Profile
             </DropdownMenuItem>
 
@@ -453,7 +453,7 @@ export function TopNav({
               onClick={() => router.push(settingsHref)}
               className="cursor-pointer rounded-lg px-2.5 py-2 text-sm text-slate-700 focus:bg-slate-100/80"
             >
-              <Settings className="h-4 w-4 text-slate-500" />
+              <Settings className="h-4 w-4 text-[#546359]" />
               Settings
             </DropdownMenuItem>
 

@@ -288,10 +288,10 @@ export default function AgencyDashboardPage() {
     return (
       <div className="flex min-h-[420px] flex-col items-center justify-center rounded-xl border border-rose-200 bg-rose-50/50 p-8 text-center">
         <AlertCircle className="h-10 w-10 text-rose-500" />
-        <h2 className="mt-3 text-lg font-semibold text-slate-900">
+        <h2 className="mt-3 text-lg font-semibold text-[#1d2d22]">
           Unable to load dashboard data
         </h2>
-        <p className="mt-1 max-w-md text-sm text-slate-600">
+        <p className="mt-1 max-w-md text-sm text-[#546359]">
           There was a problem connecting to the KVT Planner server. Please check your
           connection and try again.
         </p>
@@ -333,11 +333,11 @@ export default function AgencyDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Executive Header */}
-      <div className="flex flex-col gap-4 rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-6">
+      <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              <h1 className="text-3xl font-bold tracking-tight text-[#1d2d22] sm:text-[36px]">
                 Welcome back{user?.name ? `, ${user.name.split(' ')[0]}` : ''}
               </h1>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
@@ -345,20 +345,13 @@ export default function AgencyDashboardPage() {
                 {getRoleLabel(user?.role)}
               </span>
             </div>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-[#546359]">
               Plan, organize, schedule, and track your social media content across all platforms.
             </p>
           </div>
-          <Link
-            href="/posts/new"
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-xs shadow-blue-600/20 transition-all hover:bg-blue-700 hover:shadow-sm"
-          >
-            <PenSquare className="h-4 w-4" />
-            <span>New Content Plan</span>
-          </Link>
         </div>
 
-        <div className="border-t border-slate-100 pt-4">
+        <div className="border-t border-[#e1e6dc] pt-4">
           <QuickActions />
         </div>
       </div>
@@ -366,7 +359,7 @@ export default function AgencyDashboardPage() {
       {/* Content Overview: 5 KPI Summary Cards */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-[#546359]">
             Content Overview
           </h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -475,13 +468,13 @@ export default function AgencyDashboardPage() {
           }
 
           return (
-            <Card className="border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-              <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 py-3">
+            <Card className="border-[#e1e6dc] bg-[#fefffb] shadow-[0_1px_2px_rgba(29,45,34,0.04)]">
+              <CardHeader className="flex flex-row items-center justify-between border-b border-[#e1e6dc] py-3">
                 <div>
-                  <CardTitle className="text-sm font-semibold text-slate-900">
+                  <CardTitle className="text-sm font-semibold text-[#1d2d22]">
                     Employee Work Overview
                   </CardTitle>
-                  <CardDescription className="text-xs text-slate-500">
+                  <CardDescription className="text-xs text-[#546359]">
                     {selectedDateLabel === 'All'
                       ? 'All assigned tasks across team'
                       : `${selectedDateLabel} assigned tasks & progress`}
@@ -489,7 +482,7 @@ export default function AgencyDashboardPage() {
                 </div>
                 <Link
                   href={isManagement(user?.role) ? '/monitoring' : '/workspace'}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#244530] hover:underline"
                 >
                   <span>{isManagement(user?.role) ? 'Open Monitoring' : 'Open Workspace'}</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -497,7 +490,7 @@ export default function AgencyDashboardPage() {
               </CardHeader>
               <CardContent className="p-4">
                 {employeeWork.length === 0 ? (
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#546359]">
                     No assigned employee tasks found for this period.
                   </p>
                 ) : (
@@ -510,15 +503,15 @@ export default function AgencyDashboardPage() {
                             ? `/monitoring?employeeId=${emp.employeeId}`
                             : '/workspace'
                         }
-                        className="flex flex-col justify-between gap-2 rounded-lg border border-slate-200/80 bg-slate-50/60 p-3 transition hover:border-blue-300 hover:bg-blue-50/40"
+                        className="flex flex-col justify-between gap-2 rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-3 transition hover:border-[#244530]/40 hover:bg-[#e7f0e3]/40"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-slate-900">
+                            <p className="truncate text-sm font-semibold text-[#1d2d22]">
                               {emp.name}
                             </p>
                             {emp.profession && (
-                              <p className="truncate text-[11px] text-slate-500">
+                              <p className="truncate text-[11px] text-[#546359]">
                                 {emp.profession}
                               </p>
                             )}
@@ -528,10 +521,10 @@ export default function AgencyDashboardPage() {
                           </Badge>
                         </div>
                         <div className="flex flex-wrap gap-1.5 text-[11px]">
-                          <span className="rounded bg-white px-2 py-0.5 text-slate-600 ring-1 ring-slate-200/70">
+                          <span className="rounded bg-[#fefffb] px-2 py-0.5 text-[#546359] ring-1 ring-slate-200/70">
                             Pending: {emp.pending}
                           </span>
-                          <span className="rounded bg-blue-50 px-2 py-0.5 text-blue-700">
+                          <span className="rounded bg-[#e7f0e3] px-2 py-0.5 text-[#244530]">
                             Active: {emp.inProgress}
                           </span>
                           <span className="rounded bg-amber-50 px-2 py-0.5 text-amber-700">
@@ -577,13 +570,13 @@ export default function AgencyDashboardPage() {
             }
 
             return (
-              <Card className="border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 py-3">
+              <Card className="border-[#e1e6dc] bg-[#fefffb] shadow-[0_1px_2px_rgba(29,45,34,0.04)]">
+                <CardHeader className="flex flex-row items-center justify-between border-b border-[#e1e6dc] py-3">
                   <div>
-                    <CardTitle className="text-sm font-semibold text-slate-900">
+                    <CardTitle className="text-sm font-semibold text-[#1d2d22]">
                       Client-Wise Overview
                     </CardTitle>
-                    <CardDescription className="text-xs text-slate-500">
+                    <CardDescription className="text-xs text-[#546359]">
                       {selectedDateLabel === 'All'
                         ? 'All assigned tasks & progress by client'
                         : `${selectedDateLabel} tasks & progress by client`}
@@ -591,7 +584,7 @@ export default function AgencyDashboardPage() {
                   </div>
                   <Link
                     href="/monitoring"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#244530] hover:underline"
                   >
                     <span>Open Work Monitoring</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -599,7 +592,7 @@ export default function AgencyDashboardPage() {
                 </CardHeader>
                 <CardContent className="p-4">
                   {visibleClients.length === 0 ? (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-[#546359]">
                       No assigned client tasks found for this filter.
                     </p>
                   ) : (
@@ -613,14 +606,14 @@ export default function AgencyDashboardPage() {
                           <Link
                             key={item.client._id}
                             href={`/workspace/clients/${item.client._id}`}
-                            className="flex flex-col justify-between gap-2.5 rounded-lg border border-slate-200/80 bg-slate-50/60 p-3 transition hover:border-blue-300 hover:bg-blue-50/40"
+                            className="flex flex-col justify-between gap-2.5 rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-3 transition hover:border-[#244530]/40 hover:bg-[#e7f0e3]/40"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold text-slate-900">
+                                <p className="truncate text-sm font-semibold text-[#1d2d22]">
                                   {cname}
                                 </p>
-                                <p className="truncate text-[11px] text-slate-500">
+                                <p className="truncate text-[11px] text-[#546359]">
                                   {empNames.length > 0
                                     ? empNames.join(', ')
                                     : 'No employees assigned'}
@@ -637,10 +630,10 @@ export default function AgencyDashboardPage() {
                               </span>
                             </div>
                             <div className="flex flex-wrap gap-1.5 text-[11px]">
-                              <span className="rounded bg-white px-2 py-0.5 text-slate-600 ring-1 ring-slate-200/70">
+                              <span className="rounded bg-[#fefffb] px-2 py-0.5 text-[#546359] ring-1 ring-slate-200/70">
                                 Pending: {item.pendingTasks}
                               </span>
-                              <span className="rounded bg-blue-50 px-2 py-0.5 text-blue-700">
+                              <span className="rounded bg-[#e7f0e3] px-2 py-0.5 text-[#244530]">
                                 Active: {item.inProgressTasks}
                               </span>
                               <span className="rounded bg-amber-50 px-2 py-0.5 text-amber-700">
@@ -674,19 +667,19 @@ export default function AgencyDashboardPage() {
       />
 
       {/* Monthly Content Statistics */}
-      <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-        <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-slate-100 px-6 py-4">
+      <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(29,45,34,0.04)] ring-0">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[#e1e6dc] px-6 py-4">
           <div>
-            <CardTitle className="text-base font-semibold tracking-tight text-slate-900">
+            <CardTitle className="text-base font-semibold tracking-tight text-[#1d2d22]">
               Monthly Content Statistics
             </CardTitle>
-            <CardDescription className="mt-0.5 text-xs text-slate-500">
+            <CardDescription className="mt-0.5 text-xs text-[#546359]">
               Planned vs. published content plans over the last 6 months
             </CardDescription>
           </div>
           <Link
             href="/reports"
-            className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-blue-600 transition-colors hover:bg-blue-50/70 hover:text-blue-700"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[#244530] transition-colors hover:bg-[#e7f0e3]"
           >
             <span>Full Reports</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -696,9 +689,9 @@ export default function AgencyDashboardPage() {
           {overviewQuery.isLoading ? (
             <Skeleton className="h-60 w-full rounded-lg" />
           ) : monthlyTrend.length === 0 ? (
-            <div className="flex h-52 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-center">
+            <div className="flex h-52 flex-col items-center justify-center rounded-xl border border-dashed border-[#e1e6dc] bg-[#f7f9f3] text-center">
               <p className="text-sm font-medium text-slate-700">No monthly statistics yet</p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-[#546359]">
                 Create content plans to track monthly planning and publishing trends.
               </p>
             </div>
@@ -708,20 +701,20 @@ export default function AgencyDashboardPage() {
                 <AreaChart data={monthlyTrend} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
                   <defs>
                     <linearGradient id="plannedGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#6366F1" stopOpacity={0.25} />
-                      <stop offset="95%" stopColor="#6366F1" stopOpacity={0} />
+                      <stop offset="5%" stopColor="#4c6b53" stopOpacity={0.25} />
+                      <stop offset="95%" stopColor="#4c6b53" stopOpacity={0} />
                     </linearGradient>
                     <linearGradient id="publishedGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10B981" stopOpacity={0.25} />
-                      <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
+                      <stop offset="5%" stopColor="#7ea86e" stopOpacity={0.25} />
+                      <stop offset="95%" stopColor="#7ea86e" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E1E6DC" vertical={false} />
+                  <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#546359' }} axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#546359' }} axisLine={false} tickLine={false} />
                   <RechartsTooltip />
-                  <Area type="monotone" dataKey="created" name="Planned" stroke="#6366F1" strokeWidth={2} fill="url(#plannedGrad)" />
-                  <Area type="monotone" dataKey="published" name="Published" stroke="#10B981" strokeWidth={2} fill="url(#publishedGrad)" />
+                  <Area type="monotone" dataKey="created" name="Planned" stroke="#4c6b53" strokeWidth={2} fill="url(#plannedGrad)" />
+                  <Area type="monotone" dataKey="published" name="Published" stroke="#7ea86e" strokeWidth={2} fill="url(#publishedGrad)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -734,19 +727,19 @@ export default function AgencyDashboardPage() {
         <UpcomingPosts posts={upcomingPosts} loading={postsQuery.isLoading} />
 
         {/* Recent Content Activity */}
-        <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-          <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-slate-100 px-6 py-4">
+        <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(29,45,34,0.04)] ring-0">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[#e1e6dc] px-6 py-4">
             <div className="min-w-0">
-              <CardTitle className="text-base font-semibold tracking-tight text-slate-900">
+              <CardTitle className="text-base font-semibold tracking-tight text-[#1d2d22]">
                 Recent Content Activity
               </CardTitle>
-              <CardDescription className="mt-0.5 text-xs text-slate-500">
+              <CardDescription className="mt-0.5 text-xs text-[#546359]">
                 Latest updates across content plans
               </CardDescription>
             </div>
             <Link
               href="/posts"
-              className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-blue-600 transition-colors hover:bg-blue-50/70 hover:text-blue-700"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[#244530] transition-colors hover:bg-[#e7f0e3]"
             >
               <span>View all</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -754,7 +747,7 @@ export default function AgencyDashboardPage() {
           </CardHeader>
           <CardContent className="p-0">
             {postsQuery.isLoading ? (
-              <div className="divide-y divide-slate-100 px-6 py-2">
+              <div className="divide-y divide-[#e1e6dc] px-6 py-2">
                 {[1, 2, 3, 4].map((i) => (
                   <div key={i} className="flex items-center gap-3 py-3.5">
                     <Skeleton className="h-8 w-8 rounded-full shrink-0" />
@@ -767,19 +760,19 @@ export default function AgencyDashboardPage() {
               </div>
             ) : recentActivities.length === 0 ? (
               <div className="p-6">
-                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 py-8 text-center">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-50 text-blue-500 ring-1 ring-blue-100">
+                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#e1e6dc] bg-[#f7f9f3] px-4 py-8 text-center">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e7f0e3] text-[#244530] ring-1 ring-[#d5ded1]">
                     <Activity className="h-5 w-5" />
                   </div>
                   <p className="mt-3 text-sm font-semibold text-slate-800">
                     No recent activity
                   </p>
-                  <p className="mt-1 max-w-xs text-xs text-slate-500">
+                  <p className="mt-1 max-w-xs text-xs text-[#546359]">
                     Activity will appear here as your team creates and reviews posts.
                   </p>
                   <Link
                     href="/posts/new"
-                    className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-medium text-white shadow-xs transition-colors hover:bg-blue-700"
+                    className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#ddf78c] px-3 text-xs font-semibold text-[#1d2d22] shadow-2xs transition-colors hover:bg-[#d2f074]"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Create New Post</span>
@@ -787,7 +780,7 @@ export default function AgencyDashboardPage() {
                 </div>
               </div>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-[#e1e6dc]">
                 {recentActivities.map((post) => {
                   const clientName = getClientName(post);
                   const dotClass =
@@ -796,20 +789,20 @@ export default function AgencyDashboardPage() {
                     <Link
                       key={post._id}
                       href={`/posts/${post._id}`}
-                      className="flex items-center justify-between gap-3 px-6 py-3.5 transition-colors hover:bg-slate-50/80"
+                      className="flex items-center justify-between gap-3 px-6 py-3.5 transition-colors hover:bg-[#f7f9f3]"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <Avatar size="sm">
-                          <AvatarFallback className="bg-blue-50 text-[11px] font-semibold text-blue-700 ring-1 ring-blue-100">
+                          <AvatarFallback className="bg-[#e7f0e3] text-[11px] font-semibold text-[#244530] ring-1 ring-[#d5ded1]">
                             {getInitials(clientName)}
                           </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-slate-900">
+                          <p className="truncate text-sm font-medium text-[#1d2d22]">
                             {post.title}
                           </p>
-                          <p className="truncate text-xs text-slate-500">
-                            <span className="font-medium text-slate-600">
+                          <p className="truncate text-xs text-[#546359]">
+                            <span className="font-medium text-[#546359]">
                               {clientName}
                             </span>{' '}
                             · {formatRelativeTime(post.updatedAt || post.createdAt)}

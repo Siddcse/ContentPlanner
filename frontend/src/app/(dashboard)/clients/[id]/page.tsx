@@ -199,7 +199,7 @@ export default function ClientWorkspacePage({
     return (
       <div className="space-y-6">
         <Skeleton className="h-5 w-36" />
-        <Card className="gap-0 border border-slate-200/80 bg-white py-0 ring-0">
+        <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 ring-0">
           <CardContent className="p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-4">
@@ -226,26 +226,26 @@ export default function ClientWorkspacePage({
       <div className="space-y-4">
         <Link
           href="/clients"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#546359] hover:text-[#1d2d22]"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Clients
         </Link>
-        <Card className="gap-0 border border-slate-200/80 bg-white py-0 ring-0">
+        <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 ring-0">
           <CardContent className="flex flex-col items-center justify-center px-6 py-16 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-600">
               <AlertCircle className="h-6 w-6" />
             </div>
-            <h2 className="mt-4 text-lg font-semibold text-slate-900">
+            <h2 className="mt-4 text-lg font-semibold text-[#1d2d22]">
               Client workspace not found
             </h2>
-            <p className="mt-1 max-w-sm text-sm text-slate-500">
+            <p className="mt-1 max-w-sm text-sm text-[#546359]">
               This client may have been archived or you may not have permission
               to access it.
             </p>
             <Link
               href="/clients"
-              className="mt-5 inline-flex h-9 items-center rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700"
+              className="mt-5 inline-flex h-9 items-center rounded-lg bg-[#ddf78c] px-4 text-sm font-medium font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
             >
               Return to Clients
             </Link>
@@ -266,22 +266,22 @@ export default function ClientWorkspacePage({
   return (
     <div className="space-y-6">
       {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm text-slate-500">
+      <div className="flex items-center gap-2 text-sm text-[#546359]">
         <Link
           href="/clients"
-          className="inline-flex items-center gap-1.5 font-medium text-slate-600 transition-colors hover:text-blue-600"
+          className="inline-flex items-center gap-1.5 font-medium text-[#546359] transition-colors hover:text-[#244530]"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Clients
         </Link>
         <span>/</span>
-        <span className="truncate font-medium text-slate-900">
+        <span className="truncate font-medium text-[#1d2d22]">
           {client.companyName || client.name}
         </span>
       </div>
 
       {/* Workspace Header Card */}
-      <Card className="gap-0 overflow-hidden border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+      <Card className="gap-0 overflow-hidden border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
         <div
           className="h-2 w-full"
           style={{
@@ -333,7 +333,7 @@ export default function ClientWorkspacePage({
 
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                  <h1 className="text-2xl font-bold tracking-tight text-[#1d2d22]">
                     {client.companyName || client.name}
                   </h1>
                   <Badge
@@ -351,14 +351,14 @@ export default function ClientWorkspacePage({
                   {client.industry && (
                     <Badge
                       variant="outline"
-                      className="rounded-md border-slate-200 bg-slate-50 text-xs font-medium text-slate-700"
+                      className="rounded-md border-[#e1e6dc] bg-[#f7f9f3] text-xs font-medium text-slate-700"
                     >
                       {client.industry}
                     </Badge>
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#546359]">
                   <span className="font-medium text-slate-700">
                     Contact: {client.name}
                   </span>
@@ -367,7 +367,7 @@ export default function ClientWorkspacePage({
                       href={client.website}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline"
+                      className="inline-flex items-center gap-1 font-medium text-[#244530] hover:underline"
                     >
                       <Globe className="h-3.5 w-3.5" />
                       {client.website.replace(/^https?:\/\//, '')}
@@ -382,7 +382,7 @@ export default function ClientWorkspacePage({
                           <span
                             key={hex}
                             title={hex}
-                            className="h-4 w-4 rounded-full border border-slate-200 shadow-2xs"
+                            className="h-4 w-4 rounded-full border border-[#e1e6dc] shadow-2xs"
                             style={{ backgroundColor: hex }}
                           />
                         ))}
@@ -395,11 +395,11 @@ export default function ClientWorkspacePage({
 
             <div className="flex flex-wrap items-center gap-2.5">
               {canManageClientLogo && (
-                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50">
+                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e1e6dc] bg-[#fefffb] px-3 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-[#f7f9f3]">
                   {uploadingLogo ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#244530]" />
                   ) : (
-                    <Upload className="h-3.5 w-3.5 text-blue-600" />
+                    <Upload className="h-3.5 w-3.5 text-[#244530]" />
                   )}
                   {uploadingLogo ? 'Uploading...' : 'Upload Logo'}
                   <input
@@ -417,7 +417,7 @@ export default function ClientWorkspacePage({
                   variant="outline"
                   onClick={handleLogoRemove}
                   disabled={uploadingLogo}
-                  className="h-9 gap-1.5 border-rose-200 bg-white text-xs text-rose-700 hover:bg-rose-50"
+                  className="h-9 gap-1.5 border-rose-200 bg-[#fefffb] text-xs text-rose-700 hover:bg-rose-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Remove
@@ -428,14 +428,14 @@ export default function ClientWorkspacePage({
                   <Button
                     variant="outline"
                     onClick={() => setEditOpen(true)}
-                    className="h-9 gap-1.5 border-slate-200 bg-white text-sm"
+                    className="h-9 gap-1.5 border-[#e1e6dc] bg-[#fefffb] text-sm"
                   >
                     <Pencil className="h-3.5 w-3.5" />
                     Edit Client
                   </Button>
                   <Button
                     onClick={() => setInviteOpen(true)}
-                    className="h-9 gap-1.5 bg-blue-600 text-sm text-white hover:bg-blue-700"
+                    className="h-9 gap-1.5 bg-[#ddf78c] text-sm font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
                   >
                     <UserPlus className="h-4 w-4" />
                     Invite Client User
@@ -444,7 +444,7 @@ export default function ClientWorkspacePage({
               )}
               <Link
                 href={`/posts/new?clientId=${client._id}`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3.5 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-100"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#d5ded1] bg-[#e7f0e3] px-3.5 text-sm font-medium text-[#244530] transition-colors hover:bg-[#e7f0e3]"
               >
                 <Plus className="h-4 w-4" />
                 Create Post
@@ -456,19 +456,19 @@ export default function ClientWorkspacePage({
 
       {/* Workspace Tabs */}
       <Tabs defaultValue="overview" className="space-y-4">
-        <TabsList className="h-10 rounded-xl border border-slate-200/80 bg-white p-1 shadow-2xs">
+        <TabsList className="h-10 rounded-xl border border-[#e1e6dc] bg-[#fefffb] p-1 shadow-2xs">
           <TabsTrigger value="overview" className="rounded-lg px-4 text-xs sm:text-sm">
             Overview &amp; Brand Profile
           </TabsTrigger>
           <TabsTrigger value="social" className="rounded-lg px-4 text-xs sm:text-sm">
             Social Media Accounts
-            <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 tabular-nums">
+            <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-[#546359] tabular-nums">
               {socialAccounts.length}
             </span>
           </TabsTrigger>
           <TabsTrigger value="posts" className="rounded-lg px-4 text-xs sm:text-sm">
             Recent Posts
-            <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 tabular-nums">
+            <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-[#546359] tabular-nums">
               {recentPosts.length}
             </span>
           </TabsTrigger>
@@ -478,12 +478,12 @@ export default function ClientWorkspacePage({
         <TabsContent value="overview" className="mt-0">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <div className="space-y-6 lg:col-span-2">
-              <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-                <CardHeader className="border-b border-slate-100 px-6 py-4">
-                  <CardTitle className="text-base font-semibold text-slate-900">
+              <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+                <CardHeader className="border-b border-[#e1e6dc] px-6 py-4">
+                  <CardTitle className="text-base font-semibold text-[#1d2d22]">
                     Brand Profile
                   </CardTitle>
-                  <CardDescription className="text-xs text-slate-500">
+                  <CardDescription className="text-xs text-[#546359]">
                     Positioning, brand colors, and target channels for this
                     client workspace
                   </CardDescription>
@@ -499,7 +499,7 @@ export default function ClientWorkspacePage({
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-5 border-t border-slate-100 pt-5 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-5 border-t border-[#e1e6dc] pt-5 sm:grid-cols-2">
                     <div>
                       <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
                         <Palette className="h-3.5 w-3.5" />
@@ -510,10 +510,10 @@ export default function ClientWorkspacePage({
                           {client.brandColors.map((hex) => (
                             <div
                               key={hex}
-                              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5"
+                              className="inline-flex items-center gap-2 rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] px-2.5 py-1.5"
                             >
                               <span
-                                className="h-4 w-4 rounded-full border border-slate-300/70"
+                                className="h-4 w-4 rounded-full border border-[#e1e6dc]"
                                 style={{ backgroundColor: hex }}
                               />
                               <span className="font-mono text-xs font-medium text-slate-700">
@@ -523,7 +523,7 @@ export default function ClientWorkspacePage({
                           ))}
                         </div>
                       ) : (
-                        <p className="mt-2 text-xs text-slate-500">
+                        <p className="mt-2 text-xs text-[#546359]">
                           No brand colors configured.
                         </p>
                       )}
@@ -543,7 +543,7 @@ export default function ClientWorkspacePage({
                               className={cn(
                                 'inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-medium',
                                 PLATFORM_PILL_STYLES[platform] ??
-                                  'border-slate-200 bg-slate-50 text-slate-700'
+                                  'border-[#e1e6dc] bg-[#f7f9f3] text-slate-700'
                               )}
                             >
                               {PLATFORM_LABEL_MAP[platform] ?? platform}
@@ -551,7 +551,7 @@ export default function ClientWorkspacePage({
                           ))}
                         </div>
                       ) : (
-                        <p className="mt-2 text-xs text-slate-500">
+                        <p className="mt-2 text-xs text-[#546359]">
                           No platforms selected yet.
                         </p>
                       )}
@@ -560,15 +560,15 @@ export default function ClientWorkspacePage({
                 </CardContent>
               </Card>
 
-              <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-                <CardHeader className="border-b border-slate-100 px-6 py-4">
-                  <CardTitle className="text-base font-semibold text-slate-900">
+              <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+                <CardHeader className="border-b border-[#e1e6dc] px-6 py-4">
+                  <CardTitle className="text-base font-semibold text-[#1d2d22]">
                     Contact Information
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2">
-                  <div className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
-                    <Mail className="mt-0.5 h-4 w-4 text-blue-600" />
+                  <div className="flex items-start gap-3 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] p-3.5">
+                    <Mail className="mt-0.5 h-4 w-4 text-[#244530]" />
                     <div className="min-w-0">
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                         Email
@@ -579,8 +579,8 @@ export default function ClientWorkspacePage({
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
-                    <Phone className="mt-0.5 h-4 w-4 text-blue-600" />
+                  <div className="flex items-start gap-3 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] p-3.5">
+                    <Phone className="mt-0.5 h-4 w-4 text-[#244530]" />
                     <div className="min-w-0">
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                         Phone
@@ -591,8 +591,8 @@ export default function ClientWorkspacePage({
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
-                    <Globe className="mt-0.5 h-4 w-4 text-blue-600" />
+                  <div className="flex items-start gap-3 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] p-3.5">
+                    <Globe className="mt-0.5 h-4 w-4 text-[#244530]" />
                     <div className="min-w-0">
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                         Website
@@ -602,20 +602,20 @@ export default function ClientWorkspacePage({
                           href={client.website}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-0.5 block truncate text-sm font-medium text-blue-600 hover:underline"
+                          className="mt-0.5 block truncate text-sm font-medium text-[#244530] hover:underline"
                         >
                           {client.website}
                         </a>
                       ) : (
-                        <p className="mt-0.5 text-sm text-slate-500">
+                        <p className="mt-0.5 text-sm text-[#546359]">
                           Not provided
                         </p>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
-                    <CalendarClock className="mt-0.5 h-4 w-4 text-blue-600" />
+                  <div className="flex items-start gap-3 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] p-3.5">
+                    <CalendarClock className="mt-0.5 h-4 w-4 text-[#244530]" />
                     <div className="min-w-0">
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                         Onboarded
@@ -630,19 +630,19 @@ export default function ClientWorkspacePage({
             </div>
 
             {/* Assigned Team Members */}
-            <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-              <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 px-6 py-4">
+            <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+              <CardHeader className="flex flex-row items-center justify-between border-b border-[#e1e6dc] px-6 py-4">
                 <div>
-                  <CardTitle className="text-base font-semibold text-slate-900">
+                  <CardTitle className="text-base font-semibold text-[#1d2d22]">
                     Assigned Team
                   </CardTitle>
-                  <CardDescription className="text-xs text-slate-500">
+                  <CardDescription className="text-xs text-[#546359]">
                     Agency members with workspace access
                   </CardDescription>
                 </div>
                 <Badge
                   variant="outline"
-                  className="rounded-full border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 tabular-nums"
+                  className="rounded-full border-[#e1e6dc] bg-[#f7f9f3] text-xs font-semibold text-slate-700 tabular-nums"
                 >
                   {assignedMembers.length}
                 </Badge>
@@ -650,13 +650,13 @@ export default function ClientWorkspacePage({
               <CardContent className="p-0">
                 {assignedMembers.length === 0 ? (
                   <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-[#546359]">
                       <Users className="h-5 w-5" />
                     </div>
                     <p className="mt-3 text-sm font-medium text-slate-800">
                       No team members assigned
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-[#546359]">
                       Assign agency team members to collaborate on this client.
                     </p>
                     {isAdmin && (
@@ -664,14 +664,14 @@ export default function ClientWorkspacePage({
                         variant="outline"
                         size="sm"
                         onClick={() => setEditOpen(true)}
-                        className="mt-4 border-slate-200 text-xs"
+                        className="mt-4 border-[#e1e6dc] text-xs"
                       >
                         Assign Members
                       </Button>
                     )}
                   </div>
                 ) : (
-                  <div className="divide-y divide-slate-100">
+                  <div className="divide-y divide-[#e1e6dc]">
                     {assignedMembers.map((member) => (
                       <div
                         key={member._id}
@@ -682,21 +682,21 @@ export default function ClientWorkspacePage({
                             src={resolveAvatarUrl(member.avatar)}
                             alt={member.name}
                           />
-                          <AvatarFallback className="bg-blue-100 text-xs font-semibold text-blue-700">
+                          <AvatarFallback className="bg-blue-100 text-xs font-semibold text-[#244530]">
                             {getInitials(member.name)}
                           </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-slate-900">
+                          <p className="truncate text-sm font-medium text-[#1d2d22]">
                             {member.name}
                           </p>
-                          <p className="truncate text-xs text-slate-500">
+                          <p className="truncate text-xs text-[#546359]">
                             {member.email || 'Agency Team'}
                           </p>
                         </div>
                         <Badge
                           variant="outline"
-                          className="shrink-0 rounded-full border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-600"
+                          className="shrink-0 rounded-full border-[#e1e6dc] bg-[#f7f9f3] text-[11px] font-medium text-[#546359]"
                         >
                           {member.role === 'agency_admin'
                             ? 'Admin'
@@ -713,13 +713,13 @@ export default function ClientWorkspacePage({
 
         {/* Tab 2: Social Media Accounts (Module 4) */}
         <TabsContent value="social" className="mt-0">
-          <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-            <CardHeader className="flex flex-col gap-3 border-b border-slate-100 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+            <CardHeader className="flex flex-col gap-3 border-b border-[#e1e6dc] px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <CardTitle className="text-base font-semibold text-slate-900">
+                <CardTitle className="text-base font-semibold text-[#1d2d22]">
                   Social Media Accounts
                 </CardTitle>
-                <CardDescription className="text-xs text-slate-500">
+                <CardDescription className="text-xs text-[#546359]">
                   Channel metadata registered for this client. OAuth token
                   integrations are clearly marked as pending.
                 </CardDescription>
@@ -729,7 +729,7 @@ export default function ClientWorkspacePage({
                   setEditingAccount(null);
                   setSocialDialogOpen(true);
                 }}
-                className="h-9 gap-1.5 bg-blue-600 text-xs font-medium text-white hover:bg-blue-700"
+                className="h-9 gap-1.5 bg-[#ddf78c] text-xs font-medium font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
               >
                 <Plus className="h-4 w-4" />
                 Add Social Account
@@ -744,14 +744,14 @@ export default function ClientWorkspacePage({
                   ))}
                 </div>
               ) : socialAccounts.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-6 py-12 text-center">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
+                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#e1e6dc] bg-[#f7f9f3] px-6 py-12 text-center">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#e7f0e3] text-[#244530] ring-1 ring-[#d5ded1]">
                     <Share2 className="h-5 w-5" />
                   </div>
-                  <h3 className="mt-3 text-sm font-semibold text-slate-900">
+                  <h3 className="mt-3 text-sm font-semibold text-[#1d2d22]">
                     No social accounts registered
                   </h3>
-                  <p className="mt-1 max-w-sm text-xs text-slate-500">
+                  <p className="mt-1 max-w-sm text-xs text-[#546359]">
                     Add Instagram, Facebook, LinkedIn, X/Twitter, Pinterest, or
                     YouTube metadata for this client workspace.
                   </p>
@@ -760,7 +760,7 @@ export default function ClientWorkspacePage({
                       setEditingAccount(null);
                       setSocialDialogOpen(true);
                     }}
-                    className="mt-4 h-8 gap-1.5 bg-blue-600 text-xs text-white hover:bg-blue-700"
+                    className="mt-4 h-8 gap-1.5 bg-[#ddf78c] text-xs font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add Social Account
@@ -771,7 +771,7 @@ export default function ClientWorkspacePage({
                   {socialAccounts.map((account) => (
                     <div
                       key={account._id}
-                      className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-colors hover:border-slate-300"
+                      className="flex flex-col justify-between rounded-xl border border-[#e1e6dc] bg-[#fefffb] p-4 shadow-2xs transition-colors hover:border-[#e1e6dc]"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
@@ -779,7 +779,7 @@ export default function ClientWorkspacePage({
                             className={cn(
                               'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold',
                               PLATFORM_PILL_STYLES[account.platform] ??
-                                'border-slate-200 bg-slate-50 text-slate-700'
+                                'border-[#e1e6dc] bg-[#f7f9f3] text-slate-700'
                             )}
                           >
                             {PLATFORM_LABEL_MAP[account.platform] ??
@@ -795,7 +795,7 @@ export default function ClientWorkspacePage({
                                 setSocialDialogOpen(true);
                               }}
                               aria-label={`Edit ${account.accountName}`}
-                              className="text-slate-500 hover:text-slate-900"
+                              className="text-[#546359] hover:text-[#1d2d22]"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </Button>
@@ -804,7 +804,7 @@ export default function ClientWorkspacePage({
                               size="icon-xs"
                               onClick={() => setDeleteAccountTarget(account)}
                               aria-label={`Delete ${account.accountName}`}
-                              className="text-slate-500 hover:text-rose-600"
+                              className="text-[#546359] hover:text-rose-600"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
@@ -822,10 +822,10 @@ export default function ClientWorkspacePage({
                             </AvatarFallback>
                           </Avatar>
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-slate-900">
+                            <p className="truncate text-sm font-semibold text-[#1d2d22]">
                               {account.accountName}
                             </p>
-                            <p className="truncate text-xs text-slate-500">
+                            <p className="truncate text-xs text-[#546359]">
                               {account.username
                                 ? account.username.startsWith('@')
                                   ? account.username
@@ -836,7 +836,7 @@ export default function ClientWorkspacePage({
                         </div>
                       </div>
 
-                      <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                      <div className="mt-4 flex items-center justify-between border-t border-[#e1e6dc] pt-3">
                         <Badge
                           variant="outline"
                           className="rounded-full border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800"
@@ -854,19 +854,19 @@ export default function ClientWorkspacePage({
 
         {/* Tab 3: Recent Posts */}
         <TabsContent value="posts" className="mt-0">
-          <Card className="gap-0 border border-slate-200/80 bg-white py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-            <CardHeader className="flex flex-col gap-3 border-b border-slate-100 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+            <CardHeader className="flex flex-col gap-3 border-b border-[#e1e6dc] px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <CardTitle className="text-base font-semibold text-slate-900">
+                <CardTitle className="text-base font-semibold text-[#1d2d22]">
                   Recent Posts
                 </CardTitle>
-                <CardDescription className="text-xs text-slate-500">
+                <CardDescription className="text-xs text-[#546359]">
                   Latest content created for {client.companyName || client.name}
                 </CardDescription>
               </div>
               <Link
                 href={`/posts/new?clientId=${client._id}`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-blue-700"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#ddf78c] px-3.5 text-xs font-medium font-semibold text-[#1d2d22] shadow-xs transition-colors hover:bg-[#d2f074]"
               >
                 <Plus className="h-4 w-4" />
                 Create Post for Client
@@ -875,7 +875,7 @@ export default function ClientWorkspacePage({
 
             <CardContent className="p-0">
               {isPostsLoading ? (
-                <div className="divide-y divide-slate-100 px-6 py-2">
+                <div className="divide-y divide-[#e1e6dc] px-6 py-2">
                   {Array.from({ length: 4 }).map((_, i) => (
                     <div
                       key={i}
@@ -891,20 +891,20 @@ export default function ClientWorkspacePage({
                 </div>
               ) : recentPosts.length === 0 ? (
                 <div className="p-6">
-                  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-6 py-12 text-center">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
+                  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#e1e6dc] bg-[#f7f9f3] px-6 py-12 text-center">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#e7f0e3] text-[#244530] ring-1 ring-[#d5ded1]">
                       <FileText className="h-5 w-5" />
                     </div>
-                    <h3 className="mt-3 text-sm font-semibold text-slate-900">
+                    <h3 className="mt-3 text-sm font-semibold text-[#1d2d22]">
                       No posts created for this client yet
                     </h3>
-                    <p className="mt-1 max-w-sm text-xs text-slate-500">
+                    <p className="mt-1 max-w-sm text-xs text-[#546359]">
                       Draft a multi-platform post, attach creatives, and submit
                       it for client approval.
                     </p>
                     <Link
                       href={`/posts/new?clientId=${client._id}`}
-                      className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700"
+                      className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#ddf78c] px-3.5 text-xs font-medium font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Create Post for Client
@@ -912,16 +912,16 @@ export default function ClientWorkspacePage({
                   </div>
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-[#e1e6dc]">
                   {recentPosts.map((post) => (
                     <Link
                       key={post._id}
                       href={`/posts/${post._id}`}
-                      className="flex flex-col justify-between gap-3 px-6 py-4 transition-colors hover:bg-slate-50/80 sm:flex-row sm:items-center"
+                      className="flex flex-col justify-between gap-3 px-6 py-4 transition-colors hover:bg-[#f7f9f3] sm:flex-row sm:items-center"
                     >
                       <div className="min-w-0 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+                          <span className="rounded-md border border-[#e1e6dc] bg-[#f7f9f3] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#546359]">
                             {post.postType}
                           </span>
                           {post.platforms?.map((platform) => (
@@ -930,17 +930,17 @@ export default function ClientWorkspacePage({
                               className={cn(
                                 'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium',
                                 PLATFORM_PILL_STYLES[platform] ??
-                                  'border-slate-200 bg-slate-50 text-slate-700'
+                                  'border-[#e1e6dc] bg-[#f7f9f3] text-slate-700'
                               )}
                             >
                               {PLATFORM_LABEL_MAP[platform] ?? platform}
                             </span>
                           ))}
                         </div>
-                        <p className="truncate text-sm font-semibold text-slate-900">
+                        <p className="truncate text-sm font-semibold text-[#1d2d22]">
                           {post.title}
                         </p>
-                        <p className="text-xs text-slate-500 tabular-nums">
+                        <p className="text-xs text-[#546359] tabular-nums">
                           {post.scheduledDate
                             ? `Scheduled: ${formatDateSafe(post.scheduledDate)}${post.scheduledTime ? ` · ${post.scheduledTime}` : ''}`
                             : `Created ${formatDateSafe(post.createdAt)}`}
@@ -952,7 +952,7 @@ export default function ClientWorkspacePage({
                         className={cn(
                           'w-fit shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium',
                           STATUS_COLORS[post.status] ??
-                            'border-slate-200 bg-slate-100 text-slate-700'
+                            'border-[#e1e6dc] bg-slate-100 text-slate-700'
                         )}
                       >
                         {POST_STATUS_LABELS[post.status] ?? post.status}
@@ -999,7 +999,7 @@ export default function ClientWorkspacePage({
             <AlertDialogTitle>Remove Social Account?</AlertDialogTitle>
             <AlertDialogDescription>
               Remove{' '}
-              <strong className="font-semibold text-slate-900">
+              <strong className="font-semibold text-[#1d2d22]">
                 {deleteAccountTarget?.accountName}
               </strong>{' '}
               from this client workspace? Existing posts will remain intact.

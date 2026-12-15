@@ -189,10 +189,10 @@ export function MediaPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-3xl max-h-[85vh] flex flex-col gap-4 p-6">
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold text-slate-900">
+          <DialogTitle className="text-lg font-semibold text-[#1d2d22]">
             Select Media
           </DialogTitle>
-          <DialogDescription className="text-sm text-slate-500">
+          <DialogDescription className="text-sm text-[#546359]">
             Choose existing creatives from your library or upload new files.
           </DialogDescription>
         </DialogHeader>
@@ -219,7 +219,7 @@ export function MediaPickerDialog({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search by filename..."
-                  className="pl-9 border-slate-200 focus-visible:ring-blue-600"
+                  className="pl-9 border-[#e1e6dc] focus-visible:ring-blue-600"
                 />
               </div>
               <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg">
@@ -231,8 +231,8 @@ export function MediaPickerDialog({
                     className={cn(
                       'px-3 py-1 rounded-md text-xs font-medium capitalize transition-colors cursor-pointer',
                       typeFilter === type
-                        ? 'bg-white text-blue-600 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-[#fefffb] text-[#244530] shadow-xs'
+                        : 'text-[#546359] hover:text-[#1d2d22]'
                     )}
                   >
                     {type === 'all' ? 'All' : `${type}s`}
@@ -253,12 +253,12 @@ export function MediaPickerDialog({
                   ))}
                 </div>
               ) : mediaList.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-60 text-center border border-dashed border-slate-200 rounded-xl bg-slate-50/50 p-6">
+                <div className="flex flex-col items-center justify-center h-60 text-center border border-dashed border-[#e1e6dc] rounded-xl bg-[#f7f9f3] p-6">
                   <ImageIcon className="h-10 w-10 text-slate-300 mb-2" />
                   <p className="text-sm font-medium text-slate-700">
                     No media found
                   </p>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-[#546359] mt-1">
                     Try adjusting your search or upload a new creative.
                   </p>
                   <Button
@@ -285,7 +285,7 @@ export function MediaPickerDialog({
                           'group relative aspect-square rounded-lg overflow-hidden border bg-slate-100 text-left transition-all cursor-pointer focus:outline-none',
                           isSelected
                             ? 'ring-2 ring-blue-600 border-blue-600'
-                            : 'border-slate-200 hover:border-blue-400'
+                            : 'border-[#e1e6dc] hover:border-blue-400'
                         )}
                       >
                         {isVideo ? (
@@ -323,8 +323,8 @@ export function MediaPickerDialog({
                           className={cn(
                             'absolute top-2 right-2 h-6 w-6 rounded-full flex items-center justify-center transition-all',
                             isSelected
-                              ? 'bg-blue-600 text-white shadow-sm'
-                              : 'bg-white/85 text-transparent border border-slate-300 opacity-0 group-hover:opacity-100'
+                              ? 'bg-[#244530] text-white shadow-sm'
+                              : 'bg-white/85 text-transparent border border-[#e1e6dc] opacity-0 group-hover:opacity-100'
                           )}
                         >
                           <Check className="h-3.5 w-3.5" />
@@ -353,13 +353,13 @@ export function MediaPickerDialog({
               className={cn(
                 'flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-10 text-center transition-colors cursor-pointer',
                 isDragActive
-                  ? 'border-blue-600 bg-blue-50/70'
-                  : 'border-slate-300 bg-slate-50/60 hover:border-blue-400 hover:bg-slate-50',
+                  ? 'border-blue-600 bg-[#e7f0e3]'
+                  : 'border-[#e1e6dc] bg-[#f7f9f3] hover:border-blue-400 hover:bg-[#f7f9f3]',
                 uploadMutation.isPending && 'opacity-60 cursor-not-allowed'
               )}
             >
               <input {...getInputProps()} />
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-600 mb-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#e7f0e3] text-[#244530] mb-3">
                 {uploadMutation.isPending ? (
                   <Loader2 className="h-6 w-6 animate-spin" />
                 ) : (
@@ -371,7 +371,7 @@ export function MediaPickerDialog({
                   ? 'Drop your files here'
                   : 'Drag & drop creative files here, or click to browse'}
               </p>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-[#546359] mt-1">
                 Supports JPG, JPEG, PNG, WEBP, MP4 up to 50MB
                 {multiple ? ' (multiple files allowed)' : ''}
               </p>
@@ -379,7 +379,7 @@ export function MediaPickerDialog({
               {uploadMutation.isPending && (
                 <div className="w-full max-w-xs mt-5 space-y-1.5">
                   <Progress value={uploadProgress} className="h-2" />
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-[#546359]">
                     Uploading... {uploadProgress}%
                   </p>
                 </div>
@@ -388,8 +388,8 @@ export function MediaPickerDialog({
           </TabsContent>
         </Tabs>
 
-        <DialogFooter className="flex items-center justify-between sm:justify-between border-t border-slate-100 pt-4">
-          <span className="text-xs text-slate-500">
+        <DialogFooter className="flex items-center justify-between sm:justify-between border-t border-[#e1e6dc] pt-4">
+          <span className="text-xs text-[#546359]">
             {selectedIds.length} {selectedIds.length === 1 ? 'item' : 'items'}{' '}
             selected
           </span>
@@ -405,7 +405,7 @@ export function MediaPickerDialog({
               type="button"
               disabled={selectedIds.length === 0}
               onClick={handleAttach}
-              className="bg-blue-600 hover:bg-blue-700 text-white"
+              className="bg-[#244530] hover:bg-[#1d3827] text-white"
             >
               Attach Selected
             </Button>

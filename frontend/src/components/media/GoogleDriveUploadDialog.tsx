@@ -274,23 +274,23 @@ export function GoogleDriveUploadDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-            <HardDrive className="h-5 w-5 text-blue-600" />
+          <DialogTitle className="flex items-center gap-2 text-lg font-semibold text-[#1d2d22]">
+            <HardDrive className="h-5 w-5 text-[#244530]" />
             Upload from Google Drive
           </DialogTitle>
-          <DialogDescription className="text-sm text-slate-500">
+          <DialogDescription className="text-sm text-[#546359]">
             Select files from Google Drive or paste a shareable Google Drive link.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-1">
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+          <div className="rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-3.5">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold text-slate-800">
                   Google Drive Picker
                 </p>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-[#546359]">
                   {HAS_PICKER_CONFIG
                     ? 'Browse and select images or videos directly from your Drive.'
                     : 'Paste a Drive link below, or configure Google API keys to browse.'}
@@ -358,7 +358,7 @@ export function GoogleDriveUploadDialog({
               </Button>
               <Button
                 type="submit"
-                className="bg-blue-600 text-white hover:bg-blue-700"
+                className="bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
               >
                 Attach File
               </Button>

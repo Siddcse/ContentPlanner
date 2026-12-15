@@ -296,17 +296,17 @@ export default function TeamPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-bold tracking-tight text-[#1d2d22]">
               Team Members
             </h1>
             <Badge
               variant="secondary"
-              className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 border border-blue-200"
+              className="rounded-full bg-[#e7f0e3] px-2.5 py-0.5 text-xs font-semibold text-[#244530] border border-[#d5ded1]"
             >
               {teamQuery.isLoading ? '—' : stats.total}
             </Badge>
           </div>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-[#546359]">
             Manage agency collaborators, roles, client assignments, and account access.
           </p>
         </div>
@@ -314,7 +314,7 @@ export default function TeamPage() {
         {isAgencyAdmin && (
           <Button
             onClick={() => setInviteOpen(true)}
-            className="bg-blue-600 text-white hover:bg-blue-700 shadow-xs"
+            className="bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074] shadow-xs"
           >
             <UserPlus className="mr-1.5 h-4 w-4" />
             Invite Team Member
@@ -324,26 +324,26 @@ export default function TeamPage() {
 
       {/* Summary Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card className="border-slate-200 bg-white shadow-none">
+        <Card className="border-[#e1e6dc] bg-[#fefffb] shadow-none">
           <CardContent className="flex items-center justify-between p-4">
             <div>
-              <p className="text-xs font-medium text-slate-500">Total Members</p>
+              <p className="text-xs font-medium text-[#546359]">Total Members</p>
               {teamQuery.isLoading ? (
                 <Skeleton className="mt-1.5 h-7 w-12" />
               ) : (
-                <p className="mt-1 text-2xl font-bold text-slate-900">{stats.total}</p>
+                <p className="mt-1 text-2xl font-bold text-[#1d2d22]">{stats.total}</p>
               )}
             </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#e7f0e3] text-[#244530]">
               <Users className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-slate-200 bg-white shadow-none">
+        <Card className="border-[#e1e6dc] bg-[#fefffb] shadow-none">
           <CardContent className="flex items-center justify-between p-4">
             <div>
-              <p className="text-xs font-medium text-slate-500">Active</p>
+              <p className="text-xs font-medium text-[#546359]">Active</p>
               {teamQuery.isLoading ? (
                 <Skeleton className="mt-1.5 h-7 w-12" />
               ) : (
@@ -356,10 +356,10 @@ export default function TeamPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-slate-200 bg-white shadow-none">
+        <Card className="border-[#e1e6dc] bg-[#fefffb] shadow-none">
           <CardContent className="flex items-center justify-between p-4">
             <div>
-              <p className="text-xs font-medium text-slate-500">Invited</p>
+              <p className="text-xs font-medium text-[#546359]">Invited</p>
               {teamQuery.isLoading ? (
                 <Skeleton className="mt-1.5 h-7 w-12" />
               ) : (
@@ -372,17 +372,17 @@ export default function TeamPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-slate-200 bg-white shadow-none">
+        <Card className="border-[#e1e6dc] bg-[#fefffb] shadow-none">
           <CardContent className="flex items-center justify-between p-4">
             <div>
-              <p className="text-xs font-medium text-slate-500">Inactive</p>
+              <p className="text-xs font-medium text-[#546359]">Inactive</p>
               {teamQuery.isLoading ? (
                 <Skeleton className="mt-1.5 h-7 w-12" />
               ) : (
-                <p className="mt-1 text-2xl font-bold text-slate-600">{stats.inactive}</p>
+                <p className="mt-1 text-2xl font-bold text-[#546359]">{stats.inactive}</p>
               )}
             </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-[#546359]">
               <XCircle className="h-5 w-5" />
             </div>
           </CardContent>
@@ -391,29 +391,29 @@ export default function TeamPage() {
 
       {/* My Current Work (shown when logged in as team_member) */}
       {!isAgencyAdmin && selfMember && (
-        <Card className="border-blue-200 bg-blue-50/40 shadow-none">
+        <Card className="border-[#d5ded1] bg-[#e7f0e3] shadow-none">
           <CardContent className="p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
-                  <Briefcase className="h-4 w-4 text-blue-600" />
-                  <h2 className="text-sm font-semibold text-slate-900">
+                  <Briefcase className="h-4 w-4 text-[#244530]" />
+                  <h2 className="text-sm font-semibold text-[#1d2d22]">
                     My Current Work
                   </h2>
                 </div>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#546359]">
                   Write what you are currently working on (e.g. &quot;Video edit kar raha hu for Jho&quot;, &quot;Image design in progress&quot;).
                 </p>
               </div>
               {selfMember.currentWorkUpdatedAt && (
-                <span className="text-[11px] text-slate-500">
+                <span className="text-[11px] text-[#546359]">
                   Last updated: {formatJoinedDate(selfMember.currentWorkUpdatedAt)}
                 </span>
               )}
             </div>
             {selfMember.assignedWork && (
-              <div className="mt-3 rounded-lg border border-blue-200 bg-white px-3 py-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-700">
+              <div className="mt-3 rounded-lg border border-[#d5ded1] bg-[#fefffb] px-3 py-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#244530]">
                   Assigned by Admin
                 </p>
                 <p className="mt-0.5 text-sm font-medium text-slate-800">
@@ -435,13 +435,13 @@ export default function TeamPage() {
                 value={effectiveMyWork}
                 onChange={(e) => setMyWorkDraft(e.target.value)}
                 placeholder="e.g. Main Jho company ki reel video edit kar raha hu..."
-                className="flex-1 bg-white border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+                className="flex-1 bg-[#fefffb] border-[#e1e6dc] focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
                 disabled={updateWorkMutation.isPending}
               />
               <Button
                 type="submit"
                 disabled={updateWorkMutation.isPending}
-                className="bg-blue-600 text-white hover:bg-blue-700 shrink-0"
+                className="bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074] shrink-0"
               >
                 {updateWorkMutation.isPending ? (
                   <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
@@ -456,7 +456,7 @@ export default function TeamPage() {
       )}
 
       {/* Filters & Search */}
-      <Card className="border-slate-200 bg-white shadow-none">
+      <Card className="border-[#e1e6dc] bg-[#fefffb] shadow-none">
         <CardContent className="p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative flex-1 sm:max-w-sm">
@@ -465,7 +465,7 @@ export default function TeamPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by name or profession..."
-                className="pl-9 border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500/20"
+                className="pl-9 border-[#e1e6dc] focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
               />
             </div>
 
@@ -474,7 +474,7 @@ export default function TeamPage() {
                 value={statusFilter}
                 onValueChange={(value) => setStatusFilter(value ?? 'all')}
               >
-                <SelectTrigger className="w-[150px] border-slate-200 bg-white text-slate-700">
+                <SelectTrigger className="w-[150px] border-[#e1e6dc] bg-[#fefffb] text-slate-700">
                   <SelectValue placeholder="Filter by status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -491,7 +491,7 @@ export default function TeamPage() {
                   variant="ghost"
                   size="sm"
                   onClick={clearFilters}
-                  className="text-slate-500 hover:text-slate-800"
+                  className="text-[#546359] hover:text-slate-800"
                 >
                   Clear
                 </Button>
@@ -502,7 +502,7 @@ export default function TeamPage() {
       </Card>
 
       {/* Team Members Table */}
-      <Card className="border-slate-200 bg-white shadow-none overflow-hidden">
+      <Card className="border-[#e1e6dc] bg-[#fefffb] shadow-none overflow-hidden">
         {teamQuery.isLoading ? (
           <div className="p-6 space-y-4">
             {Array.from({ length: 5 }).map((_, idx) => (
@@ -526,29 +526,29 @@ export default function TeamPage() {
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-600">
               <XCircle className="h-6 w-6" />
             </div>
-            <h3 className="mt-3 text-base font-semibold text-slate-900">
+            <h3 className="mt-3 text-base font-semibold text-[#1d2d22]">
               Unable to load team members
             </h3>
-            <p className="mt-1 max-w-sm text-sm text-slate-500">
+            <p className="mt-1 max-w-sm text-sm text-[#546359]">
               Something went wrong while fetching your agency team. Please try again.
             </p>
             <Button
               variant="outline"
               onClick={() => teamQuery.refetch()}
-              className="mt-4 border-slate-200 text-slate-700"
+              className="mt-4 border-[#e1e6dc] text-slate-700"
             >
               Retry
             </Button>
           </div>
         ) : filteredMembers.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#e7f0e3] text-[#244530]">
               <Users className="h-6 w-6" />
             </div>
-            <h3 className="mt-3 text-base font-semibold text-slate-900">
+            <h3 className="mt-3 text-base font-semibold text-[#1d2d22]">
               {hasActiveFilters ? 'No matching team members' : 'No team members yet'}
             </h3>
-            <p className="mt-1 max-w-sm text-sm text-slate-500">
+            <p className="mt-1 max-w-sm text-sm text-[#546359]">
               {hasActiveFilters
                 ? 'Try adjusting your search query or role and status filters.'
                 : 'Invite your first team member to start collaborating on client campaigns.'}
@@ -557,7 +557,7 @@ export default function TeamPage() {
               <Button
                 variant="outline"
                 onClick={clearFilters}
-                className="mt-4 border-slate-200 text-slate-700"
+                className="mt-4 border-[#e1e6dc] text-slate-700"
               >
                 Reset Filters
               </Button>
@@ -565,7 +565,7 @@ export default function TeamPage() {
               isAgencyAdmin && (
                 <Button
                   onClick={() => setInviteOpen(true)}
-                  className="mt-4 bg-blue-600 text-white hover:bg-blue-700"
+                  className="mt-4 bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
                 >
                   <UserPlus className="mr-1.5 h-4 w-4" />
                   Invite Team Member
@@ -574,7 +574,7 @@ export default function TeamPage() {
             )}
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#e1e6dc]">
             {filteredMembers.map((member) => {
               const isSelf = currentUser?._id === member._id;
               const canManageMember =

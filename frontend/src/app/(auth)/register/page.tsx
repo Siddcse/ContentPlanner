@@ -29,7 +29,7 @@ const registerSchema = z
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
 const INPUT_CLASS =
-  'h-11 rounded-lg border-slate-200 bg-slate-50/50 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 focus-visible:bg-white focus-visible:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/15';
+  'h-12 rounded-[11px] border-[#d5ded1] bg-[#f7f9f3] px-4 text-[15px] text-[#1d2d22] placeholder:text-[#647367] focus:bg-[#fefffb] focus:border-[#244530] focus:ring-2 focus:ring-[#244530]/15 focus-visible:bg-[#fefffb] focus-visible:border-[#244530] focus-visible:ring-2 focus-visible:ring-[#244530]/15';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -77,10 +77,10 @@ export default function RegisterPage() {
   return (
     <div className="w-full">
       <div className="mb-7 space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-[1.65rem]">
+        <h1 className="text-3xl font-bold tracking-tight text-[#1d2d22] sm:text-[32px]">
           Create your agency workspace
         </h1>
-        <p className="text-sm text-slate-500">
+        <p className="text-[15px] text-[#546359]">
           Set up your team workspace for client calendars, approvals, and publishing.
         </p>
       </div>
@@ -88,7 +88,7 @@ export default function RegisterPage() {
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="name" className="text-[13px] font-medium text-slate-700">
+            <Label htmlFor="name" className="text-sm font-semibold text-[#1d2d22]">
               Full Name
             </Label>
             <Input
@@ -108,7 +108,7 @@ export default function RegisterPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="agencyName" className="text-[13px] font-medium text-slate-700">
+            <Label htmlFor="agencyName" className="text-sm font-semibold text-[#1d2d22]">
               Agency Name
             </Label>
             <Input
@@ -128,7 +128,7 @@ export default function RegisterPage() {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="email" className="text-[13px] font-medium text-slate-700">
+          <Label htmlFor="email" className="text-sm font-semibold text-[#1d2d22]">
             Work Email
           </Label>
           <Input
@@ -148,7 +148,7 @@ export default function RegisterPage() {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="password" className="text-[13px] font-medium text-slate-700">
+          <Label htmlFor="password" className="text-sm font-semibold text-[#1d2d22]">
             Password
           </Label>
           <div className="relative">
@@ -164,7 +164,7 @@ export default function RegisterPage() {
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute inset-y-0 right-3 flex items-center text-slate-400 transition-colors hover:text-slate-700"
+              className="absolute inset-y-0 right-3.5 flex items-center text-[#647367] transition-colors hover:text-[#1d2d22]"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
               {showPassword ? (
@@ -184,7 +184,7 @@ export default function RegisterPage() {
         <div className="space-y-1.5">
           <Label
             htmlFor="confirmPassword"
-            className="text-[13px] font-medium text-slate-700"
+            className="text-sm font-semibold text-[#1d2d22]"
           >
             Confirm Password
           </Label>
@@ -206,7 +206,8 @@ export default function RegisterPage() {
 
         <Button
           type="submit"
-          className="mt-1 h-11 w-full rounded-lg bg-blue-600 text-sm font-medium text-white shadow-sm shadow-blue-600/20 transition-all hover:bg-blue-700"
+          variant="lime"
+          className="mt-1 h-[52px] w-full rounded-[11px] text-[15px]"
           disabled={isSubmitting}
         >
           {isSubmitting ? (
@@ -225,18 +226,20 @@ export default function RegisterPage() {
 
       <div className="relative my-6">
         <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-slate-200/80" />
+          <div className="w-full border-t border-[#e1e6dc]" />
         </div>
-        <div className="relative flex justify-center text-xs">
-          <span className="bg-white px-3 text-slate-400">Already onboarded?</span>
+        <div className="relative flex justify-center text-[13px]">
+          <span className="bg-[#fefffb] px-3 font-medium text-[#546359]">
+            Already onboarded?
+          </span>
         </div>
       </div>
 
-      <p className="text-center text-sm text-slate-600">
+      <p className="text-center text-sm text-[#546359]">
         Already have an account?{' '}
         <Link
           href="/login"
-          className="font-medium text-blue-600 transition-colors hover:text-blue-700 hover:underline"
+          className="font-semibold text-[#244530] transition-colors hover:underline"
         >
           Sign in
         </Link>

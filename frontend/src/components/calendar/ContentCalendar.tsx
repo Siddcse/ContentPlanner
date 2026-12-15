@@ -128,8 +128,8 @@ const DnDCalendar = withDragAndDrop<CalendarEventItem>(Calendar);
 const STATUS_CARD_STYLES: Record<PostStatus, string> = {
   idea: 'border-purple-200/90 border-l-purple-500 bg-purple-50/90 hover:bg-purple-100/80',
   planned: 'border-indigo-200/90 border-l-indigo-500 bg-indigo-50/90 hover:bg-indigo-100/80',
-  draft: 'border-slate-200 border-l-slate-400 bg-slate-50/95 hover:bg-slate-100/90',
-  scheduled: 'border-blue-200/90 border-l-blue-600 bg-blue-50/90 hover:bg-blue-100/80',
+  draft: 'border-[#e1e6dc] border-l-slate-400 bg-slate-50/95 hover:bg-slate-100/90',
+  scheduled: 'border-blue-200/90 border-l-blue-600 bg-[#e7f0e3] hover:bg-[#e7f0e3]',
   published:
     'border-green-200/90 border-l-green-600 bg-green-50/90 hover:bg-green-100/80',
   cancelled: 'border-rose-200/90 border-l-rose-500 bg-rose-50/90 hover:bg-rose-100/80',
@@ -140,14 +140,14 @@ const STATUS_CARD_STYLES: Record<PostStatus, string> = {
   rejected: 'border-red-200/90 border-l-red-500 bg-red-50/90 hover:bg-red-100/80',
   revision_requested:
     'border-orange-200/90 border-l-orange-500 bg-orange-50/90 hover:bg-orange-100/80',
-  publishing: 'border-blue-200/90 border-l-blue-600 bg-blue-50/90 hover:bg-blue-100/80',
+  publishing: 'border-blue-200/90 border-l-blue-600 bg-[#e7f0e3] hover:bg-[#e7f0e3]',
   failed: 'border-rose-200/90 border-l-rose-600 bg-rose-50/90 hover:bg-rose-100/80',
 };
 
 function getStatusCardStyle(status: string): string {
   return (
     STATUS_CARD_STYLES[status as PostStatus] ??
-    'border-slate-200 border-l-slate-400 bg-white hover:bg-slate-50'
+    'border-[#e1e6dc] border-l-slate-400 bg-[#fefffb] hover:bg-[#f7f9f3]'
   );
 }
 
@@ -185,7 +185,7 @@ function PlatformIcon({
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className={cn('text-blue-600', className)}
+          className={cn('text-[#244530]', className)}
           aria-hidden="true"
         >
           <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
@@ -258,7 +258,7 @@ function PlatformIcon({
         </svg>
       );
     default:
-      return <Send className={cn('text-slate-600', className)} />;
+      return <Send className={cn('text-[#546359]', className)} />;
   }
 }
 
@@ -750,12 +750,12 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
               )}
             />
             {(post.platforms?.length ?? 0) > 0 && (
-              <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-white/80 px-1 py-0.5 text-[10px] font-medium text-slate-700 ring-1 ring-slate-200/70">
+              <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#fefffb] px-1 py-0.5 text-[10px] font-medium text-slate-700 ring-1 ring-slate-200/70">
                 {(post.platforms ?? []).slice(0, 3).map((pl) => (
                   <PlatformIcon key={pl} platform={pl} className="h-2.5 w-2.5" />
                 ))}
                 {(post.platforms?.length ?? 0) > 3 && (
-                  <span className="text-[9px] font-semibold text-slate-500">
+                  <span className="text-[9px] font-semibold text-[#546359]">
                     +{(post.platforms?.length ?? 0) - 3}
                   </span>
                 )}
@@ -769,18 +769,18 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
           )}
         </div>
 
-        <p className="truncate text-[11px] leading-tight font-semibold text-slate-900">
+        <p className="truncate text-[11px] leading-tight font-semibold text-[#1d2d22]">
           {post.title}
         </p>
 
-        <p className="truncate text-[10px] font-medium text-slate-500">
+        <p className="truncate text-[10px] font-medium text-[#546359]">
           {!isClientPortal && clientName !== 'Unassigned'
             ? clientName
             : post.category || getStatusLabel(post.status)}
         </p>
 
         {isDetailedView && post.description && (
-          <p className="line-clamp-2 text-[10px] leading-snug text-slate-600">
+          <p className="line-clamp-2 text-[10px] leading-snug text-[#546359]">
             {post.description}
           </p>
         )}
@@ -825,7 +825,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
               {selectedPost.category && (
                 <Badge
                   variant="outline"
-                  className="rounded-full border-slate-200 bg-slate-50 text-xs font-medium text-slate-700"
+                  className="rounded-full border-[#e1e6dc] bg-[#f7f9f3] text-xs font-medium text-slate-700"
                 >
                   {selectedPost.category}
                 </Badge>
@@ -837,10 +837,10 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                 Stage: {selectedPost.stage || 'Not Started'}
               </Badge>
             </div>
-            <DialogTitle className="pt-1 text-lg font-bold text-slate-900">
+            <DialogTitle className="pt-1 text-lg font-bold text-[#1d2d22]">
               {selectedPost.title}
             </DialogTitle>
-            <DialogDescription className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+            <DialogDescription className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#546359]">
               {!isClientPortal && (
                 <span className="inline-flex items-center gap-1 font-medium text-slate-700">
                   <Users className="h-3.5 w-3.5 text-slate-400" />
@@ -848,7 +848,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                 </span>
               )}
               <span className="inline-flex items-center gap-1 tabular-nums">
-                <CalendarClock className="h-3.5 w-3.5 text-blue-600" />
+                <CalendarClock className="h-3.5 w-3.5 text-[#244530]" />
                 {formatScheduledDateTime(selectedPost.scheduledDate)}
                 {selectedPost.scheduledEndDate && (
                   <>
@@ -862,16 +862,16 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
 
           <div className="space-y-4">
             {/* Assigned Team Member */}
-            <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5">
+            <div className="flex items-center justify-between rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] px-3.5 py-2.5">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
                   <UserCheck className="h-4 w-4" />
                 </div>
                 <div>
-                  <p className="text-[11px] font-medium text-slate-500">
+                  <p className="text-[11px] font-medium text-[#546359]">
                     Assigned Team Member
                   </p>
-                  <p className="text-sm font-semibold text-slate-900">
+                  <p className="text-sm font-semibold text-[#1d2d22]">
                     {assignee ? assignee.name : 'Unassigned'}
                   </p>
                 </div>
@@ -887,12 +887,12 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
             </div>
 
             {/* Work Stage */}
-            <div className="flex flex-col gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-[11px] font-medium text-slate-500">
+                <p className="text-[11px] font-medium text-[#546359]">
                   Work Stage
                 </p>
-                <p className="text-sm font-semibold text-slate-900">
+                <p className="text-sm font-semibold text-[#1d2d22]">
                   {selectedPost.stage || 'Not Started'}
                 </p>
               </div>
@@ -909,7 +909,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                     }
                   }}
                 >
-                  <SelectTrigger className="h-8 w-full bg-white text-xs sm:w-52">
+                  <SelectTrigger className="h-8 w-full bg-[#fefffb] text-xs sm:w-52">
                     <SelectValue>{selectedPost.stage || 'Not Started'}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -949,7 +949,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Production Brief / Task
               </p>
-              <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 p-3 text-sm leading-relaxed whitespace-pre-wrap text-slate-700">
+              <div className="rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-3 text-sm leading-relaxed whitespace-pre-wrap text-slate-700">
                 {selectedPost.description?.trim() || (
                   <span className="italic text-slate-400">No task description added yet.</span>
                 )}
@@ -972,11 +972,11 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
             {!isClientPortal && (
               <form
                 onSubmit={handleInlineReschedule}
-                className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5"
+                className="space-y-3 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] p-3.5"
               >
                 <div className="flex items-center justify-between">
                   <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                    <Clock className="h-3.5 w-3.5 text-blue-600" />
+                    <Clock className="h-3.5 w-3.5 text-[#244530]" />
                     Reschedule Date &amp; Time
                   </p>
                 </div>
@@ -984,7 +984,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                   <div className="space-y-1">
                     <Label
                       htmlFor="quick-reschedule-date"
-                      className="text-xs text-slate-600"
+                      className="text-xs text-[#546359]"
                     >
                       Date
                     </Label>
@@ -993,7 +993,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                       type="date"
                       value={rescheduleDate}
                       onChange={(e) => setRescheduleDate(e.target.value)}
-                      className="h-8 border-slate-200 bg-white text-xs"
+                      className="h-8 border-[#e1e6dc] bg-[#fefffb] text-xs"
                     />
                   </div>
                 </div>
@@ -1002,7 +1002,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                     type="submit"
                     size="sm"
                     disabled={rescheduleMutation.isPending}
-                    className="h-8 gap-1.5 bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700"
+                    className="h-8 gap-1.5 bg-[#ddf78c] px-3 text-xs font-medium font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
                   >
                     {rescheduleMutation.isPending && (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1028,7 +1028,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                 setSelectedPost(null);
                 router.push(detailHref);
               }}
-              className="gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
+              className="gap-1.5 bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
             >
               Open Full Post
               <ExternalLink className="h-3.5 w-3.5" />
@@ -1040,7 +1040,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
   };
 
   const renderLoadingSkeleton = () => (
-    <Card className="border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+    <Card className="border border-[#e1e6dc] bg-[#fefffb] shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
       <CardContent className="p-4 sm:p-5">
         <div className="mb-4 flex items-center justify-between">
           <Skeleton className="h-8 w-44 rounded-lg" />
@@ -1059,16 +1059,16 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
   );
 
   const renderEmptyBanner = () => (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-6 py-12 text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#e1e6dc] bg-[#f7f9f3] px-6 py-12 text-center">
+      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#e7f0e3] text-[#244530]">
         <CalendarDays className="h-6 w-6" />
       </div>
-      <h3 className="mt-3 text-base font-semibold text-slate-900">
+      <h3 className="mt-3 text-base font-semibold text-[#1d2d22]">
         {hasActiveFilters
           ? 'No posts match your filters'
           : 'No scheduled posts in this period'}
       </h3>
-      <p className="mt-1 max-w-md text-sm text-slate-500">
+      <p className="mt-1 max-w-md text-sm text-[#546359]">
         {hasActiveFilters
           ? 'Try adjusting or clearing your client, platform, or status filters to view more content.'
           : isClientPortal
@@ -1082,7 +1082,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
             variant="outline"
             size="sm"
             onClick={handleClearFilters}
-            className="gap-1.5 border-slate-200 bg-white"
+            className="gap-1.5 border-[#e1e6dc] bg-[#fefffb]"
           >
             <X className="h-3.5 w-3.5" />
             Clear Filters
@@ -1092,7 +1092,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
           <Link href="/posts/new">
             <Button
               size="sm"
-              className="gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
+              className="gap-1.5 bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
             >
               <Plus className="h-4 w-4" />
               Create Post
@@ -1115,35 +1115,35 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
           return (
             <div
               key={group.dateKey}
-              className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+              className="overflow-hidden rounded-xl border border-[#e1e6dc] bg-[#fefffb] shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
             >
               <div
                 className={cn(
-                  'flex items-center justify-between border-b border-slate-200/80 px-4 py-2.5',
-                  isToday ? 'bg-blue-50/70' : 'bg-slate-50/80'
+                  'flex items-center justify-between border-b border-[#e1e6dc] px-4 py-2.5',
+                  isToday ? 'bg-[#e7f0e3]' : 'bg-[#f7f9f3]'
                 )}
               >
                 <div className="flex items-center gap-2">
                   <span
                     className={cn(
                       'text-sm font-semibold',
-                      isToday ? 'text-blue-700' : 'text-slate-900'
+                      isToday ? 'text-[#244530]' : 'text-[#1d2d22]'
                     )}
                   >
                     {moment(group.dateObj).format('dddd, MMM D, YYYY')}
                   </span>
                   {isToday && (
-                    <Badge className="rounded-full bg-blue-600 px-2 py-0 text-[10px] font-semibold text-white">
+                    <Badge className="rounded-full bg-[#244530] px-2 py-0 text-[10px] font-semibold text-white">
                       Today
                     </Badge>
                   )}
                 </div>
-                <span className="text-xs font-medium text-slate-500 tabular-nums">
+                <span className="text-xs font-medium text-[#546359] tabular-nums">
                   {group.items.length} {group.items.length === 1 ? 'post' : 'posts'}
                 </span>
               </div>
 
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-[#e1e6dc]">
                 {group.items.map((ev) => {
                   const { post } = ev;
                   const clientName = getClientDisplayName(post.clientId, clients);
@@ -1156,7 +1156,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                   return (
                     <div
                       key={ev.id}
-                      className="px-4 py-3.5 transition-colors hover:bg-slate-50/60"
+                      className="px-4 py-3.5 transition-colors hover:bg-[#f7f9f3]"
                     >
                       {/* Top Summary Row */}
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1164,7 +1164,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                           {/* Details */}
                           <div className="min-w-0 flex-1 space-y-1.5">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="truncate text-sm font-semibold text-slate-900">
+                              <span className="truncate text-sm font-semibold text-[#1d2d22]">
                                 {post.title}
                               </span>
                               {!isClientPortal && clientName !== 'Unassigned' && (
@@ -1173,7 +1173,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                                 </span>
                               )}
                               {post.category && (
-                                <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                                <span className="rounded-md border border-[#e1e6dc] bg-[#fefffb] px-2 py-0.5 text-[11px] font-medium text-[#546359]">
                                   {post.category}
                                 </span>
                               )}
@@ -1233,7 +1233,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                             variant="outline"
                             size="sm"
                             onClick={() => toggleBrief(post._id)}
-                            className="h-7 gap-1 border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                            className="h-7 gap-1 border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                           >
                             {isExpanded ? 'Hide Production Brief' : 'Expand Production Brief'}
                             {isExpanded ? (
@@ -1247,7 +1247,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
 
                       {/* Expandable Production Brief Panel */}
                       {isExpanded && (
-                        <div className="mt-3 ml-0 rounded-xl border border-slate-200/80 bg-slate-50/80 p-4 sm:ml-[94px]">
+                        <div className="mt-3 ml-0 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] p-4 sm:ml-[94px]">
                           <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
                             <div className="space-y-2 md:col-span-7">
                               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -1264,7 +1264,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                               )}
                             </div>
 
-                            <div className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200/80 bg-white p-3 md:col-span-5">
+                            <div className="flex flex-col justify-between gap-3 rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-3 md:col-span-5">
                               <div className="space-y-2">
                                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                                   Team Member Working On This
@@ -1275,7 +1275,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                                       <Briefcase className="h-4 w-4" />
                                     </div>
                                     <div className="min-w-0">
-                                      <p className="truncate text-sm font-semibold text-slate-900">
+                                      <p className="truncate text-sm font-semibold text-[#1d2d22]">
                                         {assignee.name}
                                       </p>
                                       <p className="text-xs font-medium text-indigo-600">
@@ -1295,7 +1295,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                                 )}
                               </div>
 
-                              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-2.5">
+                              <div className="flex items-center justify-end gap-2 border-t border-[#e1e6dc] pt-2.5">
                                 <Button
                                   type="button"
                                   variant="outline"
@@ -1307,7 +1307,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                                 </Button>
                                 <Link
                                   href={detailHref}
-                                  className="inline-flex h-7 items-center gap-1 rounded-md bg-blue-600 px-2.5 text-xs font-medium text-white hover:bg-blue-700"
+                                  className="inline-flex h-7 items-center gap-1 rounded-md bg-[#ddf78c] px-2.5 text-xs font-medium font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
                                 >
                                   Edit Plan
                                   <ExternalLink className="h-3 w-3" />
@@ -1354,13 +1354,13 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
     const weekDays = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
     return (
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-xl border border-[#e1e6dc] bg-[#fefffb]">
         <div className="min-w-[760px]">
-          <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
+          <div className="grid grid-cols-7 border-b border-[#e1e6dc] bg-[#f7f9f3]">
             {weekDays.map((day) => (
               <div
                 key={day}
-                className="border-r border-slate-200 px-2 py-2.5 text-center text-xs font-semibold tracking-wider text-slate-500 last:border-r-0"
+                className="border-r border-[#e1e6dc] px-2 py-2.5 text-center text-xs font-semibold tracking-wider text-[#546359] last:border-r-0"
               >
                 {day}
               </div>
@@ -1414,16 +1414,16 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                     router.push(`/posts/new?date=${dateKey}`);
                   }}
                   className={cn(
-                    'flex h-[178px] flex-col border-r border-b border-slate-200 p-1.5 transition-colors [&:nth-child(7n)]:border-r-0',
-                    !isCurrentMonth && 'bg-slate-50/80',
-                    isToday && 'bg-blue-50/50',
-                    isDropTarget && 'bg-blue-100/70 ring-2 ring-inset ring-blue-400',
-                    !isClientPortal && 'cursor-pointer hover:bg-slate-50/70'
+                    'flex h-[178px] flex-col border-r border-b border-[#e1e6dc] p-1.5 transition-colors [&:nth-child(7n)]:border-r-0',
+                    !isCurrentMonth && 'bg-[#f7f9f3]',
+                    isToday && 'bg-[#eef6e2]',
+                    isDropTarget && 'bg-[#e7f0e3]/80 ring-2 ring-inset ring-[#244530]',
+                    !isClientPortal && 'cursor-pointer hover:bg-[#f7f9f3]'
                   )}
                 >
                   <div className="mb-1 flex shrink-0 items-center justify-between px-1">
                     {dayEvents.length > 1 ? (
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 tabular-nums">
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#546359] tabular-nums">
                         {dayEvents.length} tasks
                       </span>
                     ) : (
@@ -1440,7 +1440,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                       className={cn(
                         'inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs font-semibold transition-colors',
                         isToday
-                          ? 'bg-blue-600 font-bold text-white'
+                          ? 'bg-[#ddf78c] font-bold text-[#1d2d22]'
                           : isCurrentMonth
                             ? 'text-slate-700 hover:bg-slate-200'
                             : 'text-slate-400 hover:bg-slate-200'
@@ -1491,7 +1491,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                                 )}
                               />
                               {(post.platforms?.length ?? 0) > 0 && (
-                                <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-white/80 px-1 py-0.5 text-[10px] font-medium text-slate-700 ring-1 ring-slate-200/70">
+                                <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#fefffb] px-1 py-0.5 text-[10px] font-medium text-slate-700 ring-1 ring-slate-200/70">
                                   {(post.platforms ?? []).slice(0, 3).map((pl) => (
                                     <PlatformIcon
                                       key={pl}
@@ -1500,7 +1500,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                                     />
                                   ))}
                                   {(post.platforms?.length ?? 0) > 3 && (
-                                    <span className="text-[9px] font-semibold text-slate-500">
+                                    <span className="text-[9px] font-semibold text-[#546359]">
                                       +{(post.platforms?.length ?? 0) - 3}
                                     </span>
                                   )}
@@ -1514,11 +1514,11 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                             )}
                           </div>
 
-                          <p className="truncate text-[11px] leading-tight font-semibold text-slate-900">
+                          <p className="truncate text-[11px] leading-tight font-semibold text-[#1d2d22]">
                             {post.title}
                           </p>
 
-                          <p className="truncate text-[10px] font-medium text-slate-500">
+                          <p className="truncate text-[10px] font-medium text-[#546359]">
                             {!isClientPortal && clientName !== 'Unassigned'
                               ? clientName
                               : post.category || getStatusLabel(post.status)}
@@ -1539,7 +1539,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
   return (
     <div className="space-y-5">
       {/* Filter Bar */}
-      <Card className="border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+      <Card className="border border-[#e1e6dc] bg-[#fefffb] shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
         <CardContent className="p-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -1561,7 +1561,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                 value={platformFilter}
                 onValueChange={(val) => setPlatformFilter(val ?? 'all')}
               >
-                <SelectTrigger className="h-9 w-full border-slate-200 bg-white text-sm sm:w-[165px]">
+                <SelectTrigger className="h-9 w-full border-[#e1e6dc] bg-[#fefffb] text-sm sm:w-[165px]">
                   <SelectValue placeholder="All Platforms">
                     <span className="truncate">{selectedPlatformLabel}</span>
                   </SelectValue>
@@ -1580,7 +1580,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                 value={statusFilter}
                 onValueChange={(val) => setStatusFilter(val ?? 'all')}
               >
-                <SelectTrigger className="h-9 w-full border-slate-200 bg-white text-sm sm:w-[175px]">
+                <SelectTrigger className="h-9 w-full border-[#e1e6dc] bg-[#fefffb] text-sm sm:w-[175px]">
                   <SelectValue placeholder="All Statuses">
                     <span className="truncate">{selectedStatusLabel}</span>
                   </SelectValue>
@@ -1601,7 +1601,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                   variant="ghost"
                   size="sm"
                   onClick={handleClearFilters}
-                  className="h-9 gap-1 px-2.5 text-slate-500 hover:text-slate-900"
+                  className="h-9 gap-1 px-2.5 text-[#546359] hover:text-[#1d2d22]"
                 >
                   <X className="h-3.5 w-3.5" />
                   Clear
@@ -1611,7 +1611,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
 
             {!isClientPortal && (
               <Link href="/posts/new" className="shrink-0">
-                <Button className="h-9 w-full gap-1.5 bg-blue-600 px-3.5 text-sm font-medium text-white shadow-xs hover:bg-blue-700 sm:w-auto">
+                <Button className="h-9 w-full gap-1.5 rounded-[9px] bg-[#ddf78c] px-3.5 text-sm font-semibold text-[#1d2d22] shadow-2xs hover:bg-[#d2f074] sm:w-auto">
                   <Plus className="h-4 w-4" />
                   Create Post
                 </Button>
@@ -1622,16 +1622,16 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
       </Card>
 
       {/* Calendar Navigation & View Switcher Toolbar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-[#e1e6dc] bg-[#fefffb] px-4 py-3 shadow-[0_1px_2px_rgba(29,45,34,0.04)] sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
-          <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+          <div className="inline-flex items-center rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-0.5">
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
               onClick={() => handleNavigateToolbar('PREV')}
               aria-label="Previous period"
-              className="h-7 w-7 rounded-md text-slate-600 hover:bg-white hover:text-slate-900"
+              className="h-7 w-7 rounded-md text-[#546359] hover:bg-[#fefffb] hover:text-[#1d2d22]"
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
@@ -1640,7 +1640,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
               variant="ghost"
               size="sm"
               onClick={() => handleNavigateToolbar('TODAY')}
-              className="h-7 rounded-md px-2.5 text-xs font-semibold text-slate-700 hover:bg-white hover:text-blue-700"
+              className="h-7 rounded-md px-2.5 text-xs font-semibold text-[#1d2d22] hover:bg-[#fefffb] hover:text-[#244530]"
             >
               Today
             </Button>
@@ -1650,18 +1650,18 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
               size="icon-sm"
               onClick={() => handleNavigateToolbar('NEXT')}
               aria-label="Next period"
-              className="h-7 w-7 rounded-md text-slate-600 hover:bg-white hover:text-slate-900"
+              className="h-7 w-7 rounded-md text-[#546359] hover:bg-[#fefffb] hover:text-[#1d2d22]"
             >
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
 
-          <h2 className="ml-1 text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+          <h2 className="ml-1 text-base font-bold tracking-tight text-[#1d2d22] sm:text-lg">
             {getToolbarRangeLabel(currentDate, view)}
           </h2>
 
           {rescheduleMutation.isPending && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f0e3] px-2 py-0.5 text-xs font-medium text-[#244530]">
               <Loader2 className="h-3 w-3 animate-spin" />
               Saving…
             </span>
@@ -1669,7 +1669,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-          <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5">
+          <div className="inline-flex items-center rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-0.5">
             {(
               [
                 { key: 'month', label: 'Month', icon: LayoutGrid },
@@ -1687,8 +1687,8 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                   className={cn(
                     'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-all',
                     active
-                      ? 'bg-white text-blue-700 shadow-xs ring-1 ring-slate-200/80'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-[#fefffb] font-semibold text-[#1d2d22] shadow-2xs ring-1 ring-[#e1e6dc]'
+                      : 'text-[#546359] hover:text-[#1d2d22]'
                   )}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -1706,10 +1706,10 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
       ) : view === 'list' ? (
         renderListView()
       ) : (
-        <Card className="border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+        <Card className="border border-[#e1e6dc] bg-[#fefffb] shadow-[0_1px_2px_rgba(29,45,34,0.04)] ring-0">
           <CardContent className="p-3 sm:p-4">
             {calendarEvents.length === 0 && !isClientPortal && (
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2 text-xs text-blue-800">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#d5ded1] bg-[#f7f9f3] px-3 py-2 text-xs text-[#244530]">
                 <span>
                   No scheduled posts found for this period. Click any date slot on the
                   calendar to schedule a new post.
@@ -1718,7 +1718,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                   <button
                     type="button"
                     onClick={handleClearFilters}
-                    className="font-semibold underline underline-offset-2 hover:text-blue-950"
+                    className="font-semibold underline underline-offset-2 hover:text-[#1d2d22]"
                   >
                     Clear filters
                   </button>
@@ -1788,7 +1788,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
             top: hoveredPreview.top,
             left: hoveredPreview.left,
           }}
-          className="fixed z-50 w-80 rounded-xl border border-slate-200 bg-white p-4 shadow-xl ring-1 ring-slate-900/5 animate-in fade-in-0 zoom-in-95 duration-150"
+          className="fixed z-50 w-80 rounded-xl border border-[#e1e6dc] bg-[#fefffb] p-4 shadow-xl ring-1 ring-slate-900/5 animate-in fade-in-0 zoom-in-95 duration-150"
         >
           {(() => {
             const p = hoveredPreview.post;
@@ -1812,15 +1812,15 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                     />
                     {getStatusLabel(p.status)}
                   </Badge>
-                  <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+                  <span className="text-[11px] font-medium text-[#546359] tabular-nums">
                     {formatScheduledDateTime(p.scheduledDate)}
                   </span>
                 </div>
 
                 <div>
-                  <h4 className="text-sm font-bold text-slate-900">{p.title}</h4>
+                  <h4 className="text-sm font-bold text-[#1d2d22]">{p.title}</h4>
                   {!isClientPortal && cName !== 'Unassigned' && (
-                    <p className="mt-0.5 text-xs font-medium text-slate-500">
+                    <p className="mt-0.5 text-xs font-medium text-[#546359]">
                       Client: <span className="text-slate-700">{cName}</span>
                     </p>
                   )}
@@ -1837,7 +1837,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                 )}
 
                 {p.description?.trim() && (
-                  <p className="line-clamp-4 whitespace-pre-wrap text-xs leading-relaxed text-slate-600">
+                  <p className="line-clamp-4 whitespace-pre-wrap text-xs leading-relaxed text-[#546359]">
                     {p.description}
                   </p>
                 )}
@@ -1857,7 +1857,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                   ))}
                 </div>
 
-                <p className="border-t border-slate-100 pt-2 text-[11px] text-slate-400">
+                <p className="border-t border-[#e1e6dc] pt-2 text-[11px] text-slate-400">
                   Click card to edit, reschedule, or view full brief
                 </p>
               </div>
