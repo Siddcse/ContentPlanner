@@ -671,6 +671,17 @@ const looksLikePostObject = (obj) => {
   ) {
     return false;
   }
+  // Reject weekly-theme metadata objects like { week: 1, theme: "..." } or { title: "Week 1: ...", theme: "..." }
+  if (
+    keys.some((k) => /^(?:theme|focus|weeklyTheme)$/i.test(k)) &&
+    (
+      (keys.some((k) => /^(?:week|weekNo|weekLabel)$/i.test(k)) &&
+        !keys.some((k) => /^(?:date|scheduledDate|publishDate|postDate|title|topic|copy|caption)$/i.test(k))) ||
+      (typeof obj.title === 'string' && /^Week\s*\d+\s*[:\-–]/i.test(obj.title.trim()))
+    )
+  ) {
+    return false;
+  }
   const hasContentSignal = keys.some((k) =>
     /^(?:title|topic|theme|subject|name|headline|caption|description|hook|copy|content|concept|shotList|onScreenText|t|n|c|h|g)$/i.test(k)
   );
