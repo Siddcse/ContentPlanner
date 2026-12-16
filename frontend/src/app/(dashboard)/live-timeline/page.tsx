@@ -569,7 +569,7 @@ function AdminLiveTimelinePage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1 text-xs">
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-[#eef2e8] p-1 text-xs">
               <button
                 type="button"
                 onClick={() => setMemberPresenceFilter('all')}

@@ -292,7 +292,7 @@ export function ManagerLiveTimelineSection() {
       <Card className="border-[#e1e6dc] bg-[#fefffb]">
         <CardHeader className="space-y-3 pb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1 text-xs">
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-[#eef2e8] p-1 text-xs">
               <button
                 type="button"
                 onClick={() => setPresenceFilter('all')}

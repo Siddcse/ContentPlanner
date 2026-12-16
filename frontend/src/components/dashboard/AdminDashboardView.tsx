@@ -423,7 +423,7 @@ export function AdminDashboardView() {
                   {summary.approved} approved · {summary.changesRequested} revisions
                 </p>
               </div>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#e7f0e3] text-[#244530]">
                 <CheckCircle2 className="h-5 w-5" />
               </div>
             </CardContent>
@@ -446,7 +446,7 @@ export function AdminDashboardView() {
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
-              <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs">
+              <div className="inline-flex rounded-lg bg-[#eef2e8] p-0.5 text-xs">
                 <button
                   type="button"
                   onClick={() => setTeamTab('employees')}
@@ -784,7 +784,7 @@ export function AdminDashboardView() {
             </div>
             <div className="rounded-xl border border-[#e1e6dc] bg-[#f7f9f3]/60 p-3">
               <p className="text-[11px] font-medium text-[#546359]">Scheduled</p>
-              <p className="mt-1 text-xl font-bold text-sky-700">
+              <p className="mt-1 text-xl font-bold text-[#244530]">
                 {overview.scheduledPosts ?? postStats.scheduled ?? 0}
               </p>
             </div>

@@ -724,16 +724,16 @@ export default function EmployeeProgressDetailPage({
           </CardContent>
         </Card>
 
-        <Card className="border-emerald-200 bg-emerald-50/40 col-span-2 sm:col-span-1">
+        <Card className="col-span-2 border-[#d5ded1] bg-[#e7f0e3]/60 sm:col-span-1">
           <CardContent className="p-4">
-            <p className="flex items-center gap-1 text-xs font-medium text-emerald-800">
+            <p className="flex items-center gap-1 text-xs font-medium text-[#244530]">
               <Clock className="h-3.5 w-3.5" />
               Hours Worked
             </p>
             <p className="mt-1 font-mono text-2xl font-bold text-[#1d2d22] tabular-nums">
               {formatDurationHMS(periodWorkSeconds)}
             </p>
-            <p className="mt-0.5 text-[11px] text-emerald-700">
+            <p className="mt-0.5 text-[11px] text-[#546359]">
               {formatHoursDecimal(periodWorkSeconds)} logged in period
             </p>
           </CardContent>
@@ -774,7 +774,7 @@ export default function EmployeeProgressDetailPage({
                   >
                     <defs>
                       <linearGradient id="dailyBarGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#10b981" />
+                        <stop offset="0%" stopColor="#4a7c59" />
                         <stop offset="100%" stopColor="#244530" />
                       </linearGradient>
                     </defs>
@@ -804,7 +804,7 @@ export default function EmployeeProgressDetailPage({
                         const item = payload[0].payload;
                         return (
                           <div className="rounded-xl bg-[#1d2d22] px-3 py-2 text-xs text-[#fefffb] shadow-lg">
-                            <p className="font-semibold text-emerald-300">
+                            <p className="font-semibold text-[#c5dec0]">
                               {item.fullLabel}
                             </p>
                             <p className="mt-0.5 font-mono text-sm font-bold">
@@ -857,7 +857,7 @@ export default function EmployeeProgressDetailPage({
                     <defs>
                       <linearGradient id="clientBarGrad" x1="0" y1="0" x2="1" y2="0">
                         <stop offset="0%" stopColor="#244530" />
-                        <stop offset="100%" stopColor="#10b981" />
+                        <stop offset="100%" stopColor="#4a7c59" />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
@@ -887,7 +887,7 @@ export default function EmployeeProgressDetailPage({
                         const item = payload[0].payload;
                         return (
                           <div className="rounded-xl bg-[#1d2d22] px-3 py-2 text-xs text-[#fefffb] shadow-lg">
-                            <p className="font-semibold text-emerald-300">
+                            <p className="font-semibold text-[#c5dec0]">
                               {item.fullName}
                             </p>
                             <p className="mt-0.5 font-mono text-sm font-bold">
