@@ -70,6 +70,8 @@ const WorkActivitySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+WorkActivitySchema.index({ agencyId: 1, createdAt: -1 });
+WorkActivitySchema.index({ agencyId: 1, clientId: 1, createdAt: -1 });
 WorkActivitySchema.index({ agencyId: 1, postId: 1, createdAt: -1 });
 WorkActivitySchema.index({ agencyId: 1, assigneeId: 1, createdAt: -1 });
 WorkActivitySchema.index({ agencyId: 1, actorId: 1, createdAt: -1 });

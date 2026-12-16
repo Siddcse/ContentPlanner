@@ -89,7 +89,13 @@ const hasCloudinary =
   process.env.CLOUDINARY_API_SECRET !== 'demo';
 
 if (!hasCloudinary) {
-  app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+  app.use(
+    '/uploads',
+    express.static(path.join(__dirname, '..', 'uploads'), {
+      maxAge: '1d',
+      etag: true,
+    })
+  );
 }
 
 // Mount routes

@@ -20,8 +20,6 @@ import {
   Search,
 } from 'lucide-react';
 import { workApi } from '@/services/api';
-import { useAgencyFeatures } from '@/hooks/useAgencyFeatures';
-import { ManagerLiveTimelineSection } from '@/components/monitoring/ManagerLiveTimelineSection';
 import type { User } from '@/types';
 import { PostsDateFilter } from '@/components/posts/PostsDateFilter';
 import {
@@ -119,7 +117,6 @@ function getInitials(name?: string) {
 
 export function ManagerMonitoringView() {
   const router = useRouter();
-  const { managerLiveTimelineEnabled } = useAgencyFeatures();
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
   const { getValidUrl, markFailed } = useFailedMediaUrls();
   const [search, setSearch] = useState('');
@@ -348,11 +345,55 @@ export function ManagerMonitoringView() {
         </h2>
 
         {monitoringQuery.isLoading ? (
-          <div className="space-y-3">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-16 w-full rounded-2xl" />
-            ))}
-          </div>
+          <Card className="overflow-hidden rounded-2xl border-[#e1e6dc] shadow-2xs">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader className="bg-[#f7f9f3]">
+                  <TableRow>
+                    <TableHead className="w-[32%]">Client</TableHead>
+                    <TableHead>Health</TableHead>
+                    <TableHead>Team</TableHead>
+                    <TableHead>Tasks</TableHead>
+                    <TableHead className="w-[220px]">Progress</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
+                          <div className="space-y-1.5">
+                            <Skeleton className="h-3.5 w-40" />
+                            <Skeleton className="h-2.5 w-16" />
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Skeleton className="h-5 w-16 rounded-full" />
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex -space-x-2">
+                          <Skeleton className="h-7 w-7 rounded-full border-2 border-white" />
+                          <Skeleton className="h-7 w-7 rounded-full border-2 border-white" />
+                          <Skeleton className="h-7 w-7 rounded-full border-2 border-white" />
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Skeleton className="h-3.5 w-24" />
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Skeleton className="h-2 flex-1 rounded-full" />
+                          <Skeleton className="h-3.5 w-8" />
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </Card>
         ) : filteredClients.length === 0 ? (
           <Card className="border-[#e1e6dc]">
             <CardContent className="py-10 text-center text-sm text-[#546359]">
@@ -487,8 +528,6 @@ export function ManagerMonitoringView() {
           </Card>
         )}
       </div>
-
-      {managerLiveTimelineEnabled && <ManagerLiveTimelineSection />}
     </div>
   );
 }

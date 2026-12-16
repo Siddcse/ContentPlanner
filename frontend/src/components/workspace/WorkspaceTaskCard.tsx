@@ -28,6 +28,7 @@ import type {
   User,
 } from '@/types';
 import { cn } from '@/utils/cn';
+import { POST_STATUSES, STATUS_COLORS } from '@/utils/constants';
 import {
   UploadedClientLogo,
   useFailedMediaUrls,
@@ -349,6 +350,28 @@ export function WorkspaceTaskCard({
                   <span className={cn('h-1.5 w-1.5 rounded-full', execStyle.dot)} />
                   {execStyle.label}
                 </Badge>
+
+                {(() => {
+                  const planStatus = task.status || task.publishingStatus;
+                  if (!planStatus) return null;
+                  const statusLabel =
+                    POST_STATUSES.find((s) => s.value === planStatus)?.label ||
+                    planStatus.replace(/_/g, ' ');
+                  const statusColorClass =
+                    STATUS_COLORS[planStatus] ||
+                    'bg-slate-100 text-slate-700 border-slate-200';
+                  return (
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'rounded-full px-2 py-0 text-[11px] font-medium capitalize',
+                        statusColorClass
+                      )}
+                    >
+                      {statusLabel}
+                    </Badge>
+                  );
+                })()}
 
                 {(showApprovalWorkflow || approvalStatus === 'rejected') && (
                   <Badge

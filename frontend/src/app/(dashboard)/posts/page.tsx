@@ -431,6 +431,7 @@ export default function PostsPage() {
       toast.success('Status updated');
       queryClient.invalidateQueries({ queryKey: ['posts'] });
       queryClient.invalidateQueries({ queryKey: ['calendar'] });
+      queryClient.invalidateQueries({ queryKey: ['work'] });
       queryClient.invalidateQueries({ queryKey: ['reports'] });
     },
     onError: (error) => {

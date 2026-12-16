@@ -26,6 +26,7 @@ import { AggregateLiveTimer, LiveTimer } from '@/components/timeline/LiveTimer';
 import { workApi } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { useAgencyFeatures } from '@/hooks/useAgencyFeatures';
+import { useDebounce } from '@/hooks/useDebounce';
 import { isManager } from '@/utils/permissions';
 import { ManagerWorkspaceView } from '@/components/workspace/ManagerWorkspaceView';
 import {
@@ -90,6 +91,7 @@ function EmployeeWorkspaceView() {
   const [clientFilter, setClientFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
   const [submitTask, setSubmitTask] = useState<WorkspaceTaskItem | null>(null);
   const [historyTask, setHistoryTask] = useState<WorkspaceTaskItem | null>(null);
@@ -177,7 +179,7 @@ function EmployeeWorkspaceView() {
         endDate: dateRangeFilter.endDate ?? 'all',
         clientFilter,
         statusFilter,
-        search,
+        search: debouncedSearch,
       },
     ],
     queryFn: () =>
@@ -186,7 +188,7 @@ function EmployeeWorkspaceView() {
         endDate: dateRangeFilter.endDate,
         clientId: clientFilter !== 'all' ? clientFilter : undefined,
         workStatus: statusFilter !== 'all' ? statusFilter : undefined,
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
       }),
     refetchInterval: 30000,
   });
@@ -201,7 +203,7 @@ function EmployeeWorkspaceView() {
         endDate: threeDaysAheadStr,
         clientFilter,
         statusFilter,
-        search,
+        search: debouncedSearch,
       },
     ],
     queryFn: () =>
@@ -210,7 +212,7 @@ function EmployeeWorkspaceView() {
         endDate: threeDaysAheadStr,
         clientId: clientFilter !== 'all' ? clientFilter : undefined,
         workStatus: statusFilter !== 'all' ? statusFilter : undefined,
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
       }),
     refetchInterval: 30000,
   });

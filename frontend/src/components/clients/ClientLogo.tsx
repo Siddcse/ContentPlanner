@@ -46,6 +46,8 @@ export function UploadedClientLogo({
       <img
         src={src}
         alt={displayName}
+        loading="lazy"
+        decoding="async"
         onError={onError}
         className="h-full w-full object-contain"
       />

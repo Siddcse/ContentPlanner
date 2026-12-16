@@ -36,6 +36,7 @@ import type {
 } from '@/types';
 import { extractErrorMessage } from '@/components/posts/postHelpers';
 import { useAgencyFeatures } from '@/hooks/useAgencyFeatures';
+import { useDebounce } from '@/hooks/useDebounce';
 import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
 import { PostsDateFilter } from '@/components/posts/PostsDateFilter';
 import { useManagerClientBadge } from '@/components/clients/ClientLogo';
@@ -159,6 +160,7 @@ export function ManagerWorkspaceView() {
   const [clientFilter, setClientFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
 
   const [selectedTask, setSelectedTask] = useState<PlannerTask | null>(null);
@@ -251,7 +253,7 @@ export function ManagerWorkspaceView() {
         startDate: dateRangeFilter.startDate ?? 'all',
         endDate: dateRangeFilter.endDate ?? 'all',
         statusFilter,
-        search,
+        search: debouncedSearch,
       },
     ],
     queryFn: () =>
@@ -259,7 +261,7 @@ export function ManagerWorkspaceView() {
         startDate: dateRangeFilter.startDate,
         endDate: dateRangeFilter.endDate,
         workStatus: statusFilter !== 'all' ? statusFilter : undefined,
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
       }),
     refetchInterval: 30000,
   });

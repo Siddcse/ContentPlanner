@@ -1146,6 +1146,7 @@ const getAdminMonitoring = async (agencyId, query = {}, requestingUser = null) =
       .sort('name')
       .lean(),
     Post.find(postQuery)
+      .select('-activityLog -submissions -description -shotList -contentCopy -notes -hashtags')
       .populate('clientId', 'name companyName logo')
       .populate('assignedTo', 'name email profession')
       .populate('importBatchId', 'campaignName dateRange')

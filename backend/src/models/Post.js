@@ -312,6 +312,8 @@ PostSchema.pre('save', function syncPublishingStatus() {
 PostSchema.index({ agencyId: 1, clientId: 1, status: 1, scheduledDate: 1 });
 PostSchema.index({ agencyId: 1, assignedTo: 1, workStatus: 1, deadline: 1 });
 PostSchema.index({ agencyId: 1, importBatchId: 1 });
+PostSchema.index({ agencyId: 1, isDeleted: 1, activeTimerUserId: 1, activeSessionStart: 1 });
+PostSchema.index({ agencyId: 1, isDeleted: 1, deadline: 1, scheduledDate: 1 });
 // Automatically purge soft-deleted Trash posts after 30 days
 PostSchema.index(
   { deletedAt: 1 },
