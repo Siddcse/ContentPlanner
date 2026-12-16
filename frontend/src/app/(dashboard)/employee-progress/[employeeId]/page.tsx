@@ -131,7 +131,8 @@ export default function EmployeeProgressDetailPage({
   const today = useMemo(() => new Date(), []);
   const todayStr = useMemo(() => format(today, 'yyyy-MM-dd'), [today]);
 
-  // Default to "This Week" so weekly hours & daily bar chart are immediately visible
+  // Default to "All Dates" so KPIs match the Employees Progression list,
+  // while the Daily Work Activity chart defaults to This Week unless a specific range is chosen.
   const [dateFilterOpen, setDateFilterOpen] = useState(false);
   const [dateFilter, setDateFilter] = useState('');
   const [monthFilter, setMonthFilter] = useState('all');
@@ -141,11 +142,7 @@ export default function EmployeeProgressDetailPage({
     startDate?: string;
     endDate?: string;
     period?: string;
-  }>(() => ({
-    startDate: format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd'),
-    endDate: format(endOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd'),
-    period: 'week',
-  }));
+  }>({});
 
   const [taskSearch, setTaskSearch] = useState('');
   const [taskClientFilter, setTaskClientFilter] = useState('all');
@@ -281,12 +278,18 @@ export default function EmployeeProgressDetailPage({
     return true;
   };
 
-  // Tasks scoped to the selected date range (by deadline or scheduledDate)
+  // Tasks scoped to the selected date range (by deadline/scheduledDate, or worked in range)
   const scopedTasks = useMemo(() => {
     if (!rangeBounds.start && !rangeBounds.end) return employeeTasks;
-    return employeeTasks.filter((t) =>
-      isDateInSelectedRange(t.deadline || t.scheduledDate || t.createdAt)
-    );
+    return employeeTasks.filter((t) => {
+      if (isDateInSelectedRange(t.deadline || t.scheduledDate || t.createdAt)) {
+        return true;
+      }
+      const workedInRange = (t.workSessions || []).some((s) =>
+        isDateInSelectedRange(s.startedAt)
+      );
+      return workedInRange || isDateInSelectedRange(t.lastActivityAt);
+    });
   }, [employeeTasks, rangeBounds]);
 
   // Calculate work seconds in the selected range from workSessions + activeSessionStart
@@ -400,7 +403,7 @@ export default function EmployeeProgressDetailPage({
       if (task.isOverdue) cEntry.overdue += 1;
     }
 
-    // 3. Build Daily Hours Bar Chart data
+    // 3. Build Daily/Weekly Bar Chart data (defaults to This Week when "All Dates" is active)
     let chartDays: Date[] = [];
     if (rangeBounds.start && rangeBounds.end) {
       const diffDays = Math.ceil(
@@ -412,10 +415,11 @@ export default function EmployeeProgressDetailPage({
           end: rangeBounds.end,
         });
       }
-    }
-    if (chartDays.length === 0) {
-      const keys = Array.from(daySecondsMap.keys()).sort();
-      chartDays = keys.slice(-14).map((k) => parseISO(k));
+    } else {
+      chartDays = eachDayOfInterval({
+        start: startOfWeek(new Date(), { weekStartsOn: 1 }),
+        end: endOfWeek(new Date(), { weekStartsOn: 1 }),
+      });
     }
 
     const isMonthlyGrouped = chartDays.length > 14;
