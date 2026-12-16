@@ -378,7 +378,11 @@ export function ManagerWorkspaceView() {
   const totalBaseSeconds = useMemo(
     () =>
       tasks
-        .filter((t) => t.assignedTo?._id === currentUser?._id)
+        .filter(
+          (t) =>
+            t.activeTimerUserId === currentUser?._id ||
+            t.assignedTo?._id === currentUser?._id
+        )
         .reduce((sum, t) => sum + (t.totalWorkSeconds || 0), 0),
     [tasks, currentUser?._id]
   );

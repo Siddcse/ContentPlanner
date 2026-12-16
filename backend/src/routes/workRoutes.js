@@ -34,6 +34,12 @@ router.post(
   workController.controlTimer
 );
 
+router.post(
+  '/my-timer',
+  authorize(...AGENCY_ROLES),
+  workController.controlMyTimer
+);
+
 router.get(
   '/tasks/:postId/history',
   authorize(...AGENCY_ROLES),

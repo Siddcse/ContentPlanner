@@ -4,6 +4,7 @@ import { Suspense, useState } from 'react';
 import { CalendarDays, FileCode2 } from 'lucide-react';
 import { ContentCalendar } from '@/components/calendar/ContentCalendar';
 import { ImportHtmlDialog } from '@/components/imports/ImportHtmlDialog';
+import { ActiveTimerBanner } from '@/components/timeline/ActiveTimerBanner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -55,17 +56,20 @@ export default function CalendarPage() {
           </p>
         </div>
 
-        {isAdmin && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setImportOpen(true)}
-            className="h-9 gap-2 self-start border-[#e1e6dc] bg-[#fefffb] text-slate-700 hover:bg-[#f7f9f3] sm:self-auto"
-          >
-            <FileCode2 className="h-4 w-4 text-[#244530]" />
-            Import HTML
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <ActiveTimerBanner />
+          {isAdmin && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setImportOpen(true)}
+              className="h-9 gap-2 border-[#e1e6dc] bg-[#fefffb] text-slate-700 hover:bg-[#f7f9f3]"
+            >
+              <FileCode2 className="h-4 w-4 text-[#244530]" />
+              Import HTML
+            </Button>
+          )}
+        </div>
       </div>
 
       {isAdmin && (

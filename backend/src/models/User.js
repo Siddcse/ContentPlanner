@@ -85,6 +85,18 @@ const UserSchema = new mongoose.Schema(
     currentWorkUpdatedAt: {
       type: Date,
     },
+    activeWorkSessionStart: {
+      type: Date,
+      default: null,
+    },
+    totalWorkSeconds: {
+      type: Number,
+      default: 0,
+    },
+    lastWorkActivityAt: {
+      type: Date,
+      default: null,
+    },
     assignedWork: {
       type: String,
       trim: true,

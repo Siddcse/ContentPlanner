@@ -58,6 +58,9 @@ export interface User {
   portfolioUrl?: string;
   currentWork?: string;
   currentWorkUpdatedAt?: string;
+  activeWorkSessionStart?: string | null;
+  totalWorkSeconds?: number;
+  lastWorkActivityAt?: string | null;
   assignedWork?: string;
   assignedWorkAt?: string;
   status: UserStatus;

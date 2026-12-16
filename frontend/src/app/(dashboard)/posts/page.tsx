@@ -41,6 +41,7 @@ import { useAuthStore } from '@/store/authStore';
 import { ImportHtmlDialog } from '@/components/imports/ImportHtmlDialog';
 import { ContentCalendar } from '@/components/calendar/ContentCalendar';
 import { PostTimerControl } from '@/components/timeline/PostTimerControl';
+import { ActiveTimerBanner } from '@/components/timeline/ActiveTimerBanner';
 import {
   UploadedClientLogo,
   useFailedMediaUrls,
@@ -668,6 +669,7 @@ export default function PostsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <ActiveTimerBanner />
           <div className="inline-flex rounded-lg border border-[#e1e6dc] bg-[#edf2e8] p-0.5">
             <button
               type="button"

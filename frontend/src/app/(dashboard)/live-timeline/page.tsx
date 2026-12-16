@@ -46,7 +46,19 @@ interface MonitoringClientRow {
 }
 
 interface EmployeeStatRow {
-  employee: Pick<User, '_id' | 'name' | 'email' | 'profession' | 'role' | 'avatar'>;
+  employee: Pick<
+    User,
+    | '_id'
+    | 'name'
+    | 'email'
+    | 'profession'
+    | 'role'
+    | 'avatar'
+    | 'activeWorkSessionStart'
+    | 'totalWorkSeconds'
+    | 'lastWorkActivityAt'
+    | 'currentWork'
+  >;
   total: number;
   pending: number;
   inProgress: number;
@@ -157,6 +169,30 @@ function AdminLiveTimelinePage() {
     onSuccess: (_, vars) => {
       toast.success(
         vars.action === 'pause' ? 'Timer paused by admin' : 'Timer stopped by admin'
+      );
+      queryClient.invalidateQueries({ queryKey: ['work'] });
+    },
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message || 'Failed to update timer';
+      toast.error(msg);
+    },
+  });
+
+  const personalTimerMutation = useMutation({
+    mutationFn: ({
+      userId,
+      action,
+    }: {
+      userId: string;
+      action: 'pause' | 'stop';
+    }) => workApi.controlMyTimer(action, { userId }),
+    onSuccess: (_, vars) => {
+      toast.success(
+        vars.action === 'pause'
+          ? 'Manager timer paused by admin'
+          : 'Manager timer stopped by admin'
       );
       queryClient.invalidateQueries({ queryKey: ['work'] });
     },
@@ -289,7 +325,9 @@ function AdminLiveTimelinePage() {
           Boolean(t.activeSessionStart) &&
           (!t.activeTimerUserId || t.activeTimerUserId === empId)
       );
-      const isOnline = onlineUserIds.has(empId) || Boolean(activeTask);
+      const hasPersonalTimer = Boolean(row.employee.activeWorkSessionStart);
+      const isOnline =
+        onlineUserIds.has(empId) || Boolean(activeTask) || hasPersonalTimer;
       const resumableTask = !activeTask
         ? empTasks
             .filter((t) => (t.workSessions?.length ?? 0) > 0 || (t.totalWorkSeconds ?? 0) > 0)
@@ -310,10 +348,9 @@ function AdminLiveTimelinePage() {
           ? t.lastActivityAt
           : latest;
       }, null);
-      const totalLoggedSeconds = empTasks.reduce(
-        (sum, t) => sum + (t.totalWorkSeconds || 0),
-        0
-      );
+      const totalLoggedSeconds =
+        empTasks.reduce((sum, t) => sum + (t.totalWorkSeconds || 0), 0) +
+        (row.employee.totalWorkSeconds || 0);
       const activityPct =
         row.total > 0
           ? Math.round(
@@ -342,6 +379,7 @@ function AdminLiveTimelinePage() {
         row,
         isOnline,
         activeTask,
+        hasPersonalTimer,
         resumableTask,
         focusedClientName,
         focusedManagers,
@@ -355,12 +393,16 @@ function AdminLiveTimelinePage() {
 
     const online = memberRows.filter((m) => m.isOnline).length;
     const offline = memberRows.length - online;
-    const activeTimers = memberRows.filter((m) => Boolean(m.activeTask)).length;
+    const activeTimers = memberRows.filter(
+      (m) => Boolean(m.activeTask) || m.hasPersonalTimer
+    ).length;
 
     const q = memberSearch.trim().toLowerCase();
     const filtered = memberRows
       .filter((m) => {
-        if (memberPresenceFilter === 'active_timer') return Boolean(m.activeTask);
+        if (memberPresenceFilter === 'active_timer') {
+          return Boolean(m.activeTask) || m.hasPersonalTimer;
+        }
         if (memberPresenceFilter === 'online') return m.isOnline;
         if (memberPresenceFilter === 'offline') return !m.isOnline;
         return true;
@@ -385,7 +427,8 @@ function AdminLiveTimelinePage() {
       })
       .sort(
         (a, b) =>
-          Number(Boolean(b.activeTask)) - Number(Boolean(a.activeTask)) ||
+          Number(Boolean(b.activeTask) || b.hasPersonalTimer) -
+            Number(Boolean(a.activeTask) || a.hasPersonalTimer) ||
           Number(b.isOnline) - Number(a.isOnline) ||
           b.activityPct - a.activityPct
       );
@@ -770,6 +813,14 @@ function AdminLiveTimelinePage() {
                                 )}
                               </div>
                             </div>
+                          ) : m.hasPersonalTimer ? (
+                            <div className="flex items-center gap-2">
+                              <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-emerald-500" />
+                              <p className="max-w-[230px] truncate font-medium text-[#1d2d22]">
+                                {m.row.employee.currentWork ||
+                                  'Managing & Reviewing Team Work'}
+                              </p>
+                            </div>
                           ) : m.resumableTask ? (
                             <div className="min-w-0">
                               <p className="max-w-[230px] truncate text-[#546359]">
@@ -788,6 +839,13 @@ function AdminLiveTimelinePage() {
                               baseSeconds={m.activeTask.totalWorkSeconds || 0}
                               activeSessionStart={m.activeTask.activeSessionStart}
                             />
+                          ) : m.hasPersonalTimer ? (
+                            <LiveTimer
+                              baseSeconds={m.row.employee.totalWorkSeconds || 0}
+                              activeSessionStart={
+                                m.row.employee.activeWorkSessionStart
+                              }
+                            />
                           ) : m.totalLoggedSeconds > 0 ? (
                             <LiveTimer
                               baseSeconds={m.totalLoggedSeconds}
@@ -798,26 +856,34 @@ function AdminLiveTimelinePage() {
                           )}
                         </td>
 
-                        {/* Admin Actions: Pause / Stop Timer, Filter Feed, View History */}
+                        {/* Admin Actions: Pause / Stop Timer, Filter Feed */}
                         <td
                           className="px-4 py-3 text-right"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <div className="inline-flex items-center justify-end gap-1.5">
-                            {m.activeTask && (
+                            {(m.activeTask || m.hasPersonalTimer) && (
                               <>
                                 <Button
                                   type="button"
                                   size="sm"
                                   variant="outline"
-                                  disabled={timerMutation.isPending}
-                                  onClick={() =>
-                                    timerMutation.mutate({
-                                      postId: m.activeTask!._id,
-                                      action: 'pause',
-                                    })
+                                  disabled={
+                                    timerMutation.isPending ||
+                                    personalTimerMutation.isPending
                                   }
-                                  title="Pause employee timer"
+                                  onClick={() =>
+                                    m.activeTask
+                                      ? timerMutation.mutate({
+                                          postId: m.activeTask._id,
+                                          action: 'pause',
+                                        })
+                                      : personalTimerMutation.mutate({
+                                          userId: m.row.employee._id,
+                                          action: 'pause',
+                                        })
+                                  }
+                                  title="Pause timer"
                                   className="h-7 px-2 text-[11px] text-amber-700 hover:bg-amber-50"
                                 >
                                   <Pause className="mr-1 h-3 w-3" />
@@ -827,14 +893,22 @@ function AdminLiveTimelinePage() {
                                   type="button"
                                   size="sm"
                                   variant="outline"
-                                  disabled={timerMutation.isPending}
-                                  onClick={() =>
-                                    timerMutation.mutate({
-                                      postId: m.activeTask!._id,
-                                      action: 'stop',
-                                    })
+                                  disabled={
+                                    timerMutation.isPending ||
+                                    personalTimerMutation.isPending
                                   }
-                                  title="Stop employee timer"
+                                  onClick={() =>
+                                    m.activeTask
+                                      ? timerMutation.mutate({
+                                          postId: m.activeTask._id,
+                                          action: 'stop',
+                                        })
+                                      : personalTimerMutation.mutate({
+                                          userId: m.row.employee._id,
+                                          action: 'stop',
+                                        })
+                                  }
+                                  title="Stop timer"
                                   className="h-7 px-2 text-[11px] text-rose-700 hover:bg-rose-50"
                                 >
                                   <Square className="mr-1 h-3 w-3" />

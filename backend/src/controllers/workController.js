@@ -105,6 +105,20 @@ exports.controlTimer = catchAsync(async (req, res) => {
   });
 });
 
+exports.controlMyTimer = catchAsync(async (req, res) => {
+  const data = await workService.controlPersonalTimer(
+    req.body.action,
+    req.user,
+    req.body.userId || null,
+    req.body.currentWork || ''
+  );
+
+  res.status(200).json({
+    success: true,
+    data,
+  });
+});
+
 exports.getTaskApprovalHistory = catchAsync(async (req, res) => {
   const data = await workService.getTaskApprovalHistory(req.params.postId, req.user);
 

@@ -150,7 +150,8 @@ const controlWorkTimer = async (postId, action, user) => {
     }
   }
 
-  const targetEmployeeId = post.assignedTo || user._id;
+  const targetEmployeeId =
+    user.role === ROLES.MANAGER || !post.assignedTo ? user._id : post.assignedTo;
   const now = new Date();
   const prevWorkStatus = post.workStatus || 'pending';
   let activityAction = '';
@@ -667,6 +668,10 @@ const getManagerWorkspaceTasks = async (user, query = {}) => {
     );
   }
 
+  const managerDoc = await User.findById(userId)
+    .select('activeWorkSessionStart totalWorkSeconds lastWorkActivityAt currentWork')
+    .lean();
+
   return {
     roleView: 'manager',
     assignedClients,
@@ -676,6 +681,12 @@ const getManagerWorkspaceTasks = async (user, query = {}) => {
     monitoringEmployees,
     tasks: filteredTasks,
     stats,
+    personalTimer: {
+      activeWorkSessionStart: managerDoc?.activeWorkSessionStart || null,
+      totalWorkSeconds: managerDoc?.totalWorkSeconds || 0,
+      lastWorkActivityAt: managerDoc?.lastWorkActivityAt || null,
+      currentWork: managerDoc?.currentWork || '',
+    },
   };
 };
 
@@ -1142,7 +1153,9 @@ const getAdminMonitoring = async (agencyId, query = {}, requestingUser = null) =
 
   const [employees, allPosts] = await Promise.all([
     User.find(employeeQuery)
-      .select('name email role profession avatar')
+      .select(
+        'name email role profession avatar activeWorkSessionStart totalWorkSeconds lastWorkActivityAt currentWork'
+      )
       .sort('name')
       .lean(),
     Post.find(postQuery)
@@ -1747,11 +1760,87 @@ const getTaskApprovalHistory = async (postId, user) => {
   };
 };
 
+/**
+ * Personal / Manager Shift Work Timer (start, pause, resume, stop) stored on User.
+ * Admins can also pause/stop another team member's personal timer by passing targetUserId.
+ */
+const controlPersonalTimer = async (action, user, targetUserId = null, currentWork = '') => {
+  const validActions = ['start', 'pause', 'resume', 'stop'];
+  if (!validActions.includes(action)) {
+    throw new ApiError('Invalid timer action. Use start, pause, resume, or stop', 400);
+  }
+
+  const agencyId = user.agencyId;
+  const resolvedTargetId =
+    targetUserId && isAdminRole(user.role) ? targetUserId : user._id;
+
+  const targetUser = await User.findOne({
+    _id: resolvedTargetId,
+    agencyId,
+    status: { $ne: 'inactive' },
+  });
+
+  if (!targetUser) {
+    throw new ApiError('User not found', 404);
+  }
+
+  const now = new Date();
+  let activityAction = '';
+
+  if (action === 'start' || action === 'resume') {
+    if (targetUser.activeWorkSessionStart) {
+      throw new ApiError('Work timer is already running', 400);
+    }
+    targetUser.activeWorkSessionStart = now;
+    targetUser.lastWorkActivityAt = now;
+    if (typeof currentWork === 'string' && currentWork.trim()) {
+      targetUser.currentWork = currentWork.trim();
+      targetUser.currentWorkUpdatedAt = now;
+    } else if (!targetUser.currentWork) {
+      targetUser.currentWork = 'Managing & Reviewing Team Work';
+      targetUser.currentWorkUpdatedAt = now;
+    }
+    activityAction = action === 'resume' ? 'work_resumed' : 'work_started';
+  } else {
+    if (!targetUser.activeWorkSessionStart) {
+      throw new ApiError('Work timer is not currently running', 400);
+    }
+    const elapsed = Math.max(
+      0,
+      Math.floor((now.getTime() - new Date(targetUser.activeWorkSessionStart).getTime()) / 1000)
+    );
+    targetUser.totalWorkSeconds = (targetUser.totalWorkSeconds || 0) + elapsed;
+    targetUser.activeWorkSessionStart = null;
+    targetUser.lastWorkActivityAt = now;
+    activityAction = action === 'stop' ? 'work_stopped' : 'work_paused';
+  }
+
+  await targetUser.save();
+
+  emitPlannerActivity(agencyId, {
+    type: 'personal_timer',
+    action: activityAction,
+    actorId: targetUser._id.toString(),
+    actorName: targetUser.name,
+    totalWorkSeconds: targetUser.totalWorkSeconds || 0,
+    activeWorkSessionStart: targetUser.activeWorkSessionStart,
+  });
+
+  return {
+    _id: targetUser._id,
+    activeWorkSessionStart: targetUser.activeWorkSessionStart,
+    totalWorkSeconds: targetUser.totalWorkSeconds || 0,
+    lastWorkActivityAt: targetUser.lastWorkActivityAt,
+    currentWork: targetUser.currentWork || '',
+  };
+};
+
 module.exports = {
   getMyWorkspaceTasks,
   updateTaskWork,
   submitTaskWork,
   controlWorkTimer,
+  controlPersonalTimer,
   getAdminMonitoring,
   reviewTaskWork,
   reassignTask,

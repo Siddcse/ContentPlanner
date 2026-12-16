@@ -401,6 +401,16 @@ export const workApi = {
     const res = await api.post(`/work/tasks/${postId}/timer`, { action });
     return res.data;
   },
+  controlMyTimer: async (
+    action: 'start' | 'pause' | 'resume' | 'stop',
+    options?: { userId?: string; currentWork?: string }
+  ) => {
+    const res = await api.post('/work/my-timer', {
+      action,
+      ...(options || {}),
+    });
+    return res.data;
+  },
   getLiveFeed: async (params?: Record<string, unknown>) => {
     const res = await api.get('/work/live-feed', { params });
     return res.data;

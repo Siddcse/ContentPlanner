@@ -46,7 +46,18 @@ type MonitoringTask = Omit<Post, 'clientId' | 'assignedTo'> & {
 };
 
 interface EmployeeStatRow {
-  employee: Pick<User, '_id' | 'name' | 'email' | 'profession' | 'role' | 'avatar'>;
+  employee: Pick<
+    User,
+    | '_id'
+    | 'name'
+    | 'email'
+    | 'profession'
+    | 'role'
+    | 'avatar'
+    | 'activeWorkSessionStart'
+    | 'totalWorkSeconds'
+    | 'currentWork'
+  >;
   total: number;
   pending: number;
   inProgress: number;
@@ -58,7 +69,18 @@ interface EmployeeStatRow {
 }
 
 interface ManagerStatRow {
-  manager: Pick<User, '_id' | 'name' | 'email' | 'profession' | 'role' | 'avatar'>;
+  manager: Pick<
+    User,
+    | '_id'
+    | 'name'
+    | 'email'
+    | 'profession'
+    | 'role'
+    | 'avatar'
+    | 'activeWorkSessionStart'
+    | 'totalWorkSeconds'
+    | 'currentWork'
+  >;
   clientsCount: number;
   total: number;
   pending: number;
@@ -209,10 +231,14 @@ export function AdminDashboardView() {
           b.row.total - a.row.total
       );
 
-    const activeTimers = tasks.filter((t) => Boolean(t.activeSessionStart)).length;
+    const activeTimers =
+      tasks.filter((t) => Boolean(t.activeSessionStart)).length +
+      teamMembers.filter((r) => Boolean(r.employee.activeWorkSessionStart))
+        .length;
     const online = teamMembers.filter(
       (r) =>
         onlineUserIds.has(r.employee._id) ||
+        Boolean(r.employee.activeWorkSessionStart) ||
         tasks.some(
           (t) => t.assignedTo?._id === r.employee._id && Boolean(t.activeSessionStart)
         )
@@ -554,7 +580,11 @@ export function AdminDashboardView() {
                     Boolean(t.activeSessionStart) &&
                     (t.activeTimerUserId === mgrId || t.assignedTo?._id === mgrId)
                 );
-                const isOnline = onlineUserIds.has(mgrId) || Boolean(activeTask);
+                const hasPersonalTimer = Boolean(mgr.manager.activeWorkSessionStart);
+                const isOnline =
+                  onlineUserIds.has(mgrId) ||
+                  Boolean(activeTask) ||
+                  hasPersonalTimer;
                 const donePct =
                   mgr.total > 0
                     ? Math.round((mgr.approved / mgr.total) * 100)
@@ -593,20 +623,31 @@ export function AdminDashboardView() {
                           >
                             Manager
                           </Badge>
-                          {activeTask && (
+                          {activeTask ? (
                             <LiveTimer
                               baseSeconds={activeTask.totalWorkSeconds || 0}
                               activeSessionStart={activeTask.activeSessionStart}
                               variant="compact"
                             />
-                          )}
+                          ) : (hasPersonalTimer || (mgr.manager.totalWorkSeconds || 0) > 0) ? (
+                            <LiveTimer
+                              baseSeconds={mgr.manager.totalWorkSeconds || 0}
+                              activeSessionStart={mgr.manager.activeWorkSessionStart}
+                              variant="compact"
+                            />
+                          ) : null}
                         </div>
                         <p className="truncate text-[11px] text-[#546359]">
                           {activeTask
                             ? `Working on: ${activeTask.title}`
-                            : `Manages ${mgr.clientsCount} client${
-                                mgr.clientsCount === 1 ? '' : 's'
-                              } · ${mgr.total} tasks`}
+                            : hasPersonalTimer
+                              ? `Working on: ${
+                                  mgr.manager.currentWork ||
+                                  'Managing & Reviewing Team Work'
+                                }`
+                              : `Manages ${mgr.clientsCount} client${
+                                  mgr.clientsCount === 1 ? '' : 's'
+                                } · ${mgr.total} tasks`}
                         </p>
                       </div>
                     </div>
