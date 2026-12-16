@@ -826,6 +826,11 @@ function AdminLiveTimelinePage() {
                               <p className="max-w-[230px] truncate text-[#546359]">
                                 Last: {m.resumableTask.title}
                               </p>
+                              {m.focusedClientName && (
+                                <p className="text-[11px] text-slate-400">
+                                  {m.focusedClientName}
+                                </p>
+                              )}
                             </div>
                           ) : (
                             <span className="text-slate-400">—</span>

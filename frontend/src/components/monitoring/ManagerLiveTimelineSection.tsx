@@ -477,6 +477,13 @@ export function ManagerLiveTimelineSection() {
                               <p className="max-w-[230px] truncate text-[#546359]">
                                 Last: {m.resumableTask.title}
                               </p>
+                              {(m.resumableTask.clientId?.companyName ||
+                                m.resumableTask.clientId?.name) && (
+                                <p className="text-[11px] text-slate-400">
+                                  {m.resumableTask.clientId?.companyName ||
+                                    m.resumableTask.clientId?.name}
+                                </p>
+                              )}
                             </div>
                           ) : (
                             <span className="text-slate-400">—</span>
