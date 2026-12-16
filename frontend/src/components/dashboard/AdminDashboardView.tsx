@@ -410,17 +410,17 @@ export function AdminDashboardView() {
             <CardContent className="flex items-center justify-between p-5">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#546359]">
-                  Approvals &amp; Quality
+                  Completed
                 </p>
                 <p className="mt-1.5 text-2xl font-bold text-[#1d2d22]">
-                  {summary.submitted}
+                  {summary.approved}
                   <span className="text-sm font-normal text-[#546359]">
                     {' '}
-                    pending review
+                    completed
                   </span>
                 </p>
-                <p className="mt-1 text-xs text-emerald-700">
-                  {summary.approved} approved · {summary.changesRequested} revisions
+                <p className="mt-1 text-xs text-[#546359]">
+                  {summary.submitted} pending review · {summary.changesRequested} revisions
                 </p>
               </div>
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#e7f0e3] text-[#244530]">

@@ -32,6 +32,7 @@ interface SearchableSelectProps {
   emptyText?: string;
   disabled?: boolean;
   className?: string;
+  popoverClassName?: string;
 }
 
 export function SearchableSelect({
@@ -43,6 +44,7 @@ export function SearchableSelect({
   emptyText = 'No results found.',
   disabled = false,
   className,
+  popoverClassName,
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
 
@@ -66,10 +68,13 @@ export function SearchableSelect({
         <span className="truncate text-left">{selectedLabel}</span>
         <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[280px] p-0">
+      <PopoverContent
+        align="start"
+        className={cn('w-[340px] max-w-[90vw] p-0', popoverClassName)}
+      >
         <Command>
           <CommandInput placeholder={searchPlaceholder} />
-          <CommandList>
+          <CommandList className="max-h-[260px]">
             <CommandEmpty>{emptyText}</CommandEmpty>
             <CommandGroup>
               {options.map((opt) => (

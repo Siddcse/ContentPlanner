@@ -26,6 +26,7 @@ import type {
 } from '@/types';
 import { PLATFORMS, POST_TYPES } from '@/utils/constants';
 import { extractErrorMessage } from '@/components/posts/postHelpers';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -471,18 +472,23 @@ export function ImportHtmlDialog({
 
             <div className="space-y-2">
               <Label>Target Company / Client</Label>
-              <Select value={selectedClientId} onValueChange={(v) => setSelectedClientId(v ?? '')}>
-                <SelectTrigger>
-                  <SelectValue>{selectedClientLabel}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {clients.map((c) => (
-                    <SelectItem key={c._id} value={c._id}>
-                      {c.companyName ? `${c.companyName} (${c.name})` : c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <SearchableSelect
+                value={selectedClientId}
+                onValueChange={(v) => setSelectedClientId(v ?? '')}
+                placeholder={selectedClientLabel}
+                searchPlaceholder="Search company or client..."
+                emptyText="No client found."
+                className="w-full sm:w-[320px]"
+                popoverClassName="w-[320px] max-w-[90vw]"
+                options={clients.map((c) => ({
+                  value: c._id,
+                  label:
+                    c.companyName && c.name && c.companyName !== c.name
+                      ? `${c.companyName} (${c.name})`
+                      : c.companyName || c.name || 'Unnamed',
+                  searchKeywords: `${c.name ?? ''} ${c.companyName ?? ''}`,
+                }))}
+              />
             </div>
 
             {importMode === 'file' ? (
@@ -724,18 +730,22 @@ export function ImportHtmlDialog({
                 <Label className="text-xs font-semibold uppercase text-[#546359]">
                   Company / Client
                 </Label>
-                <Select value={selectedClientId} onValueChange={(v) => setSelectedClientId(v ?? '')}>
-                  <SelectTrigger className="bg-[#fefffb]">
-                    <SelectValue>{selectedClientLabel}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {clients.map((c) => (
-                      <SelectItem key={c._id} value={c._id}>
-                        {c.companyName ? `${c.companyName} (${c.name})` : c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <SearchableSelect
+                  value={selectedClientId}
+                  onValueChange={(v) => setSelectedClientId(v ?? '')}
+                  placeholder={selectedClientLabel}
+                  searchPlaceholder="Search company or client..."
+                  emptyText="No client found."
+                  popoverClassName="w-[360px] max-w-[90vw]"
+                  options={clients.map((c) => ({
+                    value: c._id,
+                    label:
+                      c.companyName && c.name && c.companyName !== c.name
+                        ? `${c.companyName} (${c.name})`
+                        : c.companyName || c.name || 'Unnamed',
+                    searchKeywords: `${c.name ?? ''} ${c.companyName ?? ''}`,
+                  }))}
+                />
               </div>
 
               <div className="space-y-1.5">
