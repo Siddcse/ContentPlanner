@@ -466,7 +466,7 @@ export function ManagerLiveTimelineSection() {
                                   {m.activeTask.title}
                                 </p>
                                 {clientLabel && (
-                                  <p className="text-[11px] text-[#546359]">
+                                  <p className="text-[11px] font-medium text-[#1d2d22]">
                                     {clientLabel}
                                   </p>
                                 )}
@@ -479,7 +479,7 @@ export function ManagerLiveTimelineSection() {
                               </p>
                               {(m.resumableTask.clientId?.companyName ||
                                 m.resumableTask.clientId?.name) && (
-                                <p className="text-[11px] text-slate-400">
+                                <p className="text-[11px] font-medium text-[#1d2d22]">
                                   {m.resumableTask.clientId?.companyName ||
                                     m.resumableTask.clientId?.name}
                                 </p>

@@ -1,8 +1,9 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { Radio, Search, Users } from 'lucide-react';
+import { ChevronRight, Radio, Search, Users } from 'lucide-react';
 import { workApi } from '@/services/api';
 import { resolveAvatarUrl } from '@/lib/avatar';
 import { getInitials } from '@/components/clients/clientHelpers';
@@ -32,6 +33,7 @@ interface EmployeeStatRow {
 }
 
 export default function EmployeeProgressPage() {
+  const router = useRouter();
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -174,11 +176,26 @@ export default function EmployeeProgressPage() {
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Approved</th>
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Rejected</th>
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Overdue</th>
+                  <th className="w-10 px-3 py-3.5" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#e1e6dc]">
                 {filteredEmployees.map((row) => (
-                  <tr key={row.employee._id} className="hover:bg-[#f7f9f3]/60">
+                  <tr
+                    key={row.employee._id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() =>
+                      router.push(`/employee-progress/${row.employee._id}`)
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        router.push(`/employee-progress/${row.employee._id}`);
+                      }
+                    }}
+                    className="cursor-pointer transition-colors hover:bg-[#f7f9f3]/80"
+                  >
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-3">
                         <Avatar className="h-10 w-10 shrink-0 border border-[#d5ded1]">
@@ -230,6 +247,9 @@ export default function EmployeeProgressPage() {
                       <span className="rounded-full bg-red-50 px-3 py-1 text-sm font-semibold text-red-600 tabular-nums">
                         {row.overdue}
                       </span>
+                    </td>
+                    <td className="px-3 py-3.5 text-right text-slate-400">
+                      <ChevronRight className="inline-block h-4 w-4" />
                     </td>
                   </tr>
                 ))}

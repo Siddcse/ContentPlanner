@@ -807,7 +807,7 @@ function AdminLiveTimelinePage() {
                                   {m.activeTask.title}
                                 </p>
                                 {clientLabel && (
-                                  <p className="text-[11px] text-[#546359]">
+                                  <p className="text-[11px] font-medium text-[#1d2d22]">
                                     {clientLabel}
                                   </p>
                                 )}
@@ -827,7 +827,7 @@ function AdminLiveTimelinePage() {
                                 Last: {m.resumableTask.title}
                               </p>
                               {m.focusedClientName && (
-                                <p className="text-[11px] text-slate-400">
+                                <p className="text-[11px] font-medium text-[#1d2d22]">
                                   {m.focusedClientName}
                                 </p>
                               )}
