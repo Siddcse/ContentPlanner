@@ -40,6 +40,7 @@ import { PostsDateFilter } from '@/components/posts/PostsDateFilter';
 import { useAuthStore } from '@/store/authStore';
 import { ImportHtmlDialog } from '@/components/imports/ImportHtmlDialog';
 import { ContentCalendar } from '@/components/calendar/ContentCalendar';
+import { PostTimerControl } from '@/components/timeline/PostTimerControl';
 import {
   UploadedClientLogo,
   useFailedMediaUrls,
@@ -1475,6 +1476,10 @@ export default function PostsPage() {
                                         </SelectContent>
                                       </Select>
                                     </div>
+                                  )}
+
+                                  {viewMode !== 'trash' && (
+                                    <PostTimerControl post={post} className="mt-2" />
                                   )}
                                 </div>
 

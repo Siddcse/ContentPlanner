@@ -17,6 +17,7 @@ import withDragAndDrop, {
 import moment from 'moment';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import { PostTimerControl } from '@/components/timeline/PostTimerControl';
 import {
   Briefcase,
   Calendar as CalendarIcon,
@@ -916,6 +917,9 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                 </Badge>
               )}
             </div>
+
+            {/* Work Timer */}
+            {!isClientPortal && <PostTimerControl post={selectedPost} />}
 
             {/* Work Stage */}
             <div className="flex flex-col gap-2 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
@@ -1971,6 +1975,8 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                                 </span>
                               </p>
                             </div>
+
+                            {!isClientPortal && <PostTimerControl post={post} />}
 
                             <div className="grid grid-cols-2 gap-2 pt-0.5">
                               {!isClientPortal ? (
