@@ -41,6 +41,7 @@ import type { ApiResponse, Client, Platform, Post, PostStatus, User } from '@/ty
 import { CONTENT_CATEGORIES, PLATFORMS, POST_STATUSES, STAGE_OPTIONS } from '@/utils/constants';
 import { cn } from '@/utils/cn';
 import { extractErrorMessage } from '@/components/posts/postHelpers';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 
 const PLATFORM_VALUES = [
   'instagram',
@@ -580,23 +581,22 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                   name="clientId"
                   control={control}
                   render={({ field }) => (
-                    <Select
+                    <SearchableSelect
                       value={field.value || 'none'}
                       disabled={isWorkerEditing}
+                      placeholder={selectedClientLabel}
+                      searchPlaceholder="Search client..."
+                      emptyText="No client found."
                       onValueChange={(val) => field.onChange(val === 'none' ? '' : val)}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue>{selectedClientLabel}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">General / Internal</SelectItem>
-                        {clients.map((client) => (
-                          <SelectItem key={client._id} value={client._id}>
-                            {client.companyName || client.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      options={[
+                        { value: 'none', label: 'General / Internal' },
+                        ...clients.map((client) => ({
+                          value: client._id,
+                          label: client.companyName || client.name || 'Unnamed',
+                          searchKeywords: `${client.name ?? ''} ${client.companyName ?? ''}`,
+                        })),
+                      ]}
+                    />
                   )}
                 />
                 {watchedClientId &&
@@ -727,32 +727,37 @@ export function PostForm({ initialData, defaultClientId, defaultDate }: PostForm
                   name="assignedTo"
                   control={control}
                   render={({ field }) => (
-                    <Select
+                    <SearchableSelect
                       value={field.value || 'unassigned'}
                       disabled={isTeamMember}
-                      onValueChange={(val) => field.onChange(val === 'unassigned' ? '' : val)}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue>{selectedAssigneeLabel}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {!isTeamMember && (
-                          <SelectItem value="unassigned">Unassigned</SelectItem>
-                        )}
-                        {isTeamMember && currentUser ? (
-                          <SelectItem value={currentUser._id}>
-                            {currentUser.name} (Self)
-                          </SelectItem>
-                        ) : (
-                          teamMembers.map((member) => (
-                            <SelectItem key={member._id} value={member._id}>
-                              {member.name}
-                              {member.profession ? ` (${member.profession})` : ''}
-                            </SelectItem>
-                          ))
-                        )}
-                      </SelectContent>
-                    </Select>
+                      placeholder={selectedAssigneeLabel}
+                      searchPlaceholder="Search team member..."
+                      emptyText="No team member found."
+                      onValueChange={(val) =>
+                        field.onChange(val === 'unassigned' ? '' : val)
+                      }
+                      options={
+                        isTeamMember && currentUser
+                          ? [
+                              {
+                                value: currentUser._id,
+                                label: `${currentUser.name} (Self)`,
+                              },
+                            ]
+                          : [
+                              { value: 'unassigned', label: 'Unassigned' },
+                              ...teamMembers.map((member) => ({
+                                value: member._id,
+                                label: `${member.name}${
+                                  member.profession ? ` (${member.profession})` : ''
+                                }`,
+                                searchKeywords: `${member.email ?? ''} ${
+                                  member.profession ?? ''
+                                }`,
+                              })),
+                            ]
+                      }
+                    />
                   )}
                 />
               </div>
