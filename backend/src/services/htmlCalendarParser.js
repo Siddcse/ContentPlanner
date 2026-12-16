@@ -662,6 +662,15 @@ const looksLikePostObject = (obj) => {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
   const keys = Object.keys(obj);
   if (keys.length === 0) return false;
+  // Reject workflow status-legend objects like { approval, content, design, posting }
+  if (
+    keys.includes('approval') &&
+    keys.includes('design') &&
+    keys.includes('posting') &&
+    !keys.some((k) => /^(?:title|topic|date|scheduledDate)$/i.test(k))
+  ) {
+    return false;
+  }
   const hasContentSignal = keys.some((k) =>
     /^(?:title|topic|theme|subject|name|headline|caption|description|hook|copy|content|concept|shotList|onScreenText|t|n|c|h|g)$/i.test(k)
   );
@@ -1597,6 +1606,30 @@ const validateExtractedCalendar = (extracted, savedFieldMappings, defaultContext
   return validPostCount >= 1 && validPostCount / mappedPosts.length >= 0.4;
 };
 
+const scoreExtractedCalendar = (extracted, savedFieldMappings, defaultContext) => {
+  if (!validateExtractedCalendar(extracted, savedFieldMappings, defaultContext)) {
+    return 0;
+  }
+  const autoMap = suggestFieldMappings(extracted.rawKeys || [], extracted.records);
+  const effectiveMappings = savedFieldMappings
+    ? { ...autoMap.mappings, ...savedFieldMappings }
+    : autoMap.mappings;
+  const mappedPosts = applyMappingToRecords(
+    extracted.records,
+    effectiveMappings,
+    { ...defaultContext, strategy: extracted.strategy || 'static_table' }
+  );
+  let score = 0;
+  for (const p of mappedPosts) {
+    const hasRealTitle = Boolean(p.title && !/^Imported Post #\d+$/i.test(p.title));
+    if (hasRealTitle && p.scheduledDate) score += 3;
+    else if (hasRealTitle && p.rawDate) score += 2;
+    else if (hasRealTitle) score += 1;
+    if (p.caption || p.description) score += 0.5;
+  }
+  return score;
+};
+
 const prepareAiChunks = (rawHtml = '', maxChunkSize = Number(process.env.AI_CHUNK_SIZE) || DEFAULT_CHUNK_SIZE) => {
   const $doc = cheerio.load(String(rawHtml || ''));
 
@@ -1801,16 +1834,35 @@ const parseHtmlContentCalendar = async (
     }
   }
 
-  if (!extracted) {
-    const scriptResult = extractScriptRecordsWithAcorn(rawHtml);
-    if (scriptResult?.warnings?.length) strategyDiagnosticsWarnings.push(...scriptResult.warnings);
-    if (scriptResult) {
+  // Always check JS AST when either no table/JSON was found OR when a page has both
+  // a small/partial static table and a richer JS-generated calendar dataset.
+  const scriptResult = extractScriptRecordsWithAcorn(rawHtml);
+  if (scriptResult?.warnings?.length && !extracted) {
+    strategyDiagnosticsWarnings.push(...scriptResult.warnings);
+  }
+  if (scriptResult) {
+    const scriptCtx = {
+      defaultYear: defaultYear ?? scriptResult.detectedYear ?? null,
+      defaultMonth: defaultMonth ?? scriptResult.detectedMonth ?? null,
+      defaultPlatforms,
+    };
+    const scriptScore = scoreExtractedCalendar(
+      scriptResult,
+      options.savedFieldMappings,
+      scriptCtx
+    );
+    const currentScore = extracted
+      ? scoreExtractedCalendar(extracted, options.savedFieldMappings, validationContext)
+      : 0;
+
+    if (scriptScore > currentScore) {
       if (defaultYear === null && scriptResult.detectedYear !== null) defaultYear = scriptResult.detectedYear;
       if (defaultMonth === null && scriptResult.detectedMonth !== null) defaultMonth = scriptResult.detectedMonth;
       validationContext = { defaultYear, defaultMonth, defaultPlatforms };
-    }
-    if (validateExtractedCalendar(scriptResult, options.savedFieldMappings, validationContext)) {
       extracted = scriptResult;
+      if (scriptResult.warnings?.length) {
+        strategyDiagnosticsWarnings.push(...scriptResult.warnings);
+      }
       if (plan.weeklyThemes.length === 0 && scriptResult.weeklyThemes?.length > 0) {
         plan.weeklyThemes = scriptResult.weeklyThemes;
       }
