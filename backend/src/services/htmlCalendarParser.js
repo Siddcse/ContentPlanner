@@ -927,10 +927,36 @@ const evalAstNode = (node, env, diagnostics = null) => {
   }
 };
 
+const formatObjectToReadable = (obj) => {
+  if (!obj || typeof obj !== 'object') return cleanText(String(obj ?? ''));
+  const parts = [];
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === undefined || v === null || v === '') continue;
+    const str = Array.isArray(v)
+      ? v.map((item) => (typeof item === 'object' ? formatObjectToReadable(item) : cleanText(String(item ?? '')))).filter(Boolean).join(', ')
+      : typeof v === 'object'
+        ? formatObjectToReadable(v)
+        : cleanText(String(v));
+    if (str) {
+      parts.push(`${k}: ${str}`);
+    }
+  }
+  return parts.join(' · ');
+};
+
 const flattenValueToString = (val) => {
   if (val === undefined || val === null) return '';
-  if (Array.isArray(val)) return val.map((v) => cleanText(String(v ?? ''))).filter(Boolean).join('\n');
-  if (typeof val === 'object') return JSON.stringify(val);
+  if (Array.isArray(val)) {
+    return val
+      .map((v) => {
+        if (v === undefined || v === null) return '';
+        if (typeof v === 'object') return formatObjectToReadable(v);
+        return cleanText(String(v));
+      })
+      .filter(Boolean)
+      .join('\n');
+  }
+  if (typeof val === 'object') return formatObjectToReadable(val);
   return cleanText(String(val));
 };
 
@@ -1294,10 +1320,10 @@ const SYNONYM_RULES = [
   { target: 'scheduledEndDate', re: /^(?:end\s*date|ending\s*date|endDate|scheduled\s*end\s*date|to\s*date)$/i },
   { target: 'title', re: /^(?:title|topic|theme|subject|name|post\s*title|post\s*idea|creative\s*topic|content\s*plan|headline|hook\s*title)$/i },
   { target: 'contentFormat', re: /^(?:type|format|content\s*type|content\s*format|post\s*type|media\s*type|deliverable|f)$/i },
-  { target: 'contentPillar', re: /^(?:pillar|content\s*pillar|contentPillar|content\s*goal|contentGoal|goal|category|bucket|st|pl)$/i },
+  { target: 'contentPillar', re: /^(?:pillar|content\s*pillar|contentPillar|content\s*goal|contentGoal|goal|category|cat|bucket|st|pl)$/i },
   { target: 'contentPillarSubtype', re: /^(?:target\s*audience|audience|tg|subtype|pillar\s*subtype|segment)$/i },
-  { target: 'description', re: /^(?:concept|description|brief|summary|details|visual\s*concept|idea\s*description|g)$/i },
-  { target: 'shotList', re: /^(?:shot\s*list|shotList|shots|visual\s*instructions?|visual\s*direction|visuals?|scenes?|b-?roll|slide\s*plan|v)$/i },
+  { target: 'description', re: /^(?:concept|description|brief|summary|details|visual\s*concept|idea\s*description|why|rationale|g)$/i },
+  { target: 'shotList', re: /^(?:shot\s*list|shotList|shots|visual\s*instructions?|visual\s*direction|visuals?|scenes?|slides?|b-?roll|slide\s*plan|v)$/i },
   { target: 'onScreenText', re: /^(?:on[-\s]*screen\s*text|onScreenText|text\s*overlay|screen\s*text|opening\s*line(?:\s*options)?|ost|hook|h)$/i },
   { target: 'cta', re: /^(?:cta|call\s*to\s*action|x)$/i },
   { target: 'platforms', re: /^(?:platform|platforms|target\s*platforms?|channel|channels|social\s*network|socialPlatform|network)$/i },
@@ -1306,7 +1332,7 @@ const SYNONYM_RULES = [
   { target: 'status', re: /^(?:status|approval\s*status|post\s*status)$/i },
   { target: 'language', re: /^(?:lang|language|locale)$/i },
   { target: 'mediaReferences', re: /^(?:media|media\s*urls?|media\s*references?|image|video|asset|thumbnail)$/i },
-  { target: 'notes', re: /^(?:notes?|remarks?|nt)$/i },
+  { target: 'notes', re: /^(?:notes?|remarks?|canvas|special|nt)$/i },
   { target: 'hashtags', re: /^(?:hashtags?|tags)$/i },
   { target: 'caption', re: /^(?:caption|copy|content\s*copy|post\s*copy|cap|caption\s*direction|content)$/i },
 ];
@@ -1349,7 +1375,7 @@ const suggestFieldMappings = (rawKeys = [], records = []) => {
       mappings[key] = hasHashtag ? 'hashtags' : 'contentPillar';
       continue;
     }
-    if (/^(?:s|postId|id|no|sr|s\.no|#)$/i.test(cleanKey)) {
+    if (/^(?:s|postId|id|no|sr|s\.no|#|month)$/i.test(cleanKey)) {
       mappings[key] = 'ignore';
       continue;
     }
