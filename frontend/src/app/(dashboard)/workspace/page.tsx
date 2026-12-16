@@ -18,9 +18,11 @@ import {
   Building2,
   CalendarClock,
   CalendarDays,
+  Clock,
   FileText,
   Search,
 } from 'lucide-react';
+import { AggregateLiveTimer, LiveTimer } from '@/components/timeline/LiveTimer';
 import { workApi } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { useAgencyFeatures } from '@/hooks/useAgencyFeatures';
@@ -232,6 +234,27 @@ function EmployeeWorkspaceView() {
     onError: (err) => toast.error(extractErrorMessage(err, 'Failed to update status')),
   });
 
+  const timerMutation = useMutation({
+    mutationFn: ({
+      postId,
+      action,
+    }: {
+      postId: string;
+      action: 'start' | 'pause' | 'resume' | 'stop';
+    }) => workApi.controlTimer(postId, action),
+    onSuccess: (_res, vars) => {
+      const msgMap: Record<'start' | 'pause' | 'resume' | 'stop', string> = {
+        start: 'Work timer started',
+        pause: 'Work timer paused',
+        resume: 'Work timer resumed',
+        stop: 'Work timer stopped',
+      };
+      toast.success(msgMap[vars.action]);
+      queryClient.invalidateQueries({ queryKey: ['work'] });
+    },
+    onError: (err) => toast.error(extractErrorMessage(err, 'Failed to control timer')),
+  });
+
   const data = workspaceQuery.data?.data;
   const assignedClients: Client[] = data?.assignedClients ?? [];
   const assignedPlans: ContentImportBatch[] = data?.assignedPlans ?? [];
@@ -298,10 +321,21 @@ function EmployeeWorkspaceView() {
     setExpandedCards((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
+  const activeTimerTask = useMemo(
+    () =>
+      tasks.find((t) => Boolean(t.activeSessionStart)) ||
+      upcomingTasks.find((t) => Boolean(t.activeSessionStart)),
+    [tasks, upcomingTasks]
+  );
+  const totalBaseSeconds = useMemo(
+    () => tasks.reduce((sum, t) => sum + (t.totalWorkSeconds || 0), 0),
+    [tasks]
+  );
+
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d5ded1] bg-[#e7f0e3] px-2.5 py-0.5 text-xs font-semibold text-[#244530]">
             <Briefcase className="h-3.5 w-3.5" />
@@ -324,6 +358,40 @@ function EmployeeWorkspaceView() {
               </>
             )}
           </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {activeTimerTask && (
+            <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/90 px-3 py-2 text-xs">
+              <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-emerald-500" />
+              <div className="min-w-0">
+                <p className="max-w-[180px] truncate font-semibold text-emerald-900">
+                  {activeTimerTask.title}
+                </p>
+                <p className="text-[10px] text-emerald-700">Active Timer</p>
+              </div>
+              <LiveTimer
+                baseSeconds={activeTimerTask.totalWorkSeconds || 0}
+                activeSessionStart={activeTimerTask.activeSessionStart}
+              />
+            </div>
+          )}
+          <div className="flex items-center gap-2 rounded-xl border border-[#e1e6dc] bg-[#fefffb] px-3 py-2 text-xs">
+            <Clock className="h-4 w-4 text-[#244530]" />
+            <div>
+              <p className="text-[10px] font-medium text-[#546359]">Tracked</p>
+              <p className="text-sm font-bold text-[#1d2d22]">
+                <AggregateLiveTimer
+                  totalBaseSeconds={totalBaseSeconds}
+                  activeSessionStarts={
+                    activeTimerTask?.activeSessionStart
+                      ? [activeTimerTask.activeSessionStart]
+                      : []
+                  }
+                />
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -621,6 +689,10 @@ function EmployeeWorkspaceView() {
               onToggleExpand={() => toggleExpandCard(task._id)}
               showApprovalWorkflow={taskApprovalEnabled}
               isStatusPending={statusMutation.isPending}
+              isTimerPending={timerMutation.isPending}
+              onTimerAction={(action) =>
+                timerMutation.mutate({ postId: task._id, action })
+              }
               onExecutionStatusChange={(executionStatus) => {
                 const commentMap: Record<ExecutionStatus, string> = {
                   pending: 'Marked Execution Pending by Employee',

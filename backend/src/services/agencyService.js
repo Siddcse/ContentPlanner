@@ -10,6 +10,7 @@ const ALLOWED_AGENCY_FIELDS = [
   'address',
   'logo',
   'taskApprovalEnabled',
+  'managerLiveTimelineEnabled',
 ];
 
 /**
@@ -52,12 +53,15 @@ const updateAgency = async (agencyId, data = {}) => {
  * Get agency feature flags accessible to all agency roles.
  */
 const getAgencyFeatures = async (agencyId) => {
-  const agency = await Agency.findById(agencyId).select('taskApprovalEnabled').lean();
+  const agency = await Agency.findById(agencyId)
+    .select('taskApprovalEnabled managerLiveTimelineEnabled')
+    .lean();
   if (!agency) {
     throw new ApiError('Agency not found', 404);
   }
   return {
     taskApprovalEnabled: Boolean(agency.taskApprovalEnabled),
+    managerLiveTimelineEnabled: Boolean(agency.managerLiveTimelineEnabled),
   };
 };
 

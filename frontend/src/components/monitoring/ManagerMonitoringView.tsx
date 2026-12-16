@@ -20,6 +20,8 @@ import {
   Search,
 } from 'lucide-react';
 import { workApi } from '@/services/api';
+import { useAgencyFeatures } from '@/hooks/useAgencyFeatures';
+import { ManagerLiveTimelineSection } from '@/components/monitoring/ManagerLiveTimelineSection';
 import type { User } from '@/types';
 import { PostsDateFilter } from '@/components/posts/PostsDateFilter';
 import {
@@ -117,6 +119,7 @@ function getInitials(name?: string) {
 
 export function ManagerMonitoringView() {
   const router = useRouter();
+  const { managerLiveTimelineEnabled } = useAgencyFeatures();
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
   const { getValidUrl, markFailed } = useFailedMediaUrls();
   const [search, setSearch] = useState('');
@@ -484,6 +487,8 @@ export function ManagerMonitoringView() {
           </Card>
         )}
       </div>
+
+      {managerLiveTimelineEnabled && <ManagerLiveTimelineSection />}
     </div>
   );
 }

@@ -7,13 +7,17 @@ import {
   History,
   MessageSquareWarning,
   MoreVertical,
+  Pause,
+  Play,
   PlayCircle,
   Plus,
   RotateCcw,
   Send,
+  Square,
   User as UserIcon,
   XCircle,
 } from 'lucide-react';
+import { LiveTimer } from '@/components/timeline/LiveTimer';
 import type {
   Client,
   ContentImportBatch,
@@ -183,6 +187,7 @@ interface WorkspaceTaskCardProps {
   onToggleExpand: () => void;
   isReviewPending?: boolean;
   isStatusPending?: boolean;
+  isTimerPending?: boolean;
   showAssignee?: boolean;
   showClientBadgeWithLogo?: boolean;
   showApprovalWorkflow?: boolean;
@@ -192,6 +197,7 @@ interface WorkspaceTaskCardProps {
     feedback?: string
   ) => void;
   onExecutionStatusChange?: (executionStatus: ExecutionStatus) => void;
+  onTimerAction?: (action: 'start' | 'pause' | 'resume' | 'stop') => void;
   onStageChange?: (stage: string) => void;
   onViewApprovalHistory?: () => void;
   onSubmitWork?: () => void;
@@ -203,12 +209,14 @@ export function WorkspaceTaskCard({
   onToggleExpand,
   isReviewPending = false,
   isStatusPending = false,
+  isTimerPending = false,
   showAssignee = false,
   showClientBadgeWithLogo = false,
   showApprovalWorkflow = true,
   canReview = false,
   onReviewAction,
   onExecutionStatusChange,
+  onTimerAction,
   onStageChange,
   onViewApprovalHistory,
   onSubmitWork,
@@ -395,16 +403,93 @@ export function WorkspaceTaskCard({
                 <span className="inline-flex items-center rounded-full border border-[#d5ded1] bg-[#e7f0e3] px-2.5 py-0.5 text-[11px] font-medium text-[#244530]">
                   Due · {formatWorkspaceDeadline(dateRef)}
                 </span>
+
+                {(Boolean(task.activeSessionStart) || (task.totalWorkSeconds || 0) > 0) && (
+                  <LiveTimer
+                    baseSeconds={task.totalWorkSeconds || 0}
+                    activeSessionStart={task.activeSessionStart}
+                    variant="compact"
+                    className="rounded-full border border-[#e1e6dc] bg-[#fefffb] px-2.5 py-0.5"
+                  />
+                )}
               </div>
             </div>
           </div>
 
-          {/* Right Actions: Submit (Employee) + Kebab Menu (Manager) + Accordion Toggle */}
+          {/* Right Actions: Timer Controls + Submit (Employee) + Kebab Menu (Manager) + Accordion Toggle */}
           <div
             className="flex shrink-0 items-center gap-1.5"
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => e.stopPropagation()}
           >
+            {onTimerAction && approvalStatus !== 'approved' && (() => {
+              const isTimerRunning = Boolean(task.activeSessionStart);
+              const sessions = task.workSessions || [];
+              const lastSession = sessions[sessions.length - 1];
+              const hasPrevious = sessions.length > 0 || (task.totalWorkSeconds || 0) > 0;
+              const isPaused = !isTimerRunning && lastSession?.status === 'paused';
+
+              if (isTimerRunning) {
+                return (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isTimerPending}
+                      onClick={() => onTimerAction('pause')}
+                      title="Pause timer"
+                      className="h-8 gap-1 border-amber-200 bg-amber-50 px-2.5 text-xs font-medium text-amber-800 hover:bg-amber-100"
+                    >
+                      <Pause className="h-3.5 w-3.5" />
+                      Pause
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isTimerPending}
+                      onClick={() => onTimerAction('stop')}
+                      title="Stop timer"
+                      className="h-8 gap-1 border-rose-200 bg-rose-50 px-2.5 text-xs font-medium text-rose-700 hover:bg-rose-100"
+                    >
+                      <Square className="h-3.5 w-3.5" />
+                      Stop
+                    </Button>
+                  </>
+                );
+              }
+
+              return (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isTimerPending}
+                    onClick={() => onTimerAction(hasPrevious ? 'resume' : 'start')}
+                    title={hasPrevious ? 'Resume timer' : 'Start timer'}
+                    className="h-8 gap-1 border-emerald-200 bg-emerald-50 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    {hasPrevious ? 'Resume' : 'Start'}
+                  </Button>
+                  {isPaused && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isTimerPending}
+                      onClick={() => onTimerAction('stop')}
+                      title="Stop timer"
+                      className="h-8 gap-1 border-rose-200 bg-rose-50 px-2 text-xs font-medium text-rose-700 hover:bg-rose-100"
+                    >
+                      <Square className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </>
+              );
+            })()}
             {showApprovalWorkflow && onSubmitWork && approvalStatus !== 'approved' && (
               <Button
                 type="button"

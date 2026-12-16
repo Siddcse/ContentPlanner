@@ -30,7 +30,11 @@ import {
 } from 'lucide-react';
 import api from '@/lib/axios';
 import { useAuthStore } from '@/store/authStore';
-import { canDeletePlans, canPermanentDelete } from '@/utils/permissions';
+import { canDeletePlans, canPermanentDelete, isManager } from '@/utils/permissions';
+import {
+  ManagerClientBadgeToggle,
+  useManagerClientBadge,
+} from '@/components/clients/ClientLogo';
 import { postsApi } from '@/services/api';
 import { resolveAvatarUrl } from '@/lib/avatar';
 import type { Agency, Post, SubscriptionPlan, User, UserRole } from '@/types';
@@ -511,7 +515,13 @@ export default function SettingsPage() {
       if (updated) {
         queryClient.setQueryData(['agency'], updated);
       }
-      queryClient.setQueryData(['agency', 'features'], { taskApprovalEnabled: enabled });
+      queryClient.setQueryData(
+        ['agency', 'features'],
+        (prev: Record<string, boolean> | undefined) => ({
+          ...(prev || {}),
+          taskApprovalEnabled: enabled,
+        })
+      );
       queryClient.invalidateQueries({ queryKey: ['agency'] });
       queryClient.invalidateQueries({ queryKey: ['work'] });
       toast.success(
@@ -525,7 +535,40 @@ export default function SettingsPage() {
     },
   });
 
+  const toggleManagerLiveTimelineMutation = useMutation({
+    mutationFn: async (enabled: boolean) => {
+      const res = await api.put('/agency', { managerLiveTimelineEnabled: enabled });
+      return res.data;
+    },
+    onSuccess: (res, enabled) => {
+      const updated = res?.data ?? res;
+      if (updated) {
+        queryClient.setQueryData(['agency'], updated);
+      }
+      queryClient.setQueryData(
+        ['agency', 'features'],
+        (prev: Record<string, boolean> | undefined) => ({
+          ...(prev || {}),
+          managerLiveTimelineEnabled: enabled,
+        })
+      );
+      queryClient.invalidateQueries({ queryKey: ['agency'] });
+      toast.success(
+        enabled
+          ? 'Manager Live Timeline turned ON'
+          : 'Manager Live Timeline turned OFF'
+      );
+    },
+    onError: (error) => {
+      toast.error(
+        getErrorMessage(error, 'Failed to update Manager Live Timeline setting')
+      );
+    },
+  });
+
   const agency = agencyQuery.data;
+  const isManagerUser = isManager(user?.role);
+  const [showClientBadge, setShowClientBadge] = useManagerClientBadge(isManagerUser);
   const canUseTrash = canDeletePlans(user?.role);
   const canPurgeTrash = canPermanentDelete(user?.role);
 
@@ -875,6 +918,27 @@ export default function SettingsPage() {
                   </form>
                 </CardContent>
               </Card>
+
+              {isManagerUser && (
+                <Card className="border-[#e1e6dc] shadow-xs">
+                  <CardHeader>
+                    <CardTitle className="text-lg">Workspace Preferences</CardTitle>
+                    <CardDescription>
+                      Customize how client badges appear on your Content Plans, Task Approvals, and Workspace cards.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-xs text-[#546359]">
+                      When turned <strong>ON</strong>, the client name badge will also appear alongside uploaded client logos.
+                    </p>
+                    <ManagerClientBadgeToggle
+                      checked={showClientBadge}
+                      onCheckedChange={setShowClientBadge}
+                      id="settings-manager-client-badge-toggle"
+                    />
+                  </CardContent>
+                </Card>
+              )}
             </>
           )}
         </TabsContent>
@@ -1367,6 +1431,61 @@ export default function SettingsPage() {
                     className={cn(
                       'inline-block h-5 w-5 transform rounded-full bg-[#fefffb] shadow-sm transition-transform',
                       agency?.taskApprovalEnabled ? 'translate-x-5' : 'translate-x-0.5'
+                    )}
+                  />
+                </button>
+              </CardContent>
+            </Card>
+          )}
+
+          {canEditAgency && !agencyQuery.isLoading && !agencyQuery.isError && (
+            <Card className="border-[#e1e6dc] shadow-xs">
+              <CardHeader>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <CardTitle className="text-base">
+                      Manager Live Timeline Visibility
+                    </CardTitle>
+                    <CardDescription>
+                      Allow Managers to view the Live Timeline section (live designer/editor timers &amp; activity) on their Work Monitoring page.
+                    </CardDescription>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'rounded-full px-2.5 py-0.5 text-xs font-semibold',
+                      agency?.managerLiveTimelineEnabled
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        : 'border-[#e1e6dc] bg-slate-100 text-[#546359]'
+                    )}
+                  >
+                    {agency?.managerLiveTimelineEnabled ? 'ON' : 'OFF'}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-[#546359]">
+                  When turned <strong>OFF</strong>, Managers cannot see the Live Timeline section. Turn <strong>ON</strong> so Managers can monitor live timers &amp; activity for their assigned designers/editors.
+                </p>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(agency?.managerLiveTimelineEnabled)}
+                  disabled={toggleManagerLiveTimelineMutation.isPending}
+                  onClick={() =>
+                    toggleManagerLiveTimelineMutation.mutate(
+                      !Boolean(agency?.managerLiveTimelineEnabled)
+                    )
+                  }
+                  className={cn(
+                    'relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/30 disabled:opacity-50',
+                    agency?.managerLiveTimelineEnabled ? 'bg-emerald-600' : 'bg-slate-300'
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'inline-block h-5 w-5 transform rounded-full bg-[#fefffb] shadow-sm transition-transform',
+                      agency?.managerLiveTimelineEnabled ? 'translate-x-5' : 'translate-x-0.5'
                     )}
                   />
                 </button>

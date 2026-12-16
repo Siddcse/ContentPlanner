@@ -19,9 +19,14 @@ import {
   Briefcase,
   CalendarDays,
   ClipboardCheck,
+  Clock,
+  Pause,
   Search,
+  Square,
 } from 'lucide-react';
 import { workApi } from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
+import { AggregateLiveTimer, LiveTimer } from '@/components/timeline/LiveTimer';
 import type {
   Client,
   ContentImportBatch,
@@ -33,10 +38,7 @@ import { extractErrorMessage } from '@/components/posts/postHelpers';
 import { useAgencyFeatures } from '@/hooks/useAgencyFeatures';
 import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
 import { PostsDateFilter } from '@/components/posts/PostsDateFilter';
-import {
-  ManagerClientBadgeToggle,
-  useManagerClientBadge,
-} from '@/components/clients/ClientLogo';
+import { useManagerClientBadge } from '@/components/clients/ClientLogo';
 import {
   WorkspaceTaskCard,
   type WorkspaceTaskItem,
@@ -132,8 +134,10 @@ function formatDateTimeSafe(dateStr?: string | null) {
 
 export function ManagerWorkspaceView() {
   const queryClient = useQueryClient();
+  const currentUser = useAuthStore((state) => state.user);
   const { taskApprovalEnabled } = useAgencyFeatures();
-  const [showClientBadge, setShowClientBadge] = useManagerClientBadge(true);
+  const [showClientBadge] = useManagerClientBadge(true);
+  const [scopeFilter, setScopeFilter] = useState<'all' | 'mine'>('all');
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
 
   const [dateFilterOpen, setDateFilterOpen] = useState(false);
@@ -313,6 +317,27 @@ export function ManagerWorkspaceView() {
     onError: (err) => toast.error(extractErrorMessage(err, 'Review failed')),
   });
 
+  const timerMutation = useMutation({
+    mutationFn: ({
+      postId,
+      action,
+    }: {
+      postId: string;
+      action: 'start' | 'pause' | 'resume' | 'stop';
+    }) => workApi.controlTimer(postId, action),
+    onSuccess: (_res, vars) => {
+      const msgMap: Record<'start' | 'pause' | 'resume' | 'stop', string> = {
+        start: 'Work timer started',
+        pause: 'Work timer paused',
+        resume: 'Work timer resumed',
+        stop: 'Work timer stopped',
+      };
+      toast.success(msgMap[vars.action]);
+      queryClient.invalidateQueries({ queryKey: ['work'] });
+    },
+    onError: (err) => toast.error(extractErrorMessage(err, 'Failed to control timer')),
+  });
+
   const data = workspaceQuery.data?.data;
   const companyStats: CompanyStatItem[] = data?.companyStats ?? [];
   const tasks: PlannerTask[] = data?.tasks ?? [];
@@ -337,8 +362,27 @@ export function ManagerWorkspaceView() {
     [companyStats]
   );
 
+  const activeTimerTask = useMemo(
+    () =>
+      tasks.find(
+        (t) =>
+          Boolean(t.activeSessionStart) &&
+          (t.activeTimerUserId === currentUser?._id ||
+            t.assignedTo?._id === currentUser?._id)
+      ),
+    [tasks, currentUser?._id]
+  );
+
+  const totalBaseSeconds = useMemo(
+    () =>
+      tasks
+        .filter((t) => t.assignedTo?._id === currentUser?._id)
+        .reduce((sum, t) => sum + (t.totalWorkSeconds || 0), 0),
+    [tasks, currentUser?._id]
+  );
+
   const filteredTasks = useMemo(() => {
-    const list =
+    let list =
       clientFilter === 'all'
         ? tasks
         : tasks.filter((t) => {
@@ -346,12 +390,16 @@ export function ManagerWorkspaceView() {
             return clId === clientFilter;
           });
 
+    if (scopeFilter === 'mine' && currentUser?._id) {
+      list = list.filter((t) => t.assignedTo?._id === currentUser._id);
+    }
+
     return [...list].sort((a, b) => {
       const ta = new Date(a.deadline || a.scheduledDate || 0).getTime();
       const tb = new Date(b.deadline || b.scheduledDate || 0).getTime();
       return ta - tb;
     });
-  }, [tasks, clientFilter]);
+  }, [tasks, clientFilter, scopeFilter, currentUser?._id]);
 
   const toggleExpandCard = (id: string) => {
     setExpandedCards((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -428,11 +476,91 @@ export function ManagerWorkspaceView() {
     </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <ManagerClientBadgeToggle
-            checked={showClientBadge}
-            onCheckedChange={setShowClientBadge}
-            id="manager-workspace-client-badge-toggle"
-          />
+          {activeTimerTask && (
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/90 px-2.5 py-1.5 text-xs">
+              <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-emerald-500" />
+              <div className="min-w-0">
+                <p className="max-w-[140px] truncate font-semibold text-emerald-900">
+                  {activeTimerTask.title}
+                </p>
+              </div>
+              <LiveTimer
+                baseSeconds={activeTimerTask.totalWorkSeconds || 0}
+                activeSessionStart={activeTimerTask.activeSessionStart}
+                variant="compact"
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={timerMutation.isPending}
+                onClick={() =>
+                  timerMutation.mutate({
+                    postId: activeTimerTask._id,
+                    action: 'pause',
+                  })
+                }
+                title="Pause my timer"
+                className="h-6 px-1.5 text-[11px] text-amber-700 hover:bg-amber-50"
+              >
+                <Pause className="h-3 w-3" />
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={timerMutation.isPending}
+                onClick={() =>
+                  timerMutation.mutate({
+                    postId: activeTimerTask._id,
+                    action: 'stop',
+                  })
+                }
+                title="Stop my timer"
+                className="h-6 px-1.5 text-[11px] text-rose-700 hover:bg-rose-50"
+              >
+                <Square className="h-3 w-3" />
+              </Button>
+            </div>
+          )}
+          <div className="flex items-center gap-1.5 rounded-xl border border-[#e1e6dc] bg-[#fefffb] px-2.5 py-1.5 text-xs">
+            <Clock className="h-3.5 w-3.5 text-[#244530]" />
+            <span className="text-[11px] text-[#546359]">My Tracked:</span>
+            <span className="font-bold text-[#1d2d22]">
+              <AggregateLiveTimer
+                totalBaseSeconds={totalBaseSeconds}
+                activeSessionStarts={
+                  activeTimerTask?.activeSessionStart
+                    ? [activeTimerTask.activeSessionStart]
+                    : []
+                }
+              />
+            </span>
+          </div>
+          <div className="inline-flex rounded-lg border border-[#e1e6dc] bg-slate-100 p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setScopeFilter('all')}
+              className={`rounded-md px-2.5 py-1 font-medium transition ${
+                scopeFilter === 'all'
+                  ? 'bg-[#fefffb] text-[#1d2d22] shadow-xs'
+                  : 'text-[#546359] hover:text-[#1d2d22]'
+              }`}
+            >
+              All Team
+            </button>
+            <button
+              type="button"
+              onClick={() => setScopeFilter('mine')}
+              className={`rounded-md px-2.5 py-1 font-medium transition ${
+                scopeFilter === 'mine'
+                  ? 'bg-[#fefffb] text-[#1d2d22] shadow-xs'
+                  : 'text-[#546359] hover:text-[#1d2d22]'
+              }`}
+            >
+              My Tasks
+            </button>
+          </div>
           {taskApprovalEnabled && (
             <Link href="/task-approvals">
               <Button variant="outline" size="sm" className="gap-1.5">
@@ -630,6 +758,10 @@ export function ManagerWorkspaceView() {
               canReview={taskApprovalEnabled}
               isReviewPending={reviewMutation.isPending}
               isStatusPending={stageMutation.isPending}
+              isTimerPending={timerMutation.isPending}
+              onTimerAction={(action) =>
+                timerMutation.mutate({ postId: task._id, action })
+              }
               onStageChange={(stage) =>
                 stageMutation.mutate({ postId: task._id, stage })
               }

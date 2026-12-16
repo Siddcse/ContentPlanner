@@ -15,10 +15,13 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   X,
+  Activity,
   Briefcase,
+  Building2,
   ClipboardCheck,
   CheckSquare,
   PenSquare,
+  TrendingUp,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { UserRole } from '@/types';
@@ -54,6 +57,24 @@ const DEFAULT_NAV_ITEMS: SidebarNavItem[] = [
     label: 'Work Monitoring',
     href: '/monitoring',
     icon: ClipboardCheck,
+    roles: ['super_admin', 'agency_admin', 'manager'],
+  },
+  {
+    label: 'Client-wise Progress',
+    href: '/client-progress',
+    icon: Building2,
+    roles: ['super_admin', 'agency_admin'],
+  },
+  {
+    label: 'Employees Progression',
+    href: '/employee-progress',
+    icon: TrendingUp,
+    roles: ['super_admin', 'agency_admin'],
+  },
+  {
+    label: 'Live Timeline',
+    href: '/live-timeline',
+    icon: Activity,
     roles: ['super_admin', 'agency_admin', 'manager'],
   },
   {
@@ -94,6 +115,9 @@ const NAV_GROUP_BY_HREF: Record<string, string> = {
   '/dashboard': 'Overview',
   '/workspace': 'Overview',
   '/monitoring': 'Overview',
+  '/client-progress': 'Overview',
+  '/employee-progress': 'Overview',
+  '/live-timeline': 'Overview',
   '/task-approvals': 'Overview',
   '/clients': 'Overview',
   '/client-dashboard': 'Overview',
@@ -134,7 +158,7 @@ export function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const currentUser = useAuthStore((state) => state.user);
-  const { taskApprovalEnabled } = useAgencyFeatures();
+  const { taskApprovalEnabled, managerLiveTimelineEnabled } = useAgencyFeatures();
   const [internalCollapsed, setInternalCollapsed] = useState(false);
 
   const isCollapsed =
@@ -169,10 +193,17 @@ export function Sidebar({
         if (item.href === '/task-approvals' && !taskApprovalEnabled) {
           return false;
         }
+        if (
+          item.href === '/live-timeline' &&
+          userRole === 'manager' &&
+          !managerLiveTimelineEnabled
+        ) {
+          return false;
+        }
         if (!item.roles) return true;
         return item.roles.includes(userRole);
       }),
-    [items, userRole, taskApprovalEnabled]
+    [items, userRole, taskApprovalEnabled, managerLiveTimelineEnabled]
   );
 
   const groupedItems = useMemo(() => {

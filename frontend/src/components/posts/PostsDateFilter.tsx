@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Calendar as CalendarIcon, Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Calendar as CalendarIcon, Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
 import { Button } from '@/components/ui/button';
@@ -246,10 +246,25 @@ export function PostsDateFilter({
       <PopoverTrigger
         type="button"
         aria-label="Filter by date, week, month, or custom range"
-        className="inline-flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-[#e1e6dc] bg-[#fefffb] px-3 text-sm text-slate-700 shadow-2xs transition-colors hover:bg-[#f7f9f3] focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+        className={cn(
+          'inline-flex h-9 w-auto min-w-[168px] items-center justify-between gap-2.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold shadow-2xs transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#244530]/20',
+          open || isCustomActive || Boolean(dateRangeFilter.period)
+            ? 'border-[#244530]/40 bg-[#e7f0e3]/65 text-[#1d2d22]'
+            : 'border-[#d5ded1] bg-[#fefffb] text-[#1d2d22] hover:border-[#244530]/35 hover:bg-[#f7f9f3]'
+        )}
       >
-        <span className="truncate">{triggerLabel}</span>
-        <CalendarIcon className="h-4 w-4 shrink-0 text-[#546359]" />
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#e7f0e3] text-[#244530]">
+            <CalendarIcon className="h-3.5 w-3.5" />
+          </span>
+          <span className="truncate">{triggerLabel}</span>
+        </span>
+        <ChevronDown
+          className={cn(
+            'h-3.5 w-3.5 shrink-0 text-[#546359] transition-transform duration-150',
+            open && 'rotate-180'
+          )}
+        />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-auto min-w-[240px] p-2">
         {!showCustom ? (

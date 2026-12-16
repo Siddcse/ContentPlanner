@@ -73,6 +73,7 @@ export interface Agency {
   subscriptionPlan: SubscriptionPlan;
   status: 'active' | 'inactive' | 'suspended';
   taskApprovalEnabled?: boolean;
+  managerLiveTimelineEnabled?: boolean;
   createdAt: string;
 }
 

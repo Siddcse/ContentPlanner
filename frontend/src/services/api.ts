@@ -343,6 +343,7 @@ export const agencyApi = {
     address?: string;
     logo?: string;
     taskApprovalEnabled?: boolean;
+    managerLiveTimelineEnabled?: boolean;
   }) => {
     const res = await api.put('/agency', data);
     return res.data;

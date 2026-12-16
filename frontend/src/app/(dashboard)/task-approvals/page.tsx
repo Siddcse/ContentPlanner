@@ -22,10 +22,7 @@ import { workApi } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { useAgencyFeatures } from '@/hooks/useAgencyFeatures';
 import { isManager } from '@/utils/permissions';
-import {
-  ManagerClientBadgeToggle,
-  useManagerClientBadge,
-} from '@/components/clients/ClientLogo';
+import { useManagerClientBadge } from '@/components/clients/ClientLogo';
 import type { Client, User } from '@/types';
 import { extractErrorMessage } from '@/components/posts/postHelpers';
 import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
@@ -51,7 +48,7 @@ export default function TaskApprovalsPage() {
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
   const isManagerUser = isManager(user?.role);
-  const [showClientBadge, setShowClientBadge] = useManagerClientBadge(isManagerUser);
+  const [showClientBadge] = useManagerClientBadge(isManagerUser);
   const { taskApprovalEnabled, isLoading: isFeaturesLoading } = useAgencyFeatures();
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
 
@@ -318,13 +315,6 @@ export default function TaskApprovalsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {isManagerUser && (
-            <ManagerClientBadgeToggle
-              checked={showClientBadge}
-              onCheckedChange={setShowClientBadge}
-              id="manager-approvals-client-badge-toggle"
-            />
-          )}
           <Link href="/workspace">
             <Button variant="outline" size="sm" className="gap-1.5">
               <ArrowLeft className="h-4 w-4" />

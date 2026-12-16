@@ -41,7 +41,6 @@ import { useAuthStore } from '@/store/authStore';
 import { ImportHtmlDialog } from '@/components/imports/ImportHtmlDialog';
 import { ContentCalendar } from '@/components/calendar/ContentCalendar';
 import {
-  ManagerClientBadgeToggle,
   UploadedClientLogo,
   useFailedMediaUrls,
   useManagerClientBadge,
@@ -255,7 +254,7 @@ export default function PostsPage() {
   const { getValidUrl, markFailed } = useFailedMediaUrls();
   const currentUser = useAuthStore((state) => state.user);
   const isManagerUser = isManager(currentUser?.role);
-  const [showClientBadge, setShowClientBadge] = useManagerClientBadge(isManagerUser);
+  const [showClientBadge] = useManagerClientBadge(isManagerUser);
   const isAdmin = canImportHtml(currentUser?.role);
   const canDelete = canDeletePlans(currentUser?.role);
   const canPermDelete = canPermanentDelete(currentUser?.role);
@@ -667,13 +666,6 @@ export default function PostsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {isManagerUser && displayTab === 'plans' && (
-            <ManagerClientBadgeToggle
-              checked={showClientBadge}
-              onCheckedChange={setShowClientBadge}
-              id="manager-planner-client-badge-toggle"
-            />
-          )}
           <div className="inline-flex rounded-lg border border-[#e1e6dc] bg-[#edf2e8] p-0.5">
             <button
               type="button"

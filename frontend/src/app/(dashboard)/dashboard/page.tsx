@@ -55,6 +55,7 @@ import {
 import { QuickActions } from '@/components/dashboard/QuickActions';
 import { StatCard } from '@/components/dashboard/StatCard';
 import { UpcomingPosts } from '@/components/dashboard/UpcomingPosts';
+import { AdminDashboardView } from '@/components/dashboard/AdminDashboardView';
 import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
 import { PostsDateFilter } from '@/components/posts/PostsDateFilter';
 import { Progress } from '@/components/ui/progress';
@@ -62,7 +63,7 @@ import { postsApi, reportsApi, workApi } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import type { Client, PostWithDetails, User } from '@/types';
 import { POST_STATUSES, STATUS_COLORS } from '@/utils/constants';
-import { getRoleLabel, isManagement, isManager } from '@/utils/permissions';
+import { getRoleLabel, isAdmin, isManagement, isManager } from '@/utils/permissions';
 import { cn } from '@/utils/cn';
 
 type PopulatedPost = Omit<PostWithDetails, 'clientId'> & {
@@ -116,6 +117,16 @@ function formatRelativeTime(dateStr?: string): string {
 }
 
 export default function AgencyDashboardPage() {
+  const user = useAuthStore((state) => state.user);
+
+  if (isAdmin(user?.role)) {
+    return <AdminDashboardView />;
+  }
+
+  return <StandardDashboardView />;
+}
+
+function StandardDashboardView() {
   const user = useAuthStore((state) => state.user);
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
 

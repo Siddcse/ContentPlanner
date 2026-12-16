@@ -44,6 +44,10 @@ const AgencySchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    managerLiveTimelineEnabled: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );

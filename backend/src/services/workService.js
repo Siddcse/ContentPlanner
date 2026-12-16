@@ -1189,6 +1189,32 @@ const getAdminMonitoring = async (agencyId, query = {}, requestingUser = null) =
     };
   });
 
+  const managerStats = employees
+    .filter((emp) => emp.role === ROLES.MANAGER)
+    .map((mgr) => {
+      const mgrId = mgr._id.toString();
+      const mgrClientIds = new Set(
+        clients
+          .filter((cl) => (cl.assignedMembers || []).some((m) => String(m) === mgrId))
+          .map((cl) => cl._id.toString())
+      );
+      const mgrTasks = enrichedAll.filter(
+        (p) => p.clientId && mgrClientIds.has(String(p.clientId._id || p.clientId))
+      );
+      return {
+        manager: mgr,
+        clientsCount: mgrClientIds.size,
+        total: mgrTasks.length,
+        pending: mgrTasks.filter((t) => t.workStatus === 'pending').length,
+        inProgress: mgrTasks.filter((t) => t.workStatus === 'in_progress').length,
+        submitted: mgrTasks.filter((t) => t.workStatus === 'submitted').length,
+        approved: mgrTasks.filter((t) => t.workStatus === 'approved').length,
+        changesRequested: mgrTasks.filter((t) => t.workStatus === 'changes_requested').length,
+        rejected: mgrTasks.filter((t) => t.workStatus === 'rejected').length,
+        overdue: mgrTasks.filter((t) => t.isOverdue).length,
+      };
+    });
+
   const companyStats = clients.map((cl) => {
     const clId = cl._id.toString();
     const clTasks = enrichedAll.filter(
@@ -1238,7 +1264,14 @@ const getAdminMonitoring = async (agencyId, query = {}, requestingUser = null) =
   return {
     summary,
     employeeStats,
+    managerStats,
     companyStats,
+    clients: clients.map((c) => ({
+      _id: c._id,
+      name: c.name,
+      companyName: c.companyName,
+      assignedMembers: (c.assignedMembers || []).map((id) => String(id)),
+    })),
     tasks: filteredTasks,
     onlineUserIds: getOnlineUserIds(agencyId),
   };
