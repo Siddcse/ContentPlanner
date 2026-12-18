@@ -1,12 +1,14 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, parseISO } from 'date-fns';
 import {
   Activity,
   Clock,
   Filter,
+  Lock,
   Pause,
   Radio,
   Search,
@@ -19,7 +21,7 @@ import toast from 'react-hot-toast';
 import { workApi } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { useAgencyFeatures } from '@/hooks/useAgencyFeatures';
-import { isManager } from '@/utils/permissions';
+import { isAdmin, isManager } from '@/utils/permissions';
 import { ManagerLiveTimelineSection } from '@/components/monitoring/ManagerLiveTimelineSection';
 import type { Client, Post, User, WorkActivity } from '@/types';
 import { formatDurationHMS } from '@/utils/timerHelpers';
@@ -91,11 +93,38 @@ function formatDateTimeSafe(dateStr?: string | null) {
 }
 
 export default function LiveTimelinePage() {
+  const router = useRouter();
   const currentUser = useAuthStore((state) => state.user);
   const { managerLiveTimelineEnabled, isLoading: isFeaturesLoading } =
     useAgencyFeatures();
 
-  if (isManager(currentUser?.role)) {
+  const canAccess = isAdmin(currentUser?.role) || isManager(currentUser?.role);
+
+  useEffect(() => {
+    if (currentUser && !canAccess) {
+      router.replace('/dashboard');
+    }
+  }, [currentUser, canAccess, router]);
+
+  if (!currentUser) {
+    return <Skeleton className="h-48 w-full" />;
+  }
+
+  if (!canAccess) {
+    return (
+      <Card className="border-[#e1e6dc] bg-[#fefffb]">
+        <CardContent className="flex flex-col items-center justify-center gap-2 py-12 text-center">
+          <Lock className="h-6 w-6 text-[#546359]" />
+          <p className="text-sm font-semibold text-[#1d2d22]">Access Restricted</p>
+          <p className="text-xs text-[#546359]">
+            You do not have permission to view Live Timeline. Redirecting to Dashboard...
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (isManager(currentUser.role)) {
     if (isFeaturesLoading) {
       return <Skeleton className="h-48 w-full" />;
     }
