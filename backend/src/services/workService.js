@@ -2107,7 +2107,10 @@ const getTasksDirectory = async (user, query = {}) => {
  * Paginated, role-scoped Timesheet Logs aggregated from Post.workSessions.
  */
 const getTimesheetLogs = async (user, query = {}) => {
-  const agencyId = new mongoose.Types.ObjectId(user.agencyId);
+  const rawAgencyId = user.agencyId?._id || user.agencyId;
+  const rawUserId = user._id?._id || user._id;
+  const agencyId = new mongoose.Types.ObjectId(String(rawAgencyId));
+  const currentUserId = new mongoose.Types.ObjectId(String(rawUserId));
   const scope = await resolveScopedWorkAccess(user);
   const now = new Date();
 
@@ -2119,11 +2122,14 @@ const getTimesheetLogs = async (user, query = {}) => {
   if (scope.manager) {
     postMatch.$or = [
       { clientId: { $in: scope.allowedClientIds } },
-      { assignedTo: new mongoose.Types.ObjectId(user._id) },
-      { 'workSessions.employeeId': new mongoose.Types.ObjectId(user._id) },
+      { assignedTo: currentUserId },
+      { 'workSessions.employeeId': currentUserId },
     ];
   } else if (!scope.admin) {
-    postMatch['workSessions.employeeId'] = new mongoose.Types.ObjectId(user._id);
+    postMatch.$or = [
+      { 'workSessions.employeeId': currentUserId },
+      { assignedTo: currentUserId },
+    ];
   }
 
   if (query.clientId && query.clientId !== 'all' && mongoose.isValidObjectId(query.clientId)) {
@@ -2132,7 +2138,10 @@ const getTimesheetLogs = async (user, query = {}) => {
 
   const sessionMatch = {};
   if (!scope.admin && !scope.manager) {
-    sessionMatch['workSessions.employeeId'] = new mongoose.Types.ObjectId(user._id);
+    sessionMatch.$or = [
+      { 'workSessions.employeeId': currentUserId },
+      { assignedTo: currentUserId },
+    ];
   } else if (query.employeeId && query.employeeId !== 'all' && mongoose.isValidObjectId(query.employeeId)) {
     sessionMatch['workSessions.employeeId'] = new mongoose.Types.ObjectId(query.employeeId);
   }

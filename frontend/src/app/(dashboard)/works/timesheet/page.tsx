@@ -408,6 +408,13 @@ export default function WorksTimesheetPage() {
         <CardContent className="space-y-3 text-xs">
           {timesheetQuery.isLoading ? (
             <Skeleton className="h-64 w-full" />
+          ) : timesheetQuery.isError ? (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-6 text-center text-sm text-rose-700">
+              Failed to load timesheet logs.{' '}
+              {(timesheetQuery.error as { response?: { data?: { message?: string } } })
+                ?.response?.data?.message ||
+                'Please check that the backend server is up to date.'}
+            </div>
           ) : logs.length === 0 ? (
             <p className="py-12 text-center text-sm text-[#546359]">
               No work session logs found for the selected filters.
