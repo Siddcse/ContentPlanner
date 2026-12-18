@@ -630,14 +630,13 @@ export default function WorksTasksPage() {
                                   )}
                                 </Button>
                               )}
-                              {task.clientId?._id && (
-                                <Link
-                                  href={`/workspace/clients/${task.clientId._id}`}
-                                  className="inline-flex h-7 items-center rounded-md border border-[#e1e6dc] bg-[#f7f9f3] px-2 text-[11px] font-medium text-[#1d2d22] hover:bg-[#e7f0e3]"
-                                >
-                                  <ExternalLink className="h-3 w-3" />
-                                </Link>
-                              )}
+                              <Link
+                                href={`/posts/${task._id}`}
+                                title="Open task details"
+                                className="inline-flex h-7 items-center rounded-md border border-[#e1e6dc] bg-[#f7f9f3] px-2 text-[11px] font-medium text-[#1d2d22] hover:bg-[#e7f0e3]"
+                              >
+                                <ExternalLink className="h-3 w-3" />
+                              </Link>
                             </div>
                           </td>
                         </tr>
