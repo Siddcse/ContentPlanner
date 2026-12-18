@@ -341,12 +341,20 @@ export function ClientFormDialog({
   const namePreview = watch('companyName') || watch('name') || client?.companyName || client?.name;
 
   const invalidateClientQueries = async (targetId?: string) => {
-    await queryClient.invalidateQueries({ queryKey: ['clients'] });
-    if (targetId) {
-      await queryClient.invalidateQueries({ queryKey: ['client', targetId] });
-    }
-    await queryClient.invalidateQueries({ queryKey: ['work'] });
-    await queryClient.invalidateQueries({ queryKey: ['posts'] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['clients'] }),
+      ...(targetId
+        ? [queryClient.invalidateQueries({ queryKey: ['client', targetId] })]
+        : []),
+      queryClient.invalidateQueries({ queryKey: ['work'] }),
+      queryClient.invalidateQueries({ queryKey: ['posts'] }),
+      queryClient.invalidateQueries({ queryKey: ['approvals'] }),
+      queryClient.invalidateQueries({ queryKey: ['reports'] }),
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      queryClient.invalidateQueries({ queryKey: ['imports'] }),
+      queryClient.invalidateQueries({ queryKey: ['content-plans'] }),
+      queryClient.invalidateQueries({ queryKey: ['calendar'] }),
+    ]);
   };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -462,7 +470,9 @@ export function ClientFormDialog({
 
     const payload: Record<string, unknown> = {
       name: values.name.trim(),
-      companyName: values.companyName?.trim() || undefined,
+      companyName: isEditing
+        ? (values.companyName?.trim() ?? '')
+        : values.companyName?.trim() || undefined,
       email: values.email.trim().toLowerCase(),
       phone: values.phone?.trim() || undefined,
       industry: values.industry || undefined,
@@ -641,6 +651,9 @@ export function ClientFormDialog({
                 className="h-10 border-[#e1e6dc] focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
                 {...register('companyName')}
               />
+              <p className="text-[11px] text-[#546359]">
+                Displayed across posts, calendar, and timelines when set (overrides Client Name).
+              </p>
             </div>
 
             <div className="space-y-1.5">

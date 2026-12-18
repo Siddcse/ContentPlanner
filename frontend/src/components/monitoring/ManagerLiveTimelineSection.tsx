@@ -20,6 +20,7 @@ import { useAuthStore } from '@/store/authStore';
 import type { Client, Post, User, WorkActivity } from '@/types';
 import { formatDurationHMS } from '@/utils/timerHelpers';
 import { LiveTimer } from '@/components/timeline/LiveTimer';
+import { WorkActivityTimelineCard } from '@/components/monitoring/WorkActivityTimelineCard';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { resolveAvatarUrl } from '@/lib/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -582,143 +583,33 @@ export function ManagerLiveTimelineSection() {
       </Card>
 
       {/* Real-Time Activity Timeline Feed */}
-      <Card className="border-[#e1e6dc] bg-[#fefffb]">
-        <CardHeader className="space-y-3 pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-bold">
-              <Activity className="h-4 w-4 text-emerald-600" />
-              Team Activity Timeline
-            </CardTitle>
-            {hasActiveFeedFilters && (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setFeedEmployeeId('all');
-                  setFeedClientId('all');
-                  setFeedAction('all');
-                }}
-                className="h-7 text-xs text-[#546359]"
-              >
-                <X className="mr-1 h-3 w-3" />
-                Clear filters
-              </Button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={feedEmployeeId}
-              onChange={(e) => setFeedEmployeeId(e.target.value)}
-              aria-label="Filter feed by designer"
-              className="h-8 rounded-md border border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#1d2d22] focus:outline-none focus:ring-1 focus:ring-[#244530]"
-            >
-              <option value="all">All Designers / Editors</option>
-              {designerRows.map((row) => (
-                <option key={row.employee._id} value={row.employee._id}>
-                  {row.employee.name}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={feedClientId}
-              onChange={(e) => setFeedClientId(e.target.value)}
-              aria-label="Filter feed by client"
-              className="h-8 rounded-md border border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#1d2d22] focus:outline-none focus:ring-1 focus:ring-[#244530]"
-            >
-              <option value="all">All Clients</option>
-              {clients.map((cl) => (
-                <option key={cl._id} value={cl._id}>
-                  {cl.companyName || cl.name}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={feedAction}
-              onChange={(e) => setFeedAction(e.target.value)}
-              aria-label="Filter feed by action"
-              className="h-8 rounded-md border border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#1d2d22] focus:outline-none focus:ring-1 focus:ring-[#244530]"
-            >
-              {FEED_ACTION_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </CardHeader>
-
-        <CardContent className="space-y-2 text-xs">
-          {liveFeedQuery.isLoading ? (
-            <Skeleton className="h-40 w-full" />
-          ) : liveFeed.length === 0 ? (
-            <p className="py-6 text-center text-[#546359]">
-              No activity recorded for the selected filters.
-            </p>
-          ) : (
-            liveFeed.map((act) => {
-              const actorName =
-                typeof act.actorId === 'object' ? act.actorId?.name : 'Team Member';
-              const postTitle =
-                typeof act.postId === 'object' ? act.postId?.title : 'Task';
-              const clientName =
-                typeof act.clientId === 'object'
-                  ? act.clientId?.companyName || act.clientId?.name
-                  : '';
-              const totalWorkSeconds = act.metadata?.totalWorkSeconds;
-              const isTimerEvent = act.action.startsWith('work_');
-
-              return (
-                <div
-                  key={act._id}
-                  className="flex flex-col gap-1.5 rounded-lg border border-[#e1e6dc] p-2.5 sm:flex-row sm:items-start sm:justify-between"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge
-                        variant="outline"
-                        className={
-                          isTimerEvent
-                            ? 'border-emerald-200 bg-emerald-50 capitalize text-emerald-700'
-                            : 'capitalize'
-                        }
-                      >
-                        {act.action.replace(/_/g, ' ')}
-                      </Badge>
-                      <span className="font-semibold text-[#1d2d22]">
-                        {actorName}
-                      </span>
-                      <span className="text-[#546359]">on</span>
-                      <span className="font-semibold text-[#244530]">
-                        {postTitle}
-                      </span>
-                      {clientName && (
-                        <span className="text-slate-400">({clientName})</span>
-                      )}
-                      {typeof totalWorkSeconds === 'number' &&
-                        totalWorkSeconds > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded bg-[#f7f9f3] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#244530] ring-1 ring-[#e1e6dc]">
-                            <Clock className="h-2.5 w-2.5" />
-                            {formatDurationHMS(totalWorkSeconds)}
-                          </span>
-                        )}
-                    </div>
-                    {act.comment && (
-                      <p className="text-[#546359]">{act.comment}</p>
-                    )}
-                  </div>
-                  <span className="shrink-0 text-slate-400">
-                    {formatDateTimeSafe(act.createdAt)}
-                  </span>
-                </div>
-              );
-            })
-          )}
-        </CardContent>
-      </Card>
+      <WorkActivityTimelineCard
+        title="Team Activity Timeline"
+        activities={liveFeed}
+        isLoading={liveFeedQuery.isLoading}
+        memberOptions={designerRows.map((row) => ({
+          id: row.employee._id,
+          label: row.employee.name,
+        }))}
+        allMembersLabel="All Designers / Editors"
+        clientOptions={clients.map((cl) => ({
+          id: cl._id,
+          label: cl.companyName || cl.name,
+        }))}
+        feedEmployeeId={feedEmployeeId}
+        onFeedEmployeeChange={setFeedEmployeeId}
+        feedClientId={feedClientId}
+        onFeedClientChange={setFeedClientId}
+        feedAction={feedAction}
+        onFeedActionChange={setFeedAction}
+        onClearFilters={() => {
+          setFeedEmployeeId('all');
+          setFeedClientId('all');
+          setFeedAction('all');
+        }}
+        showActorRole={false}
+        defaultPageSize={10}
+      />
     </div>
   );
 }
