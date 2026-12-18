@@ -744,10 +744,6 @@ function AdminLiveTimelinePage() {
                               >
                                 Manager
                               </Badge>
-                              <span className="text-[11px] text-[#546359]">
-                                · {m.connectivity.clients.length} client
-                                {m.connectivity.clients.length === 1 ? '' : 's'}
-                              </span>
                             </div>
                           ) : m.focusedManagers.length > 0 ? (
                             <div className="flex flex-wrap items-center gap-2">
