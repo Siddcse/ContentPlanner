@@ -8,6 +8,13 @@ import { formatDurationHMS } from '@/utils/timerHelpers';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export const WORK_ACTIVITY_ACTION_OPTIONS = [
@@ -141,60 +148,130 @@ export function WorkActivityTimelineCard({
                 Clear filters
               </Button>
             )}
-            <select
-              value={pageSize}
-              onChange={(e) => setPageSize(Number(e.target.value))}
-              aria-label="Logs per page"
-              className="h-7 rounded-md border border-[#e1e6dc] bg-[#f7f9f3] px-2 text-xs text-[#1d2d22] focus:outline-none focus:ring-1 focus:ring-[#244530]"
+            <Select
+              value={String(pageSize)}
+              onValueChange={(val) => {
+                if (val) setPageSize(Number(val));
+              }}
             >
-              <option value={10}>10 / page</option>
-              <option value={20}>20 / page</option>
-              <option value={50}>50 / page</option>
-            </select>
+              <SelectTrigger
+                size="sm"
+                aria-label="Logs per page"
+                className="h-7 rounded-lg border-[#e1e6dc] bg-[#f7f9f3] px-2.5 text-xs text-[#1d2d22] focus-visible:border-[#244530] focus-visible:ring-[#244530]/20"
+              >
+                <SelectValue>
+                  {`${pageSize} / page`}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent align="end" className="min-w-[110px] border-[#e1e6dc] bg-[#fefffb]">
+                <SelectItem value="10" className="text-xs text-[#1d2d22] focus:bg-[#e7f0e3] focus:text-[#244530]">
+                  10 / page
+                </SelectItem>
+                <SelectItem value="20" className="text-xs text-[#1d2d22] focus:bg-[#e7f0e3] focus:text-[#244530]">
+                  20 / page
+                </SelectItem>
+                <SelectItem value="50" className="text-xs text-[#1d2d22] focus:bg-[#e7f0e3] focus:text-[#244530]">
+                  50 / page
+                </SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <Select
             value={feedEmployeeId}
-            onChange={(e) => onFeedEmployeeChange(e.target.value)}
-            aria-label="Filter feed by member"
-            className="h-8 rounded-md border border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#1d2d22] focus:outline-none focus:ring-1 focus:ring-[#244530]"
+            onValueChange={(val) => {
+              if (val) onFeedEmployeeChange(val);
+            }}
           >
-            <option value="all">{allMembersLabel}</option>
-            {memberOptions.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              aria-label="Filter feed by member"
+              className="h-8 min-w-[165px] rounded-lg border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#1d2d22] focus-visible:border-[#244530] focus-visible:ring-[#244530]/20"
+            >
+              <SelectValue>
+                {feedEmployeeId === 'all'
+                  ? allMembersLabel
+                  : memberOptions.find((m) => m.id === feedEmployeeId)?.label ||
+                    allMembersLabel}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent align="start" className="max-h-64 border-[#e1e6dc] bg-[#fefffb]">
+              <SelectItem value="all" className="text-xs text-[#1d2d22] focus:bg-[#e7f0e3] focus:text-[#244530]">
+                {allMembersLabel}
+              </SelectItem>
+              {memberOptions.map((m) => (
+                <SelectItem
+                  key={m.id}
+                  value={m.id}
+                  className="text-xs text-[#1d2d22] focus:bg-[#e7f0e3] focus:text-[#244530]"
+                >
+                  {m.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
-          <select
+          <Select
             value={feedClientId}
-            onChange={(e) => onFeedClientChange(e.target.value)}
-            aria-label="Filter feed by client"
-            className="h-8 rounded-md border border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#1d2d22] focus:outline-none focus:ring-1 focus:ring-[#244530]"
+            onValueChange={(val) => {
+              if (val) onFeedClientChange(val);
+            }}
           >
-            <option value="all">All Clients</option>
-            {clientOptions.map((cl) => (
-              <option key={cl.id} value={cl.id}>
-                {cl.label}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              aria-label="Filter feed by client"
+              className="h-8 min-w-[155px] rounded-lg border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#1d2d22] focus-visible:border-[#244530] focus-visible:ring-[#244530]/20"
+            >
+              <SelectValue>
+                {feedClientId === 'all'
+                  ? 'All Clients'
+                  : clientOptions.find((cl) => cl.id === feedClientId)?.label ||
+                    'All Clients'}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent align="start" className="max-h-64 border-[#e1e6dc] bg-[#fefffb]">
+              <SelectItem value="all" className="text-xs text-[#1d2d22] focus:bg-[#e7f0e3] focus:text-[#244530]">
+                All Clients
+              </SelectItem>
+              {clientOptions.map((cl) => (
+                <SelectItem
+                  key={cl.id}
+                  value={cl.id}
+                  className="text-xs text-[#1d2d22] focus:bg-[#e7f0e3] focus:text-[#244530]"
+                >
+                  {cl.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
-          <select
+          <Select
             value={feedAction}
-            onChange={(e) => onFeedActionChange(e.target.value)}
-            aria-label="Filter feed by action"
-            className="h-8 rounded-md border border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#1d2d22] focus:outline-none focus:ring-1 focus:ring-[#244530]"
+            onValueChange={(val) => {
+              if (val) onFeedActionChange(val);
+            }}
           >
-            {WORK_ACTIVITY_ACTION_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              aria-label="Filter feed by action"
+              className="h-8 min-w-[140px] rounded-lg border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#1d2d22] focus-visible:border-[#244530] focus-visible:ring-[#244530]/20"
+            >
+              <SelectValue>
+                {WORK_ACTIVITY_ACTION_OPTIONS.find((opt) => opt.value === feedAction)
+                  ?.label || 'All Actions'}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent align="start" className="border-[#e1e6dc] bg-[#fefffb]">
+              {WORK_ACTIVITY_ACTION_OPTIONS.map((opt) => (
+                <SelectItem
+                  key={opt.value}
+                  value={opt.value}
+                  className="text-xs text-[#1d2d22] focus:bg-[#e7f0e3] focus:text-[#244530]"
+                >
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </CardHeader>
 
