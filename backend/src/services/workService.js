@@ -2104,15 +2104,15 @@ const getTasksDirectory = async (user, query = {}) => {
 };
 
 /**
- * Paginated, role-scoped Timesheet Logs aggregated from Post.workSessions.
+ * Paginated, role-scoped Timesheet Logs from Post.workSessions & User.workSessions.
  */
 const getTimesheetLogs = async (user, query = {}) => {
   const rawAgencyId = user.agencyId?._id || user.agencyId;
   const rawUserId = user._id?._id || user._id;
-  const agencyId = new mongoose.Types.ObjectId(String(rawAgencyId));
-  const currentUserId = new mongoose.Types.ObjectId(String(rawUserId));
+  const agencyId = String(rawAgencyId);
+  const currentUserId = String(rawUserId);
   const scope = await resolveScopedWorkAccess(user);
-  const now = new Date();
+  const nowMs = Date.now();
 
   const postMatch = {
     agencyId,
@@ -2133,155 +2133,55 @@ const getTimesheetLogs = async (user, query = {}) => {
   }
 
   if (query.clientId && query.clientId !== 'all' && mongoose.isValidObjectId(query.clientId)) {
-    postMatch.clientId = new mongoose.Types.ObjectId(query.clientId);
+    postMatch.clientId = query.clientId;
   }
 
-  const sessionMatch = {};
-  if (!scope.admin && !scope.manager) {
-    sessionMatch.$or = [
-      { 'workSessions.employeeId': currentUserId },
-      { assignedTo: currentUserId },
-    ];
-  } else if (query.employeeId && query.employeeId !== 'all' && mongoose.isValidObjectId(query.employeeId)) {
-    sessionMatch['workSessions.employeeId'] = new mongoose.Types.ObjectId(query.employeeId);
-  }
+  const posts = await Post.find(postMatch)
+    .select('title clientId assignedTo workSessions')
+    .populate('clientId', 'name companyName logo')
+    .populate('workSessions.employeeId', 'name email avatar role profession')
+    .lean();
 
-  if (query.status && query.status !== 'all') {
-    sessionMatch['workSessions.status'] = query.status;
-  }
+  const allLogs = [];
 
-  if (query.startDate || query.endDate) {
-    sessionMatch['workSessions.startedAt'] = {};
-    if (query.startDate) {
-      sessionMatch['workSessions.startedAt'].$gte = new Date(query.startDate);
+  for (const post of posts) {
+    const sessions = Array.isArray(post.workSessions) ? post.workSessions : [];
+    for (const s of sessions) {
+      const empObj =
+        s.employeeId && typeof s.employeeId === 'object' ? s.employeeId : null;
+      const empId = empObj ? String(empObj._id) : s.employeeId ? String(s.employeeId) : '';
+
+      // Role & employee filter
+      if (!scope.admin && !scope.manager) {
+        const isPostAssignee = post.assignedTo && String(post.assignedTo) === currentUserId;
+        if (empId !== currentUserId && !(empId === '' && isPostAssignee)) {
+          continue;
+        }
+      } else if (query.employeeId && query.employeeId !== 'all') {
+        if (empId !== String(query.employeeId)) continue;
+      }
+
+      const startedMs = s.startedAt ? new Date(s.startedAt).getTime() : 0;
+      const durationSeconds =
+        s.status === 'active' && startedMs > 0
+          ? Math.max(0, Math.floor((nowMs - startedMs) / 1000))
+          : s.durationSeconds || 0;
+
+      allLogs.push({
+        _id: s._id ? String(s._id) : `${post._id}-${startedMs}`,
+        postId: String(post._id),
+        taskTitle: post.title || 'Untitled Task',
+        client: post.clientId || null,
+        employee: empObj || { _id: empId, name: 'Team Member' },
+        startedAt: s.startedAt,
+        endedAt: s.endedAt || null,
+        status: s.status || 'stopped',
+        durationSeconds,
+      });
     }
-    if (query.endDate) {
-      const end = new Date(query.endDate);
-      end.setHours(23, 59, 59, 999);
-      sessionMatch['workSessions.startedAt'].$lte = end;
-    }
   }
 
-  const page = Math.max(parseInt(query.page, 10) || 1, 1);
-  const limit = Math.min(Math.max(parseInt(query.limit, 10) || 20, 1), 100);
-  const skip = (page - 1) * limit;
-
-  const pipeline = [
-    { $match: postMatch },
-    { $unwind: '$workSessions' },
-    ...(Object.keys(sessionMatch).length > 0 ? [{ $match: sessionMatch }] : []),
-    {
-      $lookup: {
-        from: 'users',
-        localField: 'workSessions.employeeId',
-        foreignField: '_id',
-        as: 'empDoc',
-      },
-    },
-    { $unwind: { path: '$empDoc', preserveNullAndEmptyArrays: true } },
-    {
-      $lookup: {
-        from: 'clients',
-        localField: 'clientId',
-        foreignField: '_id',
-        as: 'clientDoc',
-      },
-    },
-    { $unwind: { path: '$clientDoc', preserveNullAndEmptyArrays: true } },
-  ];
-
-  if (query.search && String(query.search).trim()) {
-    const regex = new RegExp(String(query.search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    pipeline.push({
-      $match: {
-        $or: [
-          { title: regex },
-          { 'clientDoc.name': regex },
-          { 'clientDoc.companyName': regex },
-          { 'empDoc.name': regex },
-        ],
-      },
-    });
-  }
-
-  pipeline.push(
-    {
-      $addFields: {
-        effectiveDurationSeconds: {
-          $cond: [
-            { $eq: ['$workSessions.status', 'active'] },
-            {
-              $max: [
-                0,
-                {
-                  $floor: {
-                    $divide: [{ $subtract: [now, '$workSessions.startedAt'] }, 1000],
-                  },
-                },
-              ],
-            },
-            { $ifNull: ['$workSessions.durationSeconds', 0] },
-          ],
-        },
-      },
-    },
-    { $sort: { 'workSessions.startedAt': -1 } },
-    {
-      $facet: {
-        logs: [
-          { $skip: skip },
-          { $limit: limit },
-          {
-            $project: {
-              _id: '$workSessions._id',
-              postId: '$_id',
-              taskTitle: '$title',
-              client: {
-                _id: '$clientDoc._id',
-                name: '$clientDoc.name',
-                companyName: '$clientDoc.companyName',
-                logo: '$clientDoc.logo',
-              },
-              employee: {
-                _id: '$empDoc._id',
-                name: '$empDoc.name',
-                email: '$empDoc.email',
-                avatar: '$empDoc.avatar',
-                role: '$empDoc.role',
-                profession: '$empDoc.profession',
-              },
-              startedAt: '$workSessions.startedAt',
-              endedAt: '$workSessions.endedAt',
-              status: '$workSessions.status',
-              durationSeconds: '$effectiveDurationSeconds',
-            },
-          },
-        ],
-        summary: [
-          {
-            $group: {
-              _id: null,
-              totalSessions: { $sum: 1 },
-              totalSeconds: { $sum: '$effectiveDurationSeconds' },
-              activeCount: {
-                $sum: { $cond: [{ $eq: ['$workSessions.status', 'active'] }, 1, 0] },
-              },
-            },
-          },
-        ],
-      },
-    }
-  );
-
-  const [aggResult] = await Post.aggregate(pipeline);
-  let logs = aggResult?.logs || [];
-  let sum = aggResult?.summary?.[0] || {
-    totalSessions: 0,
-    totalSeconds: 0,
-    activeCount: 0,
-  };
-
-  // Also include User.workSessions (personal timer logs) when not filtering by a specific client
+  // Include personal work sessions when not filtering by a specific client
   const includePersonalSessions = !query.clientId || query.clientId === 'all';
   if (includePersonalSessions) {
     const userMatch = {
@@ -2289,156 +2189,113 @@ const getTimesheetLogs = async (user, query = {}) => {
       'workSessions.0': { $exists: true },
     };
     if (!scope.admin && !scope.manager) {
-      userMatch._id = new mongoose.Types.ObjectId(user._id);
-    } else if (
-      query.employeeId &&
-      query.employeeId !== 'all' &&
-      mongoose.isValidObjectId(query.employeeId)
-    ) {
-      userMatch._id = new mongoose.Types.ObjectId(query.employeeId);
+      userMatch._id = currentUserId;
+    } else if (query.employeeId && query.employeeId !== 'all' && mongoose.isValidObjectId(query.employeeId)) {
+      userMatch._id = query.employeeId;
     } else if (scope.manager) {
-      const allowedIds = [
-        new mongoose.Types.ObjectId(user._id),
-        ...scope.members.map((m) => new mongoose.Types.ObjectId(m._id)),
-      ];
-      userMatch._id = { $in: allowedIds };
-    }
-
-    const userSessionMatch = {};
-    if (query.status && query.status !== 'all') {
-      userSessionMatch['workSessions.status'] = query.status;
-    }
-    if (query.startDate || query.endDate) {
-      userSessionMatch['workSessions.startedAt'] = {};
-      if (query.startDate) {
-        userSessionMatch['workSessions.startedAt'].$gte = new Date(query.startDate);
-      }
-      if (query.endDate) {
-        const end = new Date(query.endDate);
-        end.setHours(23, 59, 59, 999);
-        userSessionMatch['workSessions.startedAt'].$lte = end;
-      }
-    }
-
-    const userPipeline = [
-      { $match: userMatch },
-      { $unwind: '$workSessions' },
-      ...(Object.keys(userSessionMatch).length > 0 ? [{ $match: userSessionMatch }] : []),
-    ];
-
-    if (query.search && String(query.search).trim()) {
-      const regex = new RegExp(
-        String(query.search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
-        'i'
-      );
-      userPipeline.push({
-        $match: {
-          $or: [{ name: regex }, { 'workSessions.currentWork': regex }],
-        },
-      });
-    }
-
-    userPipeline.push({
-      $project: {
-        _id: '$workSessions._id',
-        postId: '$_id',
-        taskTitle: {
-          $cond: [
-            { $gt: [{ $strLenCP: { $ifNull: ['$workSessions.currentWork', ''] } }, 0] },
-            '$workSessions.currentWork',
-            'Personal Work Session',
-          ],
-        },
-        client: { $literal: null },
-        employee: {
-          _id: '$_id',
-          name: '$name',
-          email: '$email',
-          avatar: '$avatar',
-          role: '$role',
-          profession: '$profession',
-        },
-        startedAt: '$workSessions.startedAt',
-        endedAt: '$workSessions.endedAt',
-        status: '$workSessions.status',
-        durationSeconds: {
-          $cond: [
-            { $eq: ['$workSessions.status', 'active'] },
-            {
-              $max: [
-                0,
-                {
-                  $floor: {
-                    $divide: [{ $subtract: [now, '$workSessions.startedAt'] }, 1000],
-                  },
-                },
-              ],
-            },
-            { $ifNull: ['$workSessions.durationSeconds', 0] },
-          ],
-        },
-      },
-    });
-
-    const personalLogs = await User.aggregate(userPipeline);
-    if (personalLogs.length > 0) {
-      // Fetch all matching post logs when merging to paginate accurately across both
-      const allPostLogs = await Post.aggregate([
-        ...pipeline.slice(0, -1),
-        {
-          $project: {
-            _id: '$workSessions._id',
-            postId: '$_id',
-            taskTitle: '$title',
-            client: {
-              _id: '$clientDoc._id',
-              name: '$clientDoc.name',
-              companyName: '$clientDoc.companyName',
-              logo: '$clientDoc.logo',
-            },
-            employee: {
-              _id: '$empDoc._id',
-              name: '$empDoc.name',
-              email: '$empDoc.email',
-              avatar: '$empDoc.avatar',
-              role: '$empDoc.role',
-              profession: '$empDoc.profession',
-            },
-            startedAt: '$workSessions.startedAt',
-            endedAt: '$workSessions.endedAt',
-            status: '$workSessions.status',
-            durationSeconds: '$effectiveDurationSeconds',
-          },
-        },
-      ]);
-
-      const merged = [...allPostLogs, ...personalLogs].sort(
-        (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
-      );
-
-      sum = {
-        totalSessions: merged.length,
-        totalSeconds: merged.reduce((acc, r) => acc + (r.durationSeconds || 0), 0),
-        activeCount: merged.filter((r) => r.status === 'active').length,
+      userMatch._id = {
+        $in: [currentUserId, ...scope.members.map((m) => String(m._id))],
       };
-      logs = merged.slice(skip, skip + limit);
+    }
+
+    const usersWithSessions = await User.find(userMatch)
+      .select('name email avatar role profession workSessions')
+      .lean();
+
+    for (const u of usersWithSessions) {
+      const sessions = Array.isArray(u.workSessions) ? u.workSessions : [];
+      for (const s of sessions) {
+        const startedMs = s.startedAt ? new Date(s.startedAt).getTime() : 0;
+        const durationSeconds =
+          s.status === 'active' && startedMs > 0
+            ? Math.max(0, Math.floor((nowMs - startedMs) / 1000))
+            : s.durationSeconds || 0;
+
+        allLogs.push({
+          _id: s._id ? String(s._id) : `${u._id}-${startedMs}`,
+          postId: String(u._id),
+          taskTitle: s.currentWork || 'Personal Work Session',
+          client: null,
+          employee: {
+            _id: u._id,
+            name: u.name,
+            email: u.email,
+            avatar: u.avatar,
+            role: u.role,
+            profession: u.profession,
+          },
+          startedAt: s.startedAt,
+          endedAt: s.endedAt || null,
+          status: s.status || 'stopped',
+          durationSeconds,
+        });
+      }
     }
   }
+
+  // Apply status, date range, and search filters
+  const startMs = query.startDate ? new Date(query.startDate).getTime() : null;
+  let endMs = null;
+  if (query.endDate) {
+    const end = new Date(query.endDate);
+    end.setHours(23, 59, 59, 999);
+    endMs = end.getTime();
+  }
+  const searchLower = query.search ? String(query.search).trim().toLowerCase() : '';
+
+  const filtered = allLogs.filter((row) => {
+    if (query.status && query.status !== 'all' && row.status !== query.status) {
+      return false;
+    }
+    const rowStartMs = row.startedAt ? new Date(row.startedAt).getTime() : 0;
+    if (startMs !== null && !Number.isNaN(startMs) && rowStartMs < startMs) {
+      return false;
+    }
+    if (endMs !== null && !Number.isNaN(endMs) && rowStartMs > endMs) {
+      return false;
+    }
+    if (searchLower) {
+      const titleMatch = (row.taskTitle || '').toLowerCase().includes(searchLower);
+      const clientMatch = (
+        row.client?.companyName ||
+        row.client?.name ||
+        ''
+      )
+        .toLowerCase()
+        .includes(searchLower);
+      const empMatch = (row.employee?.name || '').toLowerCase().includes(searchLower);
+      if (!titleMatch && !clientMatch && !empMatch) return false;
+    }
+    return true;
+  });
+
+  filtered.sort(
+    (a, b) => new Date(b.startedAt || 0).getTime() - new Date(a.startedAt || 0).getTime()
+  );
+
+  const page = Math.max(parseInt(query.page, 10) || 1, 1);
+  const limit = Math.min(Math.max(parseInt(query.limit, 10) || 20, 1), 100);
+  const skip = (page - 1) * limit;
+
+  const totalSessions = filtered.length;
+  const totalSeconds = filtered.reduce((acc, r) => acc + (r.durationSeconds || 0), 0);
+  const activeCount = filtered.filter((r) => r.status === 'active').length;
+  const logs = filtered.slice(skip, skip + limit);
 
   return {
     logs,
     summary: {
-      totalSessions: sum.totalSessions,
-      totalSeconds: sum.totalSeconds,
-      activeCount: sum.activeCount,
+      totalSessions,
+      totalSeconds,
+      activeCount,
     },
     clients: scope.clients,
     members: scope.members,
     pagination: {
       page,
       limit,
-      total: sum.totalSessions,
-      pages: Math.max(1, Math.ceil(sum.totalSessions / limit)),
+      total: totalSessions,
+      pages: Math.max(1, Math.ceil(totalSessions / limit)),
     },
   };
 };
