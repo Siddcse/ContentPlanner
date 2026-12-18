@@ -16,6 +16,18 @@ router.get(
   workController.getMyTasks
 );
 
+router.get(
+  '/tasks',
+  authorize(...AGENCY_ROLES),
+  workController.getTasksDirectory
+);
+
+router.get(
+  '/timesheet',
+  authorize(...AGENCY_ROLES),
+  workController.getTimesheet
+);
+
 router.patch(
   '/tasks/:postId/status',
   authorize(...AGENCY_ROLES),

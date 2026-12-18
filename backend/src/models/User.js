@@ -97,6 +97,19 @@ const UserSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    workSessions: [
+      {
+        startedAt: { type: Date, required: true },
+        endedAt: { type: Date, default: null },
+        durationSeconds: { type: Number, default: 0 },
+        status: {
+          type: String,
+          enum: ['active', 'paused', 'stopped'],
+          default: 'active',
+        },
+        currentWork: { type: String, trim: true, default: '' },
+      },
+    ],
     assignedWork: {
       type: String,
       trim: true,

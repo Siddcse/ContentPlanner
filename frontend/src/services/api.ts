@@ -415,6 +415,14 @@ export const workApi = {
     const res = await api.get('/work/live-feed', { params });
     return res.data;
   },
+  getTasksDirectory: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/work/tasks', { params });
+    return res.data;
+  },
+  getTimesheet: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/work/timesheet', { params });
+    return res.data;
+  },
   getMonitoring: async (params?: Record<string, unknown>) => {
     const res = await api.get('/work/monitoring', { params });
     return res.data;

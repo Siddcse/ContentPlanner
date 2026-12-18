@@ -39,6 +39,10 @@ import toast from 'react-hot-toast';
 
 const SEGMENT_LABELS: Record<string, string> = {
   dashboard: 'Dashboard',
+  workspace: 'My Works',
+  works: 'Works',
+  tasks: 'Task',
+  timesheet: 'Timesheet',
   clients: 'Clients',
   platforms: 'Platforms',
   calendar: 'Content Calendar',

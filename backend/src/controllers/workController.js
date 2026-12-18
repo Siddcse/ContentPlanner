@@ -149,3 +149,21 @@ exports.getLiveFeed = catchAsync(async (req, res) => {
     data: feed,
   });
 });
+
+exports.getTasksDirectory = catchAsync(async (req, res) => {
+  const data = await workService.getTasksDirectory(req.user, req.query);
+
+  res.status(200).json({
+    success: true,
+    data,
+  });
+});
+
+exports.getTimesheet = catchAsync(async (req, res) => {
+  const data = await workService.getTimesheetLogs(req.user, req.query);
+
+  res.status(200).json({
+    success: true,
+    data,
+  });
+});

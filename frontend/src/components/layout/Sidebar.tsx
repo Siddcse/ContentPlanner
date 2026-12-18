@@ -22,6 +22,9 @@ import {
   CheckSquare,
   PenSquare,
   TrendingUp,
+  ChevronDown,
+  ChevronRight,
+  Clock,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { UserRole } from '@/types';
@@ -43,15 +46,21 @@ export interface SidebarNavItem {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   roles?: UserRole[];
+  children?: SidebarNavItem[];
 }
 
 const DEFAULT_NAV_ITEMS: SidebarNavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   {
-    label: 'My Works',
+    label: 'Works',
     href: '/workspace',
     icon: Briefcase,
     roles: ['super_admin', 'agency_admin', 'manager', 'editor_designer', 'team_member'],
+    children: [
+      { label: 'My Works', href: '/workspace', icon: Briefcase },
+      { label: 'Task', href: '/works/tasks', icon: CheckSquare },
+      { label: 'Timesheet', href: '/works/timesheet', icon: Clock },
+    ],
   },
   {
     label: 'Work Monitoring',
@@ -239,6 +248,25 @@ export function Sidebar({
     return false;
   };
 
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const updates: Record<string, boolean> = {};
+    for (const item of visibleItems) {
+      if (item.children?.some((child) => isActiveRoute(child.href))) {
+        updates[item.label] = true;
+      }
+    }
+    if (Object.keys(updates).length > 0) {
+      setOpenGroups((prev) => ({ ...prev, ...updates }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, visibleItems]);
+
+  const toggleGroup = (label: string) => {
+    setOpenGroups((prev) => ({ ...prev, [label]: !prev[label] }));
+  };
+
   const sidebarContent = (isMobileDrawer = false) => {
     const compact = !isMobileDrawer && isCollapsed;
 
@@ -370,7 +398,76 @@ export function Sidebar({
                 })()}
                 {groupItems.map((item) => {
                   const Icon = item.icon;
-                  const active = isActiveRoute(item.href);
+                  const hasChildren = Boolean(item.children && item.children.length > 0);
+                  const childActive =
+                    hasChildren &&
+                    item.children!.some((child) => isActiveRoute(child.href));
+                  const active = hasChildren ? childActive : isActiveRoute(item.href);
+
+                  if (hasChildren && !compact) {
+                    const isOpen = Boolean(openGroups[item.label] ?? childActive);
+                    return (
+                      <div key={item.label} className="space-y-0.5">
+                        <button
+                          type="button"
+                          onClick={() => toggleGroup(item.label)}
+                          aria-expanded={isOpen}
+                          className={cn(
+                            'group relative flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-[13.5px] transition-all duration-150',
+                            childActive
+                              ? 'bg-[#f1f4ea] font-semibold text-[#244530]'
+                              : 'font-medium text-[#546359] hover:bg-[#f1f4ea] hover:text-[#1d2d22]'
+                          )}
+                        >
+                          <span className="flex min-w-0 items-center gap-3">
+                            <Icon
+                              className={cn(
+                                'h-[18px] w-[18px] shrink-0 transition-colors duration-150',
+                                childActive
+                                  ? 'text-[#244530]'
+                                  : 'text-[#647367] group-hover:text-[#1d2d22]'
+                              )}
+                            />
+                            <span className="truncate">{item.label}</span>
+                          </span>
+                          {isOpen ? (
+                            <ChevronDown className="h-4 w-4 shrink-0 text-[#647367]" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4 shrink-0 text-[#647367]" />
+                          )}
+                        </button>
+
+                        {isOpen && (
+                          <div className="ml-4 space-y-0.5 border-l border-[#d5ded1] pl-3 pt-0.5">
+                            {item.children!.map((child) => {
+                              const subActive = isActiveRoute(child.href);
+                              return (
+                                <Link
+                                  key={child.href}
+                                  href={child.href}
+                                  onClick={onCloseMobile}
+                                  className={cn(
+                                    'relative flex items-center rounded-lg px-3 py-1.5 text-[13px] transition-all duration-150',
+                                    subActive
+                                      ? 'bg-[#e7f0e3] font-semibold text-[#244530] shadow-[inset_0_0_0_1px_rgba(36,69,48,0.12)]'
+                                      : 'font-medium text-[#546359] hover:bg-[#f1f4ea] hover:text-[#1d2d22]'
+                                  )}
+                                >
+                                  {subActive && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#244530]"
+                                    />
+                                  )}
+                                  <span className="truncate">{child.label}</span>
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
 
                   const linkNode = (
                     <Link

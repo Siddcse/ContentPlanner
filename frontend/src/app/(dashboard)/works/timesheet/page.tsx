@@ -1,0 +1,577 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { format, parseISO } from 'date-fns';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Download,
+  Search,
+  Timer,
+  X,
+} from 'lucide-react';
+import toast from 'react-hot-toast';
+import { workApi } from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
+import { useDebounce } from '@/hooks/useDebounce';
+import { isManagement } from '@/utils/permissions';
+import { formatDurationHMS, formatElapsedMinutes } from '@/utils/timerHelpers';
+import { DateRangePickerButton } from '@/components/common/DateRangePickerButton';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { resolveAvatarUrl } from '@/lib/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import type { Client, User } from '@/types';
+
+interface TimesheetLogRow {
+  _id: string;
+  postId: string;
+  taskTitle: string;
+  client?: Pick<Client, '_id' | 'name' | 'companyName' | 'logo'>;
+  employee?: Pick<User, '_id' | 'name' | 'email' | 'avatar' | 'role' | 'profession'>;
+  startedAt: string;
+  endedAt?: string | null;
+  status: 'active' | 'paused' | 'stopped';
+  durationSeconds: number;
+}
+
+interface TimesheetResponse {
+  logs: TimesheetLogRow[];
+  summary: {
+    totalSessions: number;
+    totalSeconds: number;
+    activeCount: number;
+  };
+  clients: Array<Pick<Client, '_id' | 'name' | 'companyName'>>;
+  members: Array<Pick<User, '_id' | 'name' | 'role'>>;
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    pages: number;
+  };
+}
+
+const SESSION_STATUS_OPTIONS = [
+  { value: 'all', label: 'All Sessions' },
+  { value: 'active', label: 'Active' },
+  { value: 'paused', label: 'Paused' },
+  { value: 'stopped', label: 'Completed' },
+];
+
+function formatDateTimeSafe(dateStr?: string | null) {
+  if (!dateStr) return '—';
+  try {
+    return format(parseISO(dateStr), 'dd MMM yyyy, h:mm a');
+  } catch {
+    return '—';
+  }
+}
+
+export default function WorksTimesheetPage() {
+  const currentUser = useAuthStore((s) => s.user);
+  const canManage = isManagement(currentUser?.role);
+
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
+  const [clientId, setClientId] = useState('all');
+  const [employeeId, setEmployeeId] = useState('all');
+  const [status, setStatus] = useState('all');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+
+  const queryParams = useMemo(
+    () => ({
+      page,
+      limit: 20,
+      ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
+      ...(clientId !== 'all' ? { clientId } : {}),
+      ...(canManage && employeeId !== 'all' ? { employeeId } : {}),
+      ...(status !== 'all' ? { status } : {}),
+      ...(startDate ? { startDate } : {}),
+      ...(endDate ? { endDate } : {}),
+    }),
+    [
+      page,
+      debouncedSearch,
+      clientId,
+      canManage,
+      employeeId,
+      status,
+      startDate,
+      endDate,
+    ]
+  );
+
+  const timesheetQuery = useQuery({
+    queryKey: ['work', 'timesheet', queryParams],
+    queryFn: () => workApi.getTimesheet(queryParams),
+    refetchInterval: 30000,
+  });
+
+  const payload = timesheetQuery.data?.data as TimesheetResponse | undefined;
+  const logs = payload?.logs ?? [];
+  const summary = payload?.summary ?? {
+    totalSessions: 0,
+    totalSeconds: 0,
+    activeCount: 0,
+  };
+  const clients = payload?.clients ?? [];
+  const members = payload?.members ?? [];
+  const pagination = payload?.pagination ?? { page: 1, limit: 20, total: 0, pages: 1 };
+
+  const hasFilters =
+    Boolean(search.trim()) ||
+    clientId !== 'all' ||
+    employeeId !== 'all' ||
+    status !== 'all' ||
+    Boolean(startDate) ||
+    Boolean(endDate);
+
+  const clearFilters = () => {
+    setSearch('');
+    setClientId('all');
+    setEmployeeId('all');
+    setStatus('all');
+    setStartDate('');
+    setEndDate('');
+    setPage(1);
+  };
+
+  const handleExportCsv = () => {
+    if (logs.length === 0) {
+      toast.error('No timesheet logs to export');
+      return;
+    }
+    const headers = [
+      'Task',
+      'Client',
+      'Member',
+      'Start Time',
+      'End Time',
+      'Duration',
+      'Status',
+    ];
+    const rows = logs.map((row) => [
+      `"${(row.taskTitle || '').replace(/"/g, '""')}"`,
+      `"${(row.client?.companyName || row.client?.name || 'General').replace(/"/g, '""')}"`,
+      `"${(row.employee?.name || 'Member').replace(/"/g, '""')}"`,
+      `"${formatDateTimeSafe(row.startedAt)}"`,
+      row.status === 'active' ? 'Active' : `"${formatDateTimeSafe(row.endedAt)}"`,
+      formatDurationHMS(row.durationSeconds || 0),
+      row.status === 'stopped' ? 'Completed' : row.status,
+    ]);
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `timesheet-page-${pagination.page}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-[#1d2d22]">
+            <Clock className="h-6 w-6 text-[#244530]" />
+            Timesheet
+          </h1>
+          <p className="mt-1 text-sm text-[#546359]">
+            Work session logs, start/end timestamps, and total hours tracked across tasks.
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handleExportCsv}
+          className="h-9 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-[#1d2d22]"
+        >
+          <Download className="mr-1.5 h-3.5 w-3.5" />
+          Export CSV
+        </Button>
+      </div>
+
+      {/* KPI Summary */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Card className="border-[#e1e6dc] bg-[#fefffb]">
+          <CardContent className="flex items-center justify-between p-4">
+            <div>
+              <p className="text-xs font-medium text-[#546359]">Total Time Logged</p>
+              <p className="mt-1 font-mono text-2xl font-bold text-[#244530]">
+                {formatDurationHMS(summary.totalSeconds)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#546359]">
+                {formatElapsedMinutes(summary.totalSeconds)} in selected view
+              </p>
+            </div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e7f0e3] text-[#244530]">
+              <Clock className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-[#e1e6dc] bg-[#fefffb]">
+          <CardContent className="flex items-center justify-between p-4">
+            <div>
+              <p className="text-xs font-medium text-[#546359]">Active Timers</p>
+              <p className="mt-1 text-2xl font-bold text-emerald-700">
+                {summary.activeCount}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#546359]">Currently running</p>
+            </div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+              <Timer className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-[#e1e6dc] bg-[#fefffb]">
+          <CardContent className="flex items-center justify-between p-4">
+            <div>
+              <p className="text-xs font-medium text-[#546359]">Total Sessions</p>
+              <p className="mt-1 text-2xl font-bold text-[#1d2d22]">
+                {summary.totalSessions}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#546359]">Recorded work logs</p>
+            </div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#f7f9f3] text-[#244530]">
+              <Clock className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Filters & Table */}
+      <Card className="border-[#e1e6dc] bg-[#fefffb]">
+        <CardHeader className="space-y-3 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-sm font-semibold text-[#1d2d22]">
+              Time Logs
+            </CardTitle>
+            {hasFilters && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={clearFilters}
+                className="h-7 text-xs text-[#546359]"
+              >
+                <X className="mr-1 h-3 w-3" />
+                Clear
+              </Button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#546359]" />
+              <Input
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search task, client, member..."
+                className="h-8 border-[#e1e6dc] bg-[#fefffb] pl-8 text-xs"
+              />
+            </div>
+
+            {canManage && (
+              <Select
+                value={employeeId}
+                onValueChange={(val) => {
+                  if (val) {
+                    setEmployeeId(val);
+                    setPage(1);
+                  }
+                }}
+              >
+                <SelectTrigger className="h-8 min-w-[155px] rounded-lg border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#1d2d22]">
+                  <SelectValue>
+                    {employeeId === 'all'
+                      ? 'All Members'
+                      : members.find((m) => m._id === employeeId)?.name ||
+                        'All Members'}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent align="start" className="max-h-64 border-[#e1e6dc] bg-[#fefffb]">
+                  <SelectItem value="all" className="text-xs focus:bg-[#e7f0e3] focus:text-[#244530]">
+                    All Members
+                  </SelectItem>
+                  {members.map((m) => (
+                    <SelectItem
+                      key={m._id}
+                      value={m._id}
+                      className="text-xs focus:bg-[#e7f0e3] focus:text-[#244530]"
+                    >
+                      {m.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+
+            <Select
+              value={clientId}
+              onValueChange={(val) => {
+                if (val) {
+                  setClientId(val);
+                  setPage(1);
+                }
+              }}
+            >
+              <SelectTrigger className="h-8 min-w-[155px] rounded-lg border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#1d2d22]">
+                <SelectValue>
+                  {clientId === 'all'
+                    ? 'All Clients'
+                    : clients.find((c) => c._id === clientId)?.companyName ||
+                      clients.find((c) => c._id === clientId)?.name ||
+                      'All Clients'}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent align="start" className="max-h-64 border-[#e1e6dc] bg-[#fefffb]">
+                <SelectItem value="all" className="text-xs focus:bg-[#e7f0e3] focus:text-[#244530]">
+                  All Clients
+                </SelectItem>
+                {clients.map((cl) => (
+                  <SelectItem
+                    key={cl._id}
+                    value={cl._id}
+                    className="text-xs focus:bg-[#e7f0e3] focus:text-[#244530]"
+                  >
+                    {cl.companyName || cl.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={status}
+              onValueChange={(val) => {
+                if (val) {
+                  setStatus(val);
+                  setPage(1);
+                }
+              }}
+            >
+              <SelectTrigger className="h-8 min-w-[135px] rounded-lg border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#1d2d22]">
+                <SelectValue>
+                  {SESSION_STATUS_OPTIONS.find((s) => s.value === status)?.label ||
+                    'All Sessions'}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent align="start" className="border-[#e1e6dc] bg-[#fefffb]">
+                {SESSION_STATUS_OPTIONS.map((opt) => (
+                  <SelectItem
+                    key={opt.value}
+                    value={opt.value}
+                    className="text-xs focus:bg-[#e7f0e3] focus:text-[#244530]"
+                  >
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <DateRangePickerButton
+              startDate={startDate}
+              endDate={endDate}
+              onChange={(s, e) => {
+                setStartDate(s);
+                setEndDate(e);
+                setPage(1);
+              }}
+              placeholder="Date Range"
+            />
+          </div>
+        </CardHeader>
+
+        <CardContent className="space-y-3 text-xs">
+          {timesheetQuery.isLoading ? (
+            <Skeleton className="h-64 w-full" />
+          ) : logs.length === 0 ? (
+            <p className="py-12 text-center text-sm text-[#546359]">
+              No work session logs found for the selected filters.
+            </p>
+          ) : (
+            <>
+              <div className="overflow-x-auto rounded-lg border border-[#e1e6dc]">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#e1e6dc] bg-[#f7f9f3] text-[11px] font-semibold uppercase tracking-wide text-[#546359]">
+                      <th className="px-3 py-2.5">Task &amp; Client</th>
+                      <th className="px-3 py-2.5">Member</th>
+                      <th className="px-3 py-2.5">Start Time</th>
+                      <th className="px-3 py-2.5">End Time</th>
+                      <th className="px-3 py-2.5">Duration</th>
+                      <th className="px-3 py-2.5 text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#e1e6dc] bg-[#fefffb]">
+                    {logs.map((row, idx) => {
+                      const clientLabel =
+                        row.client?.companyName || row.client?.name || 'General';
+                      const empName = row.employee?.name || 'Team Member';
+                      const initials = empName
+                        .split(' ')
+                        .map((p) => p[0])
+                        .join('')
+                        .slice(0, 2)
+                        .toUpperCase();
+
+                      return (
+                        <tr
+                          key={row._id || `${row.postId}-${idx}`}
+                          className="transition-colors hover:bg-[#f7f9f3]/70"
+                        >
+                          <td className="max-w-[280px] px-3 py-2.5 align-middle">
+                            <p
+                              className="truncate font-semibold text-[#1d2d22]"
+                              title={row.taskTitle}
+                            >
+                              {row.taskTitle}
+                            </p>
+                            <p className="truncate text-[11px] text-[#546359]">
+                              {clientLabel}
+                            </p>
+                          </td>
+
+                          <td className="whitespace-nowrap px-3 py-2.5">
+                            <div className="flex items-center gap-2">
+                              <Avatar className="h-6 w-6">
+                                <AvatarImage
+                                  src={resolveAvatarUrl(row.employee?.avatar)}
+                                  alt={empName}
+                                />
+                                <AvatarFallback className="bg-[#e7f0e3] text-[10px] font-semibold text-[#244530]">
+                                  {initials}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div>
+                                <p className="font-medium text-[#1d2d22]">{empName}</p>
+                                {row.employee?.profession && (
+                                  <p className="text-[10px] text-[#546359]">
+                                    {row.employee.profession}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="whitespace-nowrap px-3 py-2.5 text-[#546359]">
+                            {formatDateTimeSafe(row.startedAt)}
+                          </td>
+
+                          <td className="whitespace-nowrap px-3 py-2.5 text-[#546359]">
+                            {row.status === 'active' ? (
+                              <Badge
+                                variant="outline"
+                                className="border-emerald-200 bg-emerald-50 text-emerald-700"
+                              >
+                                Active
+                              </Badge>
+                            ) : (
+                              formatDateTimeSafe(row.endedAt)
+                            )}
+                          </td>
+
+                          <td className="whitespace-nowrap px-3 py-2.5">
+                            <span className="inline-flex items-center gap-1 rounded bg-[#f7f9f3] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#244530] ring-1 ring-[#e1e6dc]">
+                              {formatElapsedMinutes(row.durationSeconds || 0)}
+                            </span>
+                          </td>
+
+                          <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                            <Badge
+                              variant="outline"
+                              className={
+                                row.status === 'active'
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                  : row.status === 'paused'
+                                    ? 'border-amber-200 bg-amber-50 text-amber-700'
+                                    : 'border-[#c8dec0] bg-[#e7f0e3] text-[#244530]'
+                              }
+                            >
+                              {row.status === 'stopped'
+                                ? 'Completed'
+                                : row.status === 'active'
+                                  ? 'Running'
+                                  : 'Paused'}
+                            </Badge>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Pagination */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <p className="text-[11px] text-[#546359]">
+                  Page{' '}
+                  <span className="font-semibold text-[#1d2d22]">
+                    {pagination.page}
+                  </span>{' '}
+                  of{' '}
+                  <span className="font-semibold text-[#1d2d22]">
+                    {pagination.pages}
+                  </span>{' '}
+                  ({pagination.total} sessions)
+                </p>
+
+                {pagination.pages > 1 && (
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={page <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs"
+                    >
+                      <ChevronLeft className="mr-0.5 h-3.5 w-3.5" />
+                      Prev
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={page >= pagination.pages}
+                      onClick={() =>
+                        setPage((p) => Math.min(pagination.pages, p + 1))
+                      }
+                      className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs"
+                    >
+                      Next
+                      <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
