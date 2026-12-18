@@ -45,8 +45,8 @@ type DirectoryTask = Omit<Post, 'clientId' | 'assignedTo'> & {
   clientId?: Pick<Client, '_id' | 'name' | 'companyName' | 'logo'>;
   assignedTo?: Pick<User, '_id' | 'name' | 'email' | 'avatar' | 'role' | 'profession'>;
   contentType?: string;
-  dueDate?: string;
-  endDate?: string;
+  scheduledEndDate?: string | null;
+  goLiveDate?: string | null;
   firstStartedAt?: string | null;
   lastEndedAt?: string | null;
   isOverdue?: boolean;
@@ -219,9 +219,8 @@ export default function WorksTasksPage() {
       'Task',
       'Client',
       'Type',
-      'Scheduled Date',
-      'Start Time',
-      'End Time',
+      'Start Date',
+      'End Date',
       'Hours Logged',
       'Assigned To',
       'Status',
@@ -231,8 +230,7 @@ export default function WorksTasksPage() {
       `"${(t.clientId?.companyName || t.clientId?.name || 'General').replace(/"/g, '""')}"`,
       t.contentFormat || t.contentType || 'post',
       formatDateSafe(t.scheduledDate),
-      `"${formatDateTimeSafe(t.firstStartedAt)}"`,
-      t.activeSessionStart ? 'Active' : `"${formatDateTimeSafe(t.lastEndedAt)}"`,
+      formatDateSafe(t.scheduledEndDate || t.goLiveDate || t.scheduledDate),
       formatDurationHMS(t.totalWorkSeconds || 0),
       `"${(t.assignedTo?.name || 'Unassigned').replace(/"/g, '""')}"`,
       (t.workStatus || 'pending').replace(/_/g, ' '),
@@ -489,8 +487,8 @@ export default function WorksTasksPage() {
                   <thead>
                     <tr className="border-b border-[#e1e6dc] bg-[#f7f9f3] text-[11px] font-semibold uppercase tracking-wide text-[#546359]">
                       <th className="px-3 py-2.5">Task</th>
-                      <th className="px-3 py-2.5">Start Time</th>
-                      <th className="px-3 py-2.5">End Time</th>
+                      <th className="px-3 py-2.5">Start Date</th>
+                      <th className="px-3 py-2.5">End Date</th>
                       <th className="px-3 py-2.5">Time Logged</th>
                       <th className="px-3 py-2.5">Assigned To</th>
                       <th className="px-3 py-2.5">Status</th>
@@ -528,35 +526,27 @@ export default function WorksTasksPage() {
                             </p>
                             <p className="truncate text-[11px] text-[#546359]">
                               {clientLabel}
-                              {task.scheduledDate && (
-                                <span
-                                  className={
-                                    task.isOverdue
-                                      ? 'ml-1.5 font-medium text-rose-700'
-                                      : 'ml-1.5 text-[#546359]'
-                                  }
-                                >
-                                  · {formatDateSafe(task.scheduledDate)}
-                                </span>
-                              )}
                             </p>
                           </td>
 
                           <td className="whitespace-nowrap px-3 py-2.5 text-[#546359]">
-                            {formatDateTimeSafe(task.firstStartedAt)}
+                            {formatDateSafe(task.scheduledDate)}
                           </td>
 
-                          <td className="whitespace-nowrap px-3 py-2.5 text-[#546359]">
-                            {isRunning ? (
-                              <Badge
-                                variant="outline"
-                                className="border-emerald-200 bg-emerald-50 text-emerald-700"
-                              >
-                                Active
-                              </Badge>
-                            ) : (
-                              formatDateTimeSafe(task.lastEndedAt)
-                            )}
+                          <td className="whitespace-nowrap px-3 py-2.5">
+                            <span
+                              className={
+                                task.isOverdue
+                                  ? 'font-semibold text-rose-700'
+                                  : 'text-[#546359]'
+                              }
+                            >
+                              {formatDateSafe(
+                                task.scheduledEndDate ||
+                                  task.goLiveDate ||
+                                  task.scheduledDate
+                              )}
+                            </span>
                           </td>
 
                           <td className="whitespace-nowrap px-3 py-2.5">

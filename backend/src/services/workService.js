@@ -2012,7 +2012,7 @@ const getTasksDirectory = async (user, query = {}) => {
   const [tasks, total, summaryAgg] = await Promise.all([
     Post.find(filter)
       .select(
-        'title contentType priority workStatus status scheduledDate endDate dueDate activeSessionStart totalWorkSeconds lastActivityAt workSessions clientId assignedTo'
+        'title contentType priority workStatus status scheduledDate scheduledEndDate goLiveDate activeSessionStart totalWorkSeconds lastActivityAt workSessions clientId assignedTo'
       )
       .populate('clientId', 'name companyName logo')
       .populate('assignedTo', 'name email avatar role profession')
