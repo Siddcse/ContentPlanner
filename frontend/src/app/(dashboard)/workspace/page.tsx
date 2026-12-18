@@ -15,11 +15,9 @@ import {
 import toast from 'react-hot-toast';
 import {
   Briefcase,
-  Building2,
   CalendarClock,
   CalendarDays,
   Clock,
-  FileText,
   Search,
 } from 'lucide-react';
 import { AggregateLiveTimer, LiveTimer } from '@/components/timeline/LiveTimer';
@@ -494,50 +492,6 @@ function EmployeeWorkspaceView() {
             </Card>
           );
         })}
-      </div>
-
-      {/* Compact Workspace Summary Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e1e6dc] bg-[#fefffb] px-4 py-2.5 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1d2d22]">
-            <Building2 className="h-3.5 w-3.5 text-[#244530]" />
-            Assigned Companies: {assignedClients.length}
-          </span>
-          {clientFilter !== 'all' && (
-            <button
-              type="button"
-              onClick={() => setClientFilter('all')}
-              className="inline-flex items-center gap-1 rounded-full border border-[#d5ded1] bg-[#e7f0e3] px-2.5 py-0.5 text-xs font-medium text-[#244530] hover:bg-[#dce8d6]"
-            >
-              <span>
-                {assignedClients.find((c) => c._id === clientFilter)?.companyName ||
-                  assignedClients.find((c) => c._id === clientFilter)?.name ||
-                  'Filtered'}
-              </span>
-              <span aria-hidden="true">×</span>
-            </button>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-[#1d2d22]">
-            <FileText className="h-3.5 w-3.5 text-[#244530]" />
-            Content Plans ({assignedPlans.length})
-          </span>
-          {assignedPlans.length === 0 ? (
-            <span className="text-xs text-[#546359]">None for this period</span>
-          ) : (
-            assignedPlans.map((plan) => (
-              <Badge
-                key={plan._id}
-                variant="outline"
-                className="rounded-full border-[#e1e6dc] bg-[#f7f9f3] px-2.5 py-0.5 text-xs font-medium text-[#1d2d22]"
-              >
-                {plan.campaignName || plan.fileName} ({plan.totalPosts})
-              </Badge>
-            ))
-          )}
-        </div>
       </div>
 
       {/* Workspace Mode Tabs (My Work vs Upcoming 3-Day Advance) */}
