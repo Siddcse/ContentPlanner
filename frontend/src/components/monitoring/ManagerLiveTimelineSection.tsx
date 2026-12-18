@@ -497,11 +497,6 @@ export function ManagerLiveTimelineSection() {
                               baseSeconds={m.activeTask.totalWorkSeconds || 0}
                               activeSessionStart={m.activeTask.activeSessionStart}
                             />
-                          ) : m.totalLoggedSeconds > 0 ? (
-                            <LiveTimer
-                              baseSeconds={m.totalLoggedSeconds}
-                              variant="compact"
-                            />
                           ) : (
                             <span className="text-slate-400">—</span>
                           )}

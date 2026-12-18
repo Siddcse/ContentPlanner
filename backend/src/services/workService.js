@@ -79,6 +79,23 @@ const emitPlannerActivity = (agencyId, payload) => {
 };
 
 /**
+ * Format elapsed seconds into a human-readable duration (e.g. "19m 17s", "45s").
+ */
+const formatElapsedDuration = (totalSeconds) => {
+  const safe = Math.max(0, Math.floor(totalSeconds || 0));
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  if (hrs > 0) {
+    return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
+  }
+  if (mins > 0) {
+    return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+  }
+  return `${secs}s`;
+};
+
+/**
  * Close an active timer segment on a post and accumulate elapsed seconds.
  */
 const closeActiveTimerSegment = (post, now, nextSessionStatus = 'paused') => {
@@ -209,7 +226,7 @@ const controlWorkTimer = async (postId, action, user) => {
     const elapsed = closeActiveTimerSegment(post, now, 'paused');
     post.lastActivityAt = now;
     activityAction = 'work_paused';
-    comment = `Paused work session (+${elapsed}s)`;
+    comment = `Paused work session (+${formatElapsedDuration(elapsed)})`;
   } else if (action === 'stop') {
     const lastSession = (post.workSessions || [])[post.workSessions.length - 1];
     if (!post.activeSessionStart && (!lastSession || lastSession.status === 'stopped')) {
@@ -218,7 +235,10 @@ const controlWorkTimer = async (postId, action, user) => {
     const elapsed = closeActiveTimerSegment(post, now, 'stopped');
     post.lastActivityAt = now;
     activityAction = 'work_stopped';
-    comment = elapsed > 0 ? `Stopped work session (+${elapsed}s)` : 'Stopped work session';
+    comment =
+      elapsed > 0
+        ? `Stopped work session (+${formatElapsedDuration(elapsed)})`
+        : 'Stopped work session';
   }
 
   await post.save();

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import { Activity, ChevronLeft, ChevronRight, Clock, X } from 'lucide-react';
 import type { WorkActivity } from '@/types';
-import { formatDurationHMS } from '@/utils/timerHelpers';
+import { formatDurationHMS, formatElapsedMinutes } from '@/utils/timerHelpers';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -64,6 +64,15 @@ function formatDateTimeSafe(dateStr?: string | null) {
   } catch {
     return '—';
   }
+}
+
+function formatActivityComment(comment?: string | null) {
+  if (!comment) return '';
+  return comment.replace(/\(\+(\d+)s\)/g, (_match, rawSec) => {
+    const sec = Number(rawSec);
+    if (!Number.isFinite(sec)) return _match;
+    return `(+${formatElapsedMinutes(sec)})`;
+  });
 }
 
 export function WorkActivityTimelineCard({
@@ -359,13 +368,19 @@ export function WorkActivityTimelineCard({
                           </div>
                         </td>
 
-                        <td className="max-w-[260px] px-3 py-2 align-middle">
-                          <div className="truncate">
-                            <span className="font-semibold text-[#244530]">
+                        <td className="max-w-[300px] px-3 py-2 align-middle">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className="min-w-0 truncate font-semibold text-[#244530]"
+                              title={postTitle}
+                            >
                               {postTitle}
                             </span>
                             {clientName && (
-                              <span className="ml-1.5 text-[#546359]">
+                              <span
+                                className="max-w-[150px] shrink-0 truncate text-[#546359]"
+                                title={clientName}
+                              >
                                 ({clientName})
                               </span>
                             )}
@@ -395,7 +410,9 @@ export function WorkActivityTimelineCard({
                                   .join(' · ')}
                               </span>
                             ) : (
-                              act.comment && <span>{act.comment}</span>
+                              act.comment && (
+                                <span>{formatActivityComment(act.comment)}</span>
+                              )
                             )}
                             {!hasStatusChange &&
                               changes.length === 0 &&

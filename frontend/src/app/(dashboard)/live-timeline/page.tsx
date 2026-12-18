@@ -877,11 +877,6 @@ function AdminLiveTimelinePage() {
                                 m.row.employee.activeWorkSessionStart
                               }
                             />
-                          ) : m.totalLoggedSeconds > 0 ? (
-                            <LiveTimer
-                              baseSeconds={m.totalLoggedSeconds}
-                              variant="compact"
-                            />
                           ) : (
                             <span className="text-slate-400">—</span>
                           )}
