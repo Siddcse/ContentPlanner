@@ -1,7 +1,14 @@
 const mongoose = require('mongoose');
+const { generateUniqueSlug } = require('../utils/publicId');
 
 const ClientSchema = new mongoose.Schema(
   {
+    publicId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      index: true,
+    },
     agencyId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Agency',
@@ -87,5 +94,17 @@ ClientSchema.index({ agencyId: 1 });
 
 // Compound unique index on agencyId + email
 ClientSchema.index({ agencyId: 1, email: 1 }, { unique: true });
+
+ClientSchema.pre('save', async function () {
+  if (!this.publicId) {
+    this.publicId = await generateUniqueSlug(
+      this.constructor,
+      this.companyName || this.name,
+      null,
+      'client',
+      this._id
+    );
+  }
+});
 
 module.exports = mongoose.model('Client', ClientSchema);

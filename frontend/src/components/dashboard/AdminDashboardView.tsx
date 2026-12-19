@@ -95,6 +95,7 @@ interface ManagerStatRow {
 interface CompanyStatRow {
   client: {
     _id: string;
+    publicId?: string;
     name: string;
     companyName?: string;
     logo?: string;
@@ -710,7 +711,15 @@ export function AdminDashboardView() {
               sortedClients.slice(0, 7).map((cl) => (
                 <Link
                   key={cl.client._id}
-                  href={`/client-progress/${cl.client._id}`}
+                  href="/client-progress/details"
+                  onClick={() => {
+                    if (typeof window !== 'undefined') {
+                      window.sessionStorage.setItem(
+                        'sf_client_progress_id',
+                        cl.client.publicId || cl.client._id
+                      );
+                    }
+                  }}
                   className="flex items-center justify-between gap-3 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3]/50 p-3 transition hover:border-[#d5ded1] hover:bg-[#f7f9f3]"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">

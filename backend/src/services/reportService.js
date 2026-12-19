@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { Post, Client, Approval, PublishingLog } = require('../models');
+const { resolveEntityObjectId } = require('../utils/publicId');
 
 /**
  * Build an optional createdAt date range filter from query params.
@@ -134,7 +135,10 @@ const getOverview = async (agencyId, query = {}, user = null) => {
   const dateFilter = buildDateFilter(query);
   const postDateFilter = buildPostDateFilter(query);
   const agencyObjectId = new mongoose.Types.ObjectId(agencyId);
-  const clientObjectId = parseObjectId(query.clientId);
+  const resolvedClientId = query.clientId
+    ? await resolveEntityObjectId(Client, query.clientId, agencyId, 'cl')
+    : null;
+  const clientObjectId = resolvedClientId ? new mongoose.Types.ObjectId(resolvedClientId) : null;
   const { postScope, clientCountFilter } = await buildEmployeeScope(agencyId, user);
 
   const sixMonthsAgo = new Date();

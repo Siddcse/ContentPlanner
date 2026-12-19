@@ -1,7 +1,8 @@
 'use client';
 
-import { use, useMemo, useState } from 'react';
+import { use, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
   addDays,
@@ -53,7 +54,7 @@ import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 
 interface CompanyStatRow {
-  client: Pick<Client, '_id' | 'name' | 'companyName' | 'logo'>;
+  client: Pick<Client, '_id' | 'publicId' | 'name' | 'companyName' | 'logo'>;
   total: number;
   pending: number;
   inProgress: number;
@@ -133,7 +134,27 @@ export default function ClientProgressDetailPage({
 }: {
   params: Promise<{ clientId: string }>;
 }) {
-  const { clientId } = use(params);
+  const { clientId: routeClientId } = use(params);
+  const router = useRouter();
+  const [clientId, setClientId] = useState<string>(() =>
+    routeClientId && routeClientId !== 'details' ? routeClientId : ''
+  );
+
+  useEffect(() => {
+    if (routeClientId && routeClientId !== 'details') {
+      window.sessionStorage.setItem('sf_client_progress_id', routeClientId);
+      setClientId(routeClientId);
+      router.replace('/client-progress/details');
+      return;
+    }
+    const stored = window.sessionStorage.getItem('sf_client_progress_id') || '';
+    if (!stored) {
+      router.replace('/client-progress');
+      return;
+    }
+    setClientId(stored);
+  }, [routeClientId, router]);
+
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
 
   const [dateFilterOpen, setDateFilterOpen] = useState(false);
@@ -276,17 +297,21 @@ export default function ClientProgressDetailPage({
   const companyStat: CompanyStatRow | undefined = useMemo(
     () =>
       (monitoringData?.companyStats ?? []).find(
-        (c: CompanyStatRow) => c.client._id === clientId
+        (c: CompanyStatRow) =>
+          c.client._id === clientId || c.client.publicId === clientId
       ),
     [monitoringData?.companyStats, clientId]
   );
 
+  const resolvedClientObjectId = companyStat?.client._id || client?._id || clientId;
+
   const companyTasks: CompanyTask[] = useMemo(
     () =>
       (monitoringData?.tasks ?? []).filter(
-        (t: CompanyTask) => String(t.clientId?._id || t.clientId) === clientId
+        (t: CompanyTask) =>
+          String(t.clientId?._id || t.clientId) === resolvedClientObjectId
       ),
-    [monitoringData?.tasks, clientId]
+    [monitoringData?.tasks, resolvedClientObjectId]
   );
 
   const assignedMembers = useMemo(() => {
@@ -530,16 +555,13 @@ export default function ClientProgressDetailPage({
       ) : (
         <>
           {/* Summary KPI Strip */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {[
               { label: 'Total Tasks', value: stats.total, cls: 'text-[#1d2d22]', bg: 'bg-[#fefffb]' },
               { label: 'Pending', value: stats.pending, cls: 'text-[#546359]', bg: 'bg-[#fefffb]' },
               { label: 'Active', value: stats.inProgress, cls: 'text-[#244530]', bg: 'bg-[#e7f0e3]/60' },
-              { label: 'Submitted', value: stats.submitted, cls: 'text-amber-700', bg: 'bg-amber-50/70' },
-              { label: 'Approved', value: stats.approved, cls: 'text-emerald-700', bg: 'bg-emerald-50/70' },
+              { label: 'Complete', value: stats.approved, cls: 'text-emerald-700', bg: 'bg-emerald-50/70' },
               { label: 'Overdue', value: stats.overdue, cls: 'text-rose-700', bg: 'bg-rose-50/70' },
-              { label: 'Published', value: overview.publishedPosts ?? 0, cls: 'text-[#244530]', bg: 'bg-[#fefffb]' },
-              { label: 'Scheduled', value: overview.scheduledPosts ?? 0, cls: 'text-sky-700', bg: 'bg-[#fefffb]' },
             ].map((item) => (
               <Card key={item.label} className={`border-[#e1e6dc] ${item.bg}`}>
                 <CardContent className="p-3.5">

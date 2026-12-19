@@ -70,6 +70,7 @@ interface EmployeeStatRow {
   employee: Pick<
     User,
     | '_id'
+    | 'publicId'
     | 'name'
     | 'email'
     | 'profession'
@@ -244,16 +245,23 @@ export default function EmployeeProgressDetailPage({
   );
 
   const employeeRow = useMemo(
-    () => employeeStats.find((r) => r.employee._id === employeeId),
+    () =>
+      employeeStats.find(
+        (r) => r.employee._id === employeeId || r.employee.publicId === employeeId
+      ),
     [employeeStats, employeeId]
   );
+
+  const resolvedEmployeeObjectId = employeeRow?.employee._id || employeeId;
 
   const employeeTasks = useMemo(
     () =>
       allTasks.filter(
-        (t) => t.assignedTo?._id === employeeId || t.activeTimerUserId === employeeId
+        (t) =>
+          t.assignedTo?._id === resolvedEmployeeObjectId ||
+          t.activeTimerUserId === resolvedEmployeeObjectId
       ),
-    [allTasks, employeeId]
+    [allTasks, resolvedEmployeeObjectId]
   );
 
   const rangeBounds = useMemo(() => {

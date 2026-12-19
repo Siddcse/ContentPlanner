@@ -65,8 +65,19 @@ const ROLE_LABELS: Record<UserRole, string> = {
   client: 'Client',
 };
 
-function formatSegment(segment: string): string {
+const DETAIL_PARENT_SEGMENTS = new Set([
+  'client-progress',
+  'employee-progress',
+  'clients',
+  'posts',
+  'client-posts',
+]);
+
+function formatSegment(segment: string, prevSegment?: string): string {
   if (SEGMENT_LABELS[segment]) return SEGMENT_LABELS[segment];
+  if (prevSegment && DETAIL_PARENT_SEGMENTS.has(prevSegment) && segment !== 'new') {
+    return 'Details';
+  }
   if (segment.length >= 20 && /^[a-f0-9]+$/i.test(segment)) {
     return 'Details';
   }
@@ -111,7 +122,7 @@ export function TopNav({
 
   const segments = pathname.split('/').filter(Boolean);
   const breadcrumbs = segments.map((segment, index) => ({
-    label: formatSegment(segment),
+    label: formatSegment(segment, index > 0 ? segments[index - 1] : undefined),
     href: '/' + segments.slice(0, index + 1).join('/'),
     isLast: index === segments.length - 1,
   }));

@@ -43,6 +43,7 @@ export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
 
 export interface User {
   _id: string;
+  publicId?: string;
   name: string;
   email: string;
   role: UserRole;
@@ -82,6 +83,7 @@ export interface Agency {
 
 export interface Client {
   _id: string;
+  publicId?: string;
   agencyId: string;
   name: string;
   companyName?: string;

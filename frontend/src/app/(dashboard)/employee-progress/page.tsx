@@ -21,7 +21,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 
 interface EmployeeStatRow {
-  employee: Pick<User, '_id' | 'name' | 'email' | 'profession' | 'role' | 'avatar'>;
+  employee: Pick<User, '_id' | 'publicId' | 'name' | 'email' | 'profession' | 'role' | 'avatar'>;
   total: number;
   pending: number;
   inProgress: number;
@@ -115,7 +115,7 @@ export default function EmployeeProgressPage() {
           </div>
 
           <Select value={roleFilter} onValueChange={(v) => setRoleFilter(v ?? 'all')}>
-            <SelectTrigger>
+            <SelectTrigger className="w-full">
               <SelectValue>
                 {roleFilter === 'all'
                   ? 'All Roles'
@@ -132,7 +132,7 @@ export default function EmployeeProgressPage() {
           </Select>
 
           <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'all')}>
-            <SelectTrigger>
+            <SelectTrigger className="w-full">
               <SelectValue>
                 {statusFilter === 'all'
                   ? 'All Workloads'
@@ -186,12 +186,12 @@ export default function EmployeeProgressPage() {
                     role="button"
                     tabIndex={0}
                     onClick={() =>
-                      router.push(`/employee-progress/${row.employee._id}`)
+                      router.push(`/employee-progress/${row.employee.publicId || row.employee._id}`)
                     }
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        router.push(`/employee-progress/${row.employee._id}`);
+                        router.push(`/employee-progress/${row.employee.publicId || row.employee._id}`);
                       }
                     }}
                     className="cursor-pointer transition-colors hover:bg-[#f7f9f3]/80"

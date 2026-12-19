@@ -1,8 +1,15 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const { generateUniqueSlug } = require('../utils/publicId');
 
 const UserSchema = new mongoose.Schema(
   {
+    publicId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      index: true,
+    },
     name: {
       type: String,
       required: true,
@@ -148,8 +155,17 @@ const UserSchema = new mongoose.Schema(
 // index definition, which Mongoose warns about and MongoDB ignores.
 UserSchema.index({ agencyId: 1 });
 
-// Pre-save hook to hash password
+// Pre-save hook to generate publicId and hash password
 UserSchema.pre('save', async function () {
+  if (!this.publicId) {
+    this.publicId = await generateUniqueSlug(
+      this.constructor,
+      this.name,
+      null,
+      'user',
+      this._id
+    );
+  }
   if (!this.isModified('password')) {
     return;
   }

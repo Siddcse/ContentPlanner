@@ -4,6 +4,7 @@ const ApiError = require('../utils/ApiError');
 const ApiFeatures = require('../utils/apiFeatures');
 const { isAdminRole } = require('../constants/roles');
 const { detectImageMime, toImageBuffer } = require('../utils/imageHelper');
+const { ensurePublicIds, resolveEntityObjectId } = require('../utils/publicId');
 
 const CLIENT_LOGO_PATH_PREFIX = '/api/clients/';
 
@@ -28,15 +29,21 @@ const getClients = async (agencyId, queryStr = {}, user = null) => {
 
   const clients = await features.query;
   const total = await Client.countDocuments(baseFilter);
+  await ensurePublicIds(Client, clients, 'cl');
 
   return { clients, pagination: { ...features.pagination, total } };
 };
 
 /**
- * Get a single client by ID, scoped to agency.
+ * Get a single client by ID or opaque publicId, scoped to agency.
  */
 const getClient = async (id, agencyId, user = null) => {
-  const filter = { _id: id, agencyId };
+  const resolvedId = await resolveEntityObjectId(Client, id, agencyId, 'cl');
+  if (!resolvedId) {
+    throw new ApiError('Client not found', 404);
+  }
+
+  const filter = { _id: resolvedId, agencyId };
   if (user && !isAdminRole(user.role)) {
     filter.assignedMembers = user._id;
   }
@@ -48,6 +55,10 @@ const getClient = async (id, agencyId, user = null) => {
 
   if (!client) {
     throw new ApiError('Client not found', 404);
+  }
+
+  if (!client.publicId) {
+    await ensurePublicIds(Client, [client], 'cl');
   }
 
   return client;
@@ -97,6 +108,11 @@ const validateAssignedMembers = async (assignedMembers, agencyId) => {
  * Update a client.
  */
 const updateClient = async (id, data = {}, agencyId) => {
+  const resolvedId = await resolveEntityObjectId(Client, id, agencyId, 'cl');
+  if (!resolvedId) {
+    throw new ApiError('Client not found', 404);
+  }
+
   const updates = {};
   for (const field of CLIENT_EDITABLE_FIELDS) {
     if (data[field] !== undefined) {
@@ -115,7 +131,7 @@ const updateClient = async (id, data = {}, agencyId) => {
   }
 
   const client = await Client.findOneAndUpdate(
-    { _id: id, agencyId },
+    { _id: resolvedId, agencyId },
     updateOp,
     { new: true, runValidators: true }
   );

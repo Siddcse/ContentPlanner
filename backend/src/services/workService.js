@@ -10,6 +10,7 @@ const {
 const ApiError = require('../utils/ApiError');
 const notificationService = require('./notificationService');
 const { emitToAgency, getOnlineUserIds } = require('../sockets/socket');
+const { ensurePublicIds, resolveEntityObjectId } = require('../utils/publicId');
 const {
   ROLES,
   ADMIN_ROLES,
@@ -1146,9 +1147,11 @@ const getAdminMonitoring = async (agencyId, query = {}, requestingUser = null) =
   }
 
   const clients = await Client.find(clientQuery)
-    .select('name companyName logo assignedMembers')
+    .select('publicId name companyName logo assignedMembers')
     .sort('name')
     .lean();
+
+  await ensurePublicIds(Client, clients, 'cl');
 
   const allowedClientIds = clients.map((c) => c._id);
   const allowedMemberIds = Array.from(
@@ -1174,19 +1177,21 @@ const getAdminMonitoring = async (agencyId, query = {}, requestingUser = null) =
   const [employees, allPosts] = await Promise.all([
     User.find(employeeQuery)
       .select(
-        'name email role profession avatar activeWorkSessionStart totalWorkSeconds lastWorkActivityAt currentWork'
+        'publicId name email role profession avatar activeWorkSessionStart totalWorkSeconds lastWorkActivityAt currentWork'
       )
       .sort('name')
       .lean(),
     Post.find(postQuery)
       .select('-activityLog -submissions -description -shotList -contentCopy -notes -hashtags')
-      .populate('clientId', 'name companyName logo')
-      .populate('assignedTo', 'name email profession')
+      .populate('clientId', 'publicId name companyName logo')
+      .populate('assignedTo', 'publicId name email profession')
       .populate('importBatchId', 'campaignName dateRange')
       .populate('reviewedBy', 'name email')
       .sort({ deadline: 1, scheduledDate: 1, updatedAt: -1 })
       .lean(),
   ]);
+
+  await ensurePublicIds(User, employees, 'usr');
 
   const enrichedAll = allPosts.map((p) => ({
     ...p,
@@ -1569,9 +1574,14 @@ const getTaskHistory = async (postId, user) => {
  * Get activity history for an employee (Admin only).
  */
 const getEmployeeHistory = async (employeeId, agencyId) => {
+  const resolvedEmployeeId = await resolveEntityObjectId(User, employeeId, agencyId, 'usr');
+  if (!resolvedEmployeeId) {
+    return [];
+  }
+
   return WorkActivity.find({
     agencyId,
-    $or: [{ actorId: employeeId }, { assigneeId: employeeId }],
+    $or: [{ actorId: resolvedEmployeeId }, { assigneeId: resolvedEmployeeId }],
   })
     .populate('actorId', 'name email role')
     .populate('assigneeId', 'name email')
@@ -1638,9 +1648,11 @@ const getTaskApprovals = async (user, query = {}) => {
   }
 
   const clients = await Client.find(clientQuery)
-    .select('name companyName logo assignedMembers')
+    .select('publicId name companyName logo assignedMembers')
     .sort('name')
     .lean();
+
+  await ensurePublicIds(Client, clients, 'cl');
 
   const allowedClientIds = clients.map((c) => c._id);
   if (

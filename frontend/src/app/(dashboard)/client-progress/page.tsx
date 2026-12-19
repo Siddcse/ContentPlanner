@@ -1,12 +1,11 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowUpRight,
-  BarChart3,
   Building2,
+  ChevronRight,
   Radio,
   Search,
 } from 'lucide-react';
@@ -14,8 +13,7 @@ import { workApi } from '@/services/api';
 import { ClientLogo } from '@/components/clients/ClientLogo';
 import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
 import type { Client } from '@/types';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import {
@@ -28,7 +26,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 
 interface CompanyStatRow {
-  client: Pick<Client, '_id' | 'name' | 'companyName' | 'logo'>;
+  client: Pick<Client, '_id' | 'publicId' | 'name' | 'companyName' | 'logo'>;
   total: number;
   pending: number;
   inProgress: number;
@@ -39,6 +37,7 @@ interface CompanyStatRow {
 }
 
 export default function ClientProgressPage() {
+  const router = useRouter();
   const [search, setSearch] = useState('');
   const [clientFilter, setClientFilter] = useState('all');
   const [progressFilter, setProgressFilter] = useState('all');
@@ -74,6 +73,19 @@ export default function ClientProgressPage() {
       return true;
     });
   }, [companyStats, clientFilter, search, progressFilter]);
+
+  const summary = useMemo(() => {
+    return filteredCompanies.reduce(
+      (acc, row) => {
+        acc.totalTasks += row.total;
+        acc.approved += row.approved;
+        acc.active += row.inProgress + row.submitted;
+        acc.overdue += row.overdue;
+        return acc;
+      },
+      { totalTasks: 0, approved: 0, active: 0, overdue: 0 }
+    );
+  }, [filteredCompanies]);
 
   return (
     <div className="space-y-6">
@@ -123,7 +135,7 @@ export default function ClientProgressPage() {
             value={progressFilter}
             onValueChange={(v) => setProgressFilter(v ?? 'all')}
           >
-            <SelectTrigger>
+            <SelectTrigger className="w-full">
               <SelectValue>
                 {progressFilter === 'all'
                   ? 'All Progress States'
@@ -147,11 +159,53 @@ export default function ClientProgressPage() {
         </CardContent>
       </Card>
 
-      {/* Company Progress Cards */}
+      {/* Summary Strip */}
+      {!monitoringQuery.isLoading && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Card className="border-[#e1e6dc] bg-[#fefffb] py-0 shadow-2xs">
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-[#546359]">Companies</p>
+              <p className="mt-1 text-2xl font-bold text-[#1d2d22] tabular-nums">
+                {filteredCompanies.length}
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="border-[#e1e6dc] bg-[#fefffb] py-0 shadow-2xs">
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-[#546359]">Total Tasks</p>
+              <p className="mt-1 text-2xl font-bold text-[#1d2d22] tabular-nums">
+                {summary.totalTasks}
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="border-[#e1e6dc] bg-[#fefffb] py-0 shadow-2xs">
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-[#546359]">Active / In Review</p>
+              <p className="mt-1 text-2xl font-bold text-[#244530] tabular-nums">
+                {summary.active}
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="border-[#e1e6dc] bg-[#fefffb] py-0 shadow-2xs">
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-[#546359]">Overdue</p>
+              <p
+                className={`mt-1 text-2xl font-bold tabular-nums ${
+                  summary.overdue > 0 ? 'text-red-600' : 'text-[#1d2d22]'
+                }`}
+              >
+                {summary.overdue}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Company Progress Table */}
       {monitoringQuery.isLoading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="space-y-3">
           {Array.from({ length: 6 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-44 w-full rounded-xl" />
+            <Skeleton key={idx} className="h-16 w-full rounded-xl" />
           ))}
         </div>
       ) : filteredCompanies.length === 0 ? (
@@ -161,76 +215,114 @@ export default function ClientProgressPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filteredCompanies.map((row) => {
-            const displayName = row.client.companyName || row.client.name;
-            return (
-              <Link
-                key={row.client._id}
-                href={`/client-progress/${row.client._id}`}
-                className="block focus:outline-none"
-              >
-                <Card className="group h-full cursor-pointer border-[#e1e6dc] bg-[#fefffb] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#244530]/40 hover:shadow-md">
-                  <CardHeader className="pb-2">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <ClientLogo
-                          logo={row.client.logo}
-                          name={displayName}
-                          sizeClassName="h-11 w-11 rounded-xl"
-                        />
-                        <div className="min-w-0">
-                          <CardTitle className="truncate text-base text-[#1d2d22]">
-                            {displayName}
-                          </CardTitle>
-                          {row.client.companyName && row.client.name !== row.client.companyName && (
-                            <p className="truncate text-xs text-[#546359]">
-                              {row.client.name}
+        <Card className="gap-0 overflow-hidden border-[#e1e6dc] bg-[#fefffb] py-0 shadow-2xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#e1e6dc] bg-[#f7f9f3] text-xs text-[#546359]">
+                <tr>
+                  <th className="px-4 py-3.5 font-semibold uppercase tracking-wider">Company</th>
+                  <th className="min-w-[200px] px-4 py-3.5 font-semibold uppercase tracking-wider">
+                    Completion
+                  </th>
+                  <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Tasks</th>
+                  <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Pending</th>
+                  <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Active</th>
+                  <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">In Review</th>
+                  <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Overdue</th>
+                  <th className="w-10 px-3 py-3.5" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#e1e6dc]">
+                {filteredCompanies.map((row) => {
+                  const displayName = row.client.companyName || row.client.name;
+                  const clientRouteId = row.client.publicId || row.client._id;
+                  const openClientDetails = () => {
+                    if (typeof window !== 'undefined') {
+                      window.sessionStorage.setItem('sf_client_progress_id', clientRouteId);
+                    }
+                    router.push('/client-progress/details');
+                  };
+                  return (
+                    <tr
+                      key={row.client._id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={openClientDetails}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openClientDetails();
+                        }
+                      }}
+                      className="group cursor-pointer transition-colors hover:bg-[#f7f9f3]/80"
+                    >
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <ClientLogo
+                            logo={row.client.logo}
+                            name={displayName}
+                            sizeClassName="h-10 w-10 shrink-0 rounded-xl"
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate text-[15px] font-semibold text-[#1d2d22]">
+                              {displayName}
                             </p>
-                          )}
+                            {row.client.companyName && row.client.name !== row.client.companyName && (
+                              <p className="truncate text-xs text-[#546359]">
+                                {row.client.name}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                      <Badge
-                        variant="outline"
-                        className="shrink-0 border-[#d5ded1] bg-[#e7f0e3] text-xs font-semibold text-[#244530]"
-                      >
-                        {row.progressPct}%
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-3 text-xs">
-                    <div className="flex justify-between text-[#546359]">
-                      <span>Completion ({row.approved}/{row.total})</span>
-                      <span className="font-semibold text-[#1d2d22]">{row.total} tasks</span>
-                    </div>
-                    <Progress value={row.progressPct} className="h-2" />
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      <Badge variant="outline">Pending: {row.pending}</Badge>
-                      <Badge variant="outline" className="border-[#d5ded1] bg-[#e7f0e3] text-[#244530]">
-                        Active: {row.inProgress}
-                      </Badge>
-                      <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-800">
-                        Review: {row.submitted}
-                      </Badge>
-                      {row.overdue > 0 && (
-                        <Badge className="bg-rose-100 text-rose-700">
-                          Overdue: {row.overdue}
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="flex items-center justify-between border-t border-[#e1e6dc] pt-2 text-[11px] font-medium text-[#244530]">
-                      <span className="inline-flex items-center gap-1">
-                        <BarChart3 className="h-3.5 w-3.5" />
-                        Open Report &amp; Team Details
-                      </span>
-                      <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                    </div>
-                  </CardContent>
-                </Card>
-              </Link>
-            );
-          })}
-        </div>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <Progress value={row.progressPct} className="h-2 w-28 shrink-0" />
+                          <span className="text-xs font-semibold text-[#244530] tabular-nums">
+                            {row.progressPct}%
+                          </span>
+                          <span className="text-xs text-[#546359] tabular-nums">
+                            ({row.approved}/{row.total})
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3.5 text-sm font-bold text-[#1d2d22] tabular-nums">
+                        {row.total}
+                      </td>
+                      <td className="px-3 py-3.5 text-sm font-medium text-[#546359] tabular-nums">
+                        {row.pending}
+                      </td>
+                      <td className="px-3 py-3.5">
+                        <span className="rounded-full bg-[#e7f0e3] px-3 py-1 text-sm font-semibold text-[#244530] tabular-nums">
+                          {row.inProgress}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3.5">
+                        <span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-800 tabular-nums">
+                          {row.submitted}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3.5">
+                        <span
+                          className={`rounded-full px-3 py-1 text-sm font-semibold tabular-nums ${
+                            row.overdue > 0
+                              ? 'bg-red-50 text-red-600'
+                              : 'bg-slate-100 text-[#546359]'
+                          }`}
+                        >
+                          {row.overdue}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3.5 text-right">
+                        <ChevronRight className="ml-auto h-4 w-4 text-[#546359] transition-transform group-hover:translate-x-0.5" />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       )}
     </div>
   );
