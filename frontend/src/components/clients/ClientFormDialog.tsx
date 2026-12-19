@@ -102,11 +102,13 @@ function TeamMemberSearchInput({
   value,
   onChange,
   onSelectMember,
+  onRemoveMember,
   placeholder,
   teamMembers,
   isLoading = false,
-}: TeamMemberSearchInputProps) {
+}: TeamMemberSearchInputProps & { onRemoveMember?: (memberName: string) => void }) {
   const [openDropdown, setOpenDropdown] = useState(false);
+  const [searchText, setSearchText] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -119,7 +121,13 @@ function TeamMemberSearchInput({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const query = value.trim().toLowerCase();
+  const selectedNames = value
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const selectedLower = new Set(selectedNames.map((n) => n.toLowerCase()));
+
+  const query = searchText.trim().toLowerCase();
   const filteredMembers = teamMembers.filter((m) => {
     if (!query) return true;
     return (
@@ -129,30 +137,74 @@ function TeamMemberSearchInput({
     );
   });
 
+  const handleToggleMember = (member: User) => {
+    const memberName = (member.name || '').trim();
+    if (!memberName) return;
+    const lower = memberName.toLowerCase();
+    if (selectedLower.has(lower)) {
+      const next = selectedNames.filter((n) => n.toLowerCase() !== lower);
+      onChange(next.join(', '));
+      onRemoveMember?.(memberName);
+    } else {
+      const next = [...selectedNames, memberName];
+      onChange(next.join(', '));
+      onSelectMember?.(member);
+    }
+    setSearchText('');
+  };
+
+  const handleRemoveChip = (nameToRemove: string) => {
+    const lower = nameToRemove.toLowerCase();
+    const next = selectedNames.filter((n) => n.toLowerCase() !== lower);
+    onChange(next.join(', '));
+    onRemoveMember?.(nameToRemove);
+  };
+
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative space-y-1.5">
+      {selectedNames.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {selectedNames.map((name) => (
+            <span
+              key={name}
+              className="inline-flex items-center gap-1 rounded-full border border-[#d5ded1] bg-[#e7f0e3] px-2.5 py-0.5 text-xs font-medium text-[#244530]"
+            >
+              {name}
+              <button
+                type="button"
+                onClick={() => handleRemoveChip(name)}
+                aria-label={`Remove ${name}`}
+                className="rounded-full p-0.5 text-[#244530]/70 hover:bg-[#d5ded1] hover:text-[#1d2d22]"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
       <div className="relative flex items-center">
         <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-slate-400" />
         <Input
           id={id}
-          value={value}
+          value={searchText}
           onFocus={() => setOpenDropdown(true)}
           onChange={(e) => {
-            onChange(e.target.value);
+            setSearchText(e.target.value);
             setOpenDropdown(true);
           }}
           placeholder={placeholder}
           autoComplete="off"
           className="h-10 border-[#e1e6dc] pl-8 pr-8 focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
         />
-        {value && (
+        {searchText && (
           <button
             type="button"
             onClick={() => {
-              onChange('');
+              setSearchText('');
               setOpenDropdown(true);
             }}
-            aria-label="Clear selection"
+            aria-label="Clear search"
             className="absolute right-2.5 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-[#546359]"
           >
             <X className="h-3.5 w-3.5" />
@@ -169,21 +221,18 @@ function TeamMemberSearchInput({
             </div>
           ) : filteredMembers.length === 0 ? (
             <div className="px-3 py-2 text-xs text-[#546359]">
-              No matching team member{value ? ` for "${value}"` : ''}. You can keep typing a custom name.
+              No matching team member{searchText ? ` for "${searchText}"` : ''}.
             </div>
           ) : (
             filteredMembers.map((member) => {
-              const isSelected =
-                value.trim().toLowerCase() === (member.name || '').trim().toLowerCase();
+              const isSelected = selectedLower.has((member.name || '').trim().toLowerCase());
               return (
                 <button
                   key={member._id}
                   type="button"
                   onMouseDown={(e) => {
                     e.preventDefault();
-                    onChange(member.name);
-                    onSelectMember?.(member);
-                    setOpenDropdown(false);
+                    handleToggleMember(member);
                   }}
                   className={cn(
                     'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition hover:bg-[#e7f0e3]',
@@ -457,7 +506,8 @@ export function ClientFormDialog({
       : '';
 
     const matchedRoleMemberIds = [values.designer, values.videoEditor, values.smmLead]
-      .map((name) => (name || '').trim().toLowerCase())
+      .flatMap((val) => (val || '').split(','))
+      .map((name) => name.trim().toLowerCase())
       .filter(Boolean)
       .map((lowerName) =>
         teamMembers.find((m) => (m.name || '').trim().toLowerCase() === lowerName)?._id
