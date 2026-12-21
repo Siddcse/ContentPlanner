@@ -1,4 +1,5 @@
 const agencyService = require('../services/agencyService');
+const aiSettingsService = require('../services/aiSettingsService');
 const catchAsync = require('../utils/catchAsync');
 
 const getAgency = catchAsync(async (req, res) => {
@@ -28,8 +29,72 @@ const getAgencyFeatures = catchAsync(async (req, res) => {
   });
 });
 
+const getAiSettings = catchAsync(async (req, res) => {
+  const data = await aiSettingsService.getAiSettings(req.user.agencyId);
+  res.status(200).json({ success: true, data });
+});
+
+const updateAiSettings = catchAsync(async (req, res) => {
+  const data = await aiSettingsService.updateAiSettings(req.user.agencyId, req.body);
+  res.status(200).json({ success: true, data });
+});
+
+const upsertAiProvider = catchAsync(async (req, res) => {
+  const data = await aiSettingsService.upsertAiProvider(req.user.agencyId, req.body);
+  res.status(200).json({ success: true, data });
+});
+
+const deleteAiProvider = catchAsync(async (req, res) => {
+  const data = await aiSettingsService.deleteAiProvider(req.user.agencyId, req.params.providerId);
+  res.status(200).json({ success: true, data });
+});
+
+const testAiProvider = catchAsync(async (req, res) => {
+  const result = await aiSettingsService.testAiProviderConnection(
+    req.user.agencyId,
+    req.params.providerId
+  );
+  res.status(200).json({ success: true, data: result });
+});
+
+const addProviderModel = catchAsync(async (req, res) => {
+  const data = await aiSettingsService.addProviderModel(
+    req.user.agencyId,
+    req.params.providerId,
+    req.body
+  );
+  res.status(200).json({ success: true, data });
+});
+
+const updateProviderModel = catchAsync(async (req, res) => {
+  const data = await aiSettingsService.updateProviderModel(
+    req.user.agencyId,
+    req.params.providerId,
+    req.params.modelId,
+    req.body
+  );
+  res.status(200).json({ success: true, data });
+});
+
+const deleteProviderModel = catchAsync(async (req, res) => {
+  const data = await aiSettingsService.deleteProviderModel(
+    req.user.agencyId,
+    req.params.providerId,
+    req.params.modelId
+  );
+  res.status(200).json({ success: true, data });
+});
+
 module.exports = {
   getAgency,
   updateAgency,
   getAgencyFeatures,
+  getAiSettings,
+  updateAiSettings,
+  upsertAiProvider,
+  deleteAiProvider,
+  testAiProvider,
+  addProviderModel,
+  updateProviderModel,
+  deleteProviderModel,
 };

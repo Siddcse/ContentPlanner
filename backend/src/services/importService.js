@@ -8,6 +8,7 @@ const {
 } = require('../models');
 const ApiError = require('../utils/ApiError');
 const { parseHtmlContentCalendar } = require('./htmlCalendarParser');
+const aiSettingsService = require('./aiSettingsService');
 const { fetchPublicWebpage } = require('../utils/safeUrlFetcher');
 const notificationService = require('./notificationService');
 const { AGENCY_ROLES, ROLES } = require('../constants/roles');
@@ -58,9 +59,12 @@ const buildImportPreviewContext = async ({
   forceAi = false,
   extraMeta = {},
 }) => {
+  const aiRuntimeConfig = await aiSettingsService.getDecryptedAiRuntimeConfig(agencyId);
   let parsed = await parseHtmlContentCalendar(sourceBuffer, sourceLabel, {
     sectionHint,
     forceAi,
+    aiRuntimeConfig,
+    agencyId,
   });
 
   let matchedProfile = null;

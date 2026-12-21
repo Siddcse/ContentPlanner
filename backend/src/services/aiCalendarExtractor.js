@@ -5,6 +5,8 @@
  * Never invents missing values; validates returned JSON strictly.
  */
 
+const { recordAiUsage } = require('./aiSettingsService');
+
 const DEFAULT_CHUNK_SIZE = 35000;
 const AI_REQUEST_TIMEOUT_MS = 45000;
 
@@ -133,11 +135,14 @@ const extractErrorDetail = async (res) => {
   }
 };
 
-const extractWithGemini = async (prompt, apiKey) => {
+const extractWithGemini = async (prompt, apiKey, preferredModels = null) => {
   const configuredModel = process.env.GEMINI_MODEL;
-  const modelsToTry = configuredModel
-    ? [configuredModel]
-    : ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+  const modelsToTry =
+    Array.isArray(preferredModels) && preferredModels.length > 0
+      ? preferredModels
+      : configuredModel
+        ? [configuredModel]
+        : ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 
   let lastError = null;
   for (let idx = 0; idx < modelsToTry.length; idx++) {
@@ -184,14 +189,24 @@ const extractWithGemini = async (prompt, apiKey) => {
     if (!text) {
       throw new Error('Gemini returned an empty response');
     }
-    return parseJsonFromText(text);
+    const parsed = parseJsonFromText(text);
+    const usageMeta = json?.usageMetadata || {};
+    return {
+      ...parsed,
+      _usage: {
+        providerId: 'gemini',
+        modelId: model,
+        inputTokens: Number(usageMeta.promptTokenCount || 0),
+        outputTokens: Number(usageMeta.candidatesTokenCount || 0),
+      },
+    };
   }
 
   throw lastError || new Error('Gemini API request failed');
 };
 
-const extractWithOpenAI = async (prompt, apiKey) => {
-  const model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
+const extractWithOpenAI = async (prompt, apiKey, preferredModel = null) => {
+  const model = preferredModel || process.env.OPENAI_MODEL || 'gpt-4o-mini';
   let res;
   try {
     res = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -228,7 +243,67 @@ const extractWithOpenAI = async (prompt, apiKey) => {
   if (!text) {
     throw new Error('OpenAI returned an empty response');
   }
-  return parseJsonFromText(text);
+  const parsed = parseJsonFromText(text);
+  return {
+    ...parsed,
+    _usage: {
+      providerId: 'openai',
+      modelId: model,
+      inputTokens: Number(json?.usage?.prompt_tokens || 0),
+      outputTokens: Number(json?.usage?.completion_tokens || 0),
+    },
+  };
+};
+
+const extractWithAnthropic = async (prompt, apiKey, preferredModel = null) => {
+  const model = preferredModel || process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-5';
+  let res;
+  try {
+    res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+      },
+      signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
+      body: JSON.stringify({
+        model,
+        max_tokens: 4096,
+        temperature: 0.1,
+        messages: [{ role: 'user', content: prompt }],
+      }),
+    });
+  } catch (err) {
+    if (err.name === 'TimeoutError' || err.name === 'AbortError') {
+      throw new Error('Anthropic API request timed out');
+    }
+    throw new Error(`Anthropic network error: ${err.message}`);
+  }
+
+  if (res.status === 429) {
+    throw new Error('Anthropic API rate limit exceeded (429). Please retry shortly.');
+  }
+  if (!res.ok) {
+    const detail = await extractErrorDetail(res);
+    throw new Error(`Anthropic API error (${res.status})${detail ? `: ${detail}` : ''}`);
+  }
+
+  const json = await res.json();
+  const text = json?.content?.[0]?.text || '';
+  if (!text) {
+    throw new Error('Anthropic returned an empty response');
+  }
+  const parsed = parseJsonFromText(text);
+  return {
+    ...parsed,
+    _usage: {
+      providerId: 'anthropic',
+      modelId: model,
+      inputTokens: Number(json?.usage?.input_tokens || 0),
+      outputTokens: Number(json?.usage?.output_tokens || 0),
+    },
+  };
 };
 
 const normalizeAiPost = (p) => {
@@ -306,16 +381,75 @@ const splitOversizedText = (text, maxChars = DEFAULT_CHUNK_SIZE, overlap = 500) 
   return chunks;
 };
 
-const extractCalendarWithAI = async (chunksOrText) => {
-  const geminiKey = process.env.GEMINI_API_KEY || process.env.Gemini_API_Key;
-  const openAiKey = process.env.OPENAI_API_KEY || process.env.OpenAI_API_Key;
+const extractCalendarWithAI = async (chunksOrText, options = {}) => {
+  const runtimeConfig = options?.aiRuntimeConfig || null;
+  const agencyId = options?.agencyId || null;
 
-  if (!geminiKey && !openAiKey) {
+  if (runtimeConfig && runtimeConfig.aiEnabled === false) {
+    return {
+      used: false,
+      configured: true,
+      error: 'AI features are disabled in Agency AI Settings.',
+      plan: null,
+      records: [],
+      chunksProcessed: 0,
+      warnings: [],
+    };
+  }
+
+  const envGeminiKey = process.env.GEMINI_API_KEY || process.env.Gemini_API_Key;
+  const envOpenAiKey = process.env.OPENAI_API_KEY || process.env.OpenAI_API_Key;
+  const envAnthropicKey = process.env.ANTHROPIC_API_KEY || '';
+
+  const providersById = runtimeConfig?.providersById || {};
+  const primaryRoute = runtimeConfig?.taskRouting?.calendarExtraction || {
+    providerId: 'gemini',
+    modelId: 'gemini-3.8-flash',
+  };
+  const fallbackRoute = runtimeConfig?.taskRouting?.fallbackModel || {
+    providerId: 'gemini',
+    modelId: 'gemini-3.5-flash-lite',
+  };
+
+  const resolveProviderExec = () => {
+    if (runtimeConfig) {
+      const candidateIds = Array.from(
+        new Set([
+          primaryRoute.providerId,
+          fallbackRoute.providerId,
+          ...Object.keys(providersById),
+        ])
+      );
+      for (const pid of candidateIds) {
+        const p = providersById[pid];
+        if (!p || !p.isActive || !p.apiKey) continue;
+        const enabledModels = (p.models || []).filter((m) => m.enabled).map((m) => m.modelId);
+        const primaryModel =
+          pid === primaryRoute.providerId && primaryRoute.modelId ? primaryRoute.modelId : null;
+        const fallbackModel =
+          pid === fallbackRoute.providerId && fallbackRoute.modelId ? fallbackRoute.modelId : null;
+        const orderedModels = Array.from(
+          new Set([primaryModel, fallbackModel, ...enabledModels].filter(Boolean))
+        );
+        return { providerId: pid, apiKey: p.apiKey, orderedModels };
+      }
+    }
+    if (envGeminiKey) return { providerId: 'gemini', apiKey: envGeminiKey, orderedModels: null };
+    if (envOpenAiKey) return { providerId: 'openai', apiKey: envOpenAiKey, orderedModels: null };
+    if (envAnthropicKey) {
+      return { providerId: 'anthropic', apiKey: envAnthropicKey, orderedModels: null };
+    }
+    return null;
+  };
+
+  const activeProvider = resolveProviderExec();
+
+  if (!activeProvider) {
     return {
       used: false,
       configured: false,
       error:
-        'AI fallback is not configured (set GEMINI_API_KEY or OPENAI_API_KEY in backend/.env to enable).',
+        'AI fallback is not configured (add an API key in Settings → AI Settings or set GEMINI_API_KEY / OPENAI_API_KEY).',
       plan: null,
       records: [],
       chunksProcessed: 0,
@@ -352,9 +486,33 @@ const extractCalendarWithAI = async (chunksOrText) => {
   for (let i = 0; i < chunks.length; i++) {
     try {
       const prompt = buildPrompt(chunks[i], i, chunks.length);
-      const parsed = geminiKey
-        ? await extractWithGemini(prompt, geminiKey)
-        : await extractWithOpenAI(prompt, openAiKey);
+      let parsed;
+      if (activeProvider.providerId === 'gemini') {
+        parsed = await extractWithGemini(prompt, activeProvider.apiKey, activeProvider.orderedModels);
+      } else if (activeProvider.providerId === 'openai') {
+        parsed = await extractWithOpenAI(
+          prompt,
+          activeProvider.apiKey,
+          activeProvider.orderedModels?.[0]
+        );
+      } else if (activeProvider.providerId === 'anthropic') {
+        parsed = await extractWithAnthropic(
+          prompt,
+          activeProvider.apiKey,
+          activeProvider.orderedModels?.[0]
+        );
+      }
+
+      if (agencyId && parsed?._usage) {
+        recordAiUsage(agencyId, {
+          task: 'calendar_extraction',
+          providerId: parsed._usage.providerId,
+          modelId: parsed._usage.modelId,
+          inputTokens: parsed._usage.inputTokens,
+          outputTokens: parsed._usage.outputTokens,
+          status: 'success',
+        });
+      }
 
       if (parsed?.partial) partialRecoveryUsed = true;
 
@@ -387,6 +545,15 @@ const extractCalendarWithAI = async (chunksOrText) => {
       }
     } catch (err) {
       chunkErrors.push(`Chunk ${i + 1}/${chunks.length}: ${err.message}`);
+      if (agencyId) {
+        recordAiUsage(agencyId, {
+          task: 'calendar_extraction',
+          providerId: activeProvider.providerId,
+          modelId: activeProvider.orderedModels?.[0] || '',
+          status: 'error',
+          error: err.message,
+        });
+      }
     }
   }
 

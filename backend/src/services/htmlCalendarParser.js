@@ -1477,7 +1477,13 @@ const applyMappingToRecords = (
     }
 
     const rawDate = cleanText(mapped.scheduledDate || '');
-    const parsedDate = parseFlexibleDate(rawDate, defaultYear, defaultMonth);
+    const titleCandidate = cleanText(mapped.title || '');
+    const titleAsDate =
+      !rawDate && titleCandidate
+        ? parseFlexibleDate(titleCandidate, defaultYear, defaultMonth)
+        : null;
+    const effectiveRawDate = rawDate || (titleAsDate ? titleCandidate : '');
+    const parsedDate = parseFlexibleDate(effectiveRawDate, defaultYear, defaultMonth);
     const parsedEndDate = parseFlexibleDate(mapped.scheduledEndDate || '', defaultYear, defaultMonth);
     const contentFormat = cleanText(mapped.contentFormat || '');
     const postType = normalizePostType(contentFormat);
@@ -1501,31 +1507,32 @@ const applyMappingToRecords = (
     const extractionMethod = meta.extractionMethod || strategy;
     const sourceLocation = meta.sourceLocation || `${strategy}#${index + 1}`;
 
+    const mappedTitle = titleAsDate ? '' : titleCandidate;
     const missingFields = [];
     const validationWarnings = [];
-    if (!mapped.title) {
+    if (!mappedTitle) {
       missingFields.push('title');
       validationWarnings.push('Missing title');
     }
     if (!parsedDate) {
       missingFields.push('scheduledDate');
-      if (rawDate && /^\d{1,2}$/.test(rawDate) && (defaultYear === null || defaultMonth === null)) {
-        validationWarnings.push(`Month/year missing for day "${rawDate}"`);
-      } else if (rawDate) {
-        validationWarnings.push(`Invalid or unparsed date "${rawDate}"`);
+      if (effectiveRawDate && /^\d{1,2}$/.test(effectiveRawDate) && (defaultYear === null || defaultMonth === null)) {
+        validationWarnings.push(`Month/year missing for day "${effectiveRawDate}"`);
+      } else if (effectiveRawDate) {
+        validationWarnings.push(`Invalid or unparsed date "${effectiveRawDate}"`);
       } else {
         validationWarnings.push('Missing scheduledDate');
       }
     }
 
-    const hasRealTitle = Boolean(cleanText(mapped.title || ''));
+    const hasRealTitle = Boolean(mappedTitle);
     const hasContent = Boolean(caption || mapped.description || mapped.onScreenText || mapped.shotList);
-    const isEmptyRecord = !hasRealTitle && !rawDate && !hasContent;
+    const isEmptyRecord = !hasRealTitle && !effectiveRawDate && !hasContent;
 
     let confidenceScore = 0;
     if (hasRealTitle) confidenceScore += 25;
     if (parsedDate) confidenceScore += 25;
-    else if (rawDate) confidenceScore += 10;
+    else if (effectiveRawDate) confidenceScore += 10;
     if (contentFormat) confidenceScore += 15;
     if (hasContent) confidenceScore += 15;
     if (platforms.length > 0 || mapped.contentPillar) confidenceScore += 10;
@@ -1537,10 +1544,10 @@ const applyMappingToRecords = (
 
     return {
       tempId: `import-${index + 1}`,
-      title: cleanText(mapped.title || '') || `Imported Post #${index + 1}`,
+      title: mappedTitle || `Imported Post #${index + 1}`,
       scheduledDate: parsedDate,
       scheduledEndDate: parsedEndDate,
-      rawDate,
+      rawDate: effectiveRawDate,
       postType,
       contentFormat,
       contentPillar: cleanText(mapped.contentPillar || ''),
@@ -1905,15 +1912,33 @@ const parseHtmlContentCalendar = async (
   }
 
   let aiInfo = { used: false, configured: false, error: null, chunksProcessed: 0, warnings: [] };
-  const isAiConfigured = Boolean(
-    process.env.GEMINI_API_KEY ||
-      process.env.Gemini_API_Key ||
-      process.env.OPENAI_API_KEY ||
-      process.env.OpenAI_API_Key
+  const aiRuntimeConfig = options.aiRuntimeConfig || null;
+  const aiEnabledInSettings = aiRuntimeConfig ? aiRuntimeConfig.aiEnabled !== false : true;
+  const autoFallbackInSettings = aiRuntimeConfig
+    ? aiRuntimeConfig.autoFallbackEnabled !== false
+    : true;
+  const hasAgencyAiKey = Boolean(
+    aiRuntimeConfig &&
+      Object.values(aiRuntimeConfig.providersById || {}).some((p) => p?.isActive && p?.apiKey)
   );
+  const isAiConfigured =
+    hasAgencyAiKey ||
+    Boolean(
+      process.env.GEMINI_API_KEY ||
+        process.env.Gemini_API_Key ||
+        process.env.OPENAI_API_KEY ||
+        process.env.OpenAI_API_Key ||
+        process.env.ANTHROPIC_API_KEY
+    );
 
-  let shouldRunAi = Boolean(options.forceAi) || !extracted;
-  if (!shouldRunAi && extracted && isAiConfigured && !options.savedFieldMappings) {
+  let shouldRunAi = Boolean(options.forceAi) || (!extracted && autoFallbackInSettings);
+  if (
+    !shouldRunAi &&
+    extracted &&
+    autoFallbackInSettings &&
+    isAiConfigured &&
+    !options.savedFieldMappings
+  ) {
     const preAutoMap = suggestFieldMappings(extracted.rawKeys || [], extracted.records || []);
     const preMapped = applyMappingToRecords(extracted.records || [], preAutoMap.mappings, {
       ...validationContext,
@@ -1937,9 +1962,12 @@ const parseHtmlContentCalendar = async (
     }
   }
 
-  if (shouldRunAi) {
+  if (shouldRunAi && aiEnabledInSettings) {
     const chunks = prepareAiChunks(rawHtml);
-    const aiRes = await extractCalendarWithAI(chunks.length > 0 ? chunks : cleanText($('body').text()));
+    const aiRes = await extractCalendarWithAI(
+      chunks.length > 0 ? chunks : cleanText($('body').text()),
+      { aiRuntimeConfig, agencyId: options.agencyId }
+    );
     aiInfo = {
       used: aiRes.used,
       configured: aiRes.configured,

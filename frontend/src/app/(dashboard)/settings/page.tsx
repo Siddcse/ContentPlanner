@@ -9,6 +9,7 @@ import { z } from 'zod';
 import toast from 'react-hot-toast';
 import {
   AlertCircle,
+  Bot,
   Building2,
   CreditCard,
   Eye,
@@ -36,6 +37,7 @@ import {
   useManagerClientBadge,
 } from '@/components/clients/ClientLogo';
 import { postsApi } from '@/services/api';
+import { AiSettingsPanel } from '@/components/settings/AiSettingsPanel';
 import { resolveAvatarUrl } from '@/lib/avatar';
 import type { Agency, Post, SubscriptionPlan, User, UserRole } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -654,6 +656,12 @@ export default function SettingsPage() {
             <TabsTrigger value="agency" className="gap-2">
               <Building2 className="h-4 w-4" />
               Agency Workspace
+            </TabsTrigger>
+          )}
+          {isAgencyAdmin && (
+            <TabsTrigger value="ai" className="gap-2">
+              <Bot className="h-4 w-4" />
+              AI Settings
             </TabsTrigger>
           )}
         </TabsList>
@@ -1493,6 +1501,12 @@ export default function SettingsPage() {
             </Card>
           )}
         </TabsContent>
+        )}
+
+        {isAgencyAdmin && (
+          <TabsContent value="ai" className="space-y-6">
+            <AiSettingsPanel />
+          </TabsContent>
         )}
       </Tabs>
     </div>

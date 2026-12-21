@@ -350,6 +350,74 @@ export const agencyApi = {
     const res = await api.put('/agency', data);
     return res.data;
   },
+  getAiSettings: async () => {
+    const res = await api.get('/agency/ai-settings');
+    return res.data;
+  },
+  updateAiSettings: async (data: {
+    aiEnabled?: boolean;
+    autoFallbackEnabled?: boolean;
+    monthlyTokenLimit?: number;
+    taskRouting?: {
+      calendarExtraction?: { providerId: string; modelId: string };
+      fallbackModel?: { providerId: string; modelId: string };
+    };
+  }) => {
+    const res = await api.put('/agency/ai-settings', data);
+    return res.data;
+  },
+  upsertAiProvider: async (data: {
+    providerId: string;
+    name: string;
+    apiKey?: string;
+    isActive?: boolean;
+  }) => {
+    const res = await api.post('/agency/ai-settings/providers', data);
+    return res.data;
+  },
+  deleteAiProvider: async (providerId: string) => {
+    const res = await api.delete(`/agency/ai-settings/providers/${providerId}`);
+    return res.data;
+  },
+  testAiProvider: async (providerId: string) => {
+    const res = await api.post(`/agency/ai-settings/providers/${providerId}/test`);
+    return res.data;
+  },
+  addAiModel: async (
+    providerId: string,
+    data: {
+      label: string;
+      modelId: string;
+      inputPricePer1M?: number;
+      outputPricePer1M?: number;
+      enabled?: boolean;
+    }
+  ) => {
+    const res = await api.post(`/agency/ai-settings/providers/${providerId}/models`, data);
+    return res.data;
+  },
+  updateAiModel: async (
+    providerId: string,
+    modelId: string,
+    data: {
+      label?: string;
+      inputPricePer1M?: number;
+      outputPricePer1M?: number;
+      enabled?: boolean;
+    }
+  ) => {
+    const res = await api.patch(
+      `/agency/ai-settings/providers/${providerId}/models/${encodeURIComponent(modelId)}`,
+      data
+    );
+    return res.data;
+  },
+  deleteAiModel: async (providerId: string, modelId: string) => {
+    const res = await api.delete(
+      `/agency/ai-settings/providers/${providerId}/models/${encodeURIComponent(modelId)}`
+    );
+    return res.data;
+  },
 };
 
 // HTML Content Calendar Imports
