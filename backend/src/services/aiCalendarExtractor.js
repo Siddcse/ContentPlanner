@@ -205,15 +205,27 @@ const extractWithGemini = async (prompt, apiKey, preferredModels = null) => {
   throw lastError || new Error('Gemini API request failed');
 };
 
-const extractWithOpenAI = async (prompt, apiKey, preferredModel = null) => {
-  const model = preferredModel || process.env.OPENAI_MODEL || 'gpt-4o-mini';
+const extractWithOpenAICompatible = async (
+  prompt,
+  apiKey,
+  preferredModel = null,
+  {
+    providerId = 'openai',
+    providerLabel = 'OpenAI',
+    endpoint = 'https://api.openai.com/v1/chat/completions',
+    defaultModel = 'gpt-4o-mini',
+    extraHeaders = {},
+  } = {}
+) => {
+  const model = preferredModel || defaultModel;
   let res;
   try {
-    res = await fetch('https://api.openai.com/v1/chat/completions', {
+    res = await fetch(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
+        ...extraHeaders,
       },
       signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
       body: JSON.stringify({
@@ -225,35 +237,52 @@ const extractWithOpenAI = async (prompt, apiKey, preferredModel = null) => {
     });
   } catch (err) {
     if (err.name === 'TimeoutError' || err.name === 'AbortError') {
-      throw new Error('OpenAI API request timed out');
+      throw new Error(`${providerLabel} API request timed out`);
     }
-    throw new Error(`OpenAI network error: ${err.message}`);
+    throw new Error(`${providerLabel} network error: ${err.message}`);
   }
 
   if (res.status === 429) {
-    throw new Error('OpenAI API rate limit exceeded (429). Please retry shortly.');
+    throw new Error(`${providerLabel} API rate limit exceeded (429). Please retry shortly.`);
   }
   if (!res.ok) {
     const detail = await extractErrorDetail(res);
-    throw new Error(`OpenAI API error (${res.status})${detail ? `: ${detail}` : ''}`);
+    throw new Error(`${providerLabel} API error (${res.status})${detail ? `: ${detail}` : ''}`);
   }
 
   const json = await res.json();
   const text = json?.choices?.[0]?.message?.content || '';
   if (!text) {
-    throw new Error('OpenAI returned an empty response');
+    throw new Error(`${providerLabel} returned an empty response`);
   }
   const parsed = parseJsonFromText(text);
   return {
     ...parsed,
     _usage: {
-      providerId: 'openai',
+      providerId,
       modelId: model,
       inputTokens: Number(json?.usage?.prompt_tokens || 0),
       outputTokens: Number(json?.usage?.completion_tokens || 0),
     },
   };
 };
+
+const extractWithOpenAI = (prompt, apiKey, preferredModel = null) =>
+  extractWithOpenAICompatible(prompt, apiKey, preferredModel, {
+    providerId: 'openai',
+    providerLabel: 'OpenAI',
+    endpoint: 'https://api.openai.com/v1/chat/completions',
+    defaultModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+  });
+
+const extractWithOpenRouter = (prompt, apiKey, preferredModel = null) =>
+  extractWithOpenAICompatible(prompt, apiKey, preferredModel, {
+    providerId: 'openrouter',
+    providerLabel: 'OpenRouter',
+    endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+    defaultModel: process.env.OPENROUTER_MODEL || 'openrouter/free',
+    extraHeaders: { 'X-Title': 'ContentPlanner' },
+  });
 
 const extractWithAnthropic = async (prompt, apiKey, preferredModel = null) => {
   const model = preferredModel || process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-5';
@@ -491,6 +520,12 @@ const extractCalendarWithAI = async (chunksOrText, options = {}) => {
         parsed = await extractWithGemini(prompt, activeProvider.apiKey, activeProvider.orderedModels);
       } else if (activeProvider.providerId === 'openai') {
         parsed = await extractWithOpenAI(
+          prompt,
+          activeProvider.apiKey,
+          activeProvider.orderedModels?.[0]
+        );
+      } else if (activeProvider.providerId === 'openrouter') {
+        parsed = await extractWithOpenRouter(
           prompt,
           activeProvider.apiKey,
           activeProvider.orderedModels?.[0]

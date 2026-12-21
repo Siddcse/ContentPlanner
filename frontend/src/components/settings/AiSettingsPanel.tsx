@@ -886,6 +886,7 @@ export function AiSettingsPanel() {
                     setProviderIdInput(v);
                     if (v === 'gemini') setProviderNameInput('Google Gemini');
                     else if (v === 'openai') setProviderNameInput('OpenAI');
+                    else if (v === 'openrouter') setProviderNameInput('OpenRouter');
                     else if (v === 'anthropic') setProviderNameInput('Anthropic (Claude)');
                   }}
                 >
@@ -895,6 +896,7 @@ export function AiSettingsPanel() {
                   <SelectContent>
                     <SelectItem value="gemini">Google Gemini</SelectItem>
                     <SelectItem value="openai">OpenAI</SelectItem>
+                    <SelectItem value="openrouter">OpenRouter</SelectItem>
                     <SelectItem value="anthropic">Anthropic (Claude)</SelectItem>
                   </SelectContent>
                 </Select>

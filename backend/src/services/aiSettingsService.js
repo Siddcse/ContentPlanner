@@ -82,6 +82,25 @@ const DEFAULT_AI_PROVIDERS = [
       },
     ],
   },
+  {
+    providerId: 'openrouter',
+    name: 'OpenRouter',
+    apiKeyEncrypted: '',
+    apiKeyMasked: '',
+    isActive: false,
+    lastTestedAt: null,
+    lastTestStatus: null,
+    lastTestMessage: '',
+    models: [
+      {
+        label: 'OpenRouter Free Router',
+        modelId: 'openrouter/free',
+        inputPricePer1M: 0,
+        outputPricePer1M: 0,
+        enabled: true,
+      },
+    ],
+  },
 ];
 
 const getEnvKeyForProvider = (providerId) => {
@@ -93,6 +112,9 @@ const getEnvKeyForProvider = (providerId) => {
   }
   if (providerId === 'anthropic') {
     return process.env.ANTHROPIC_API_KEY || '';
+  }
+  if (providerId === 'openrouter') {
+    return process.env.OPENROUTER_API_KEY || '';
   }
   return '';
 };
@@ -383,6 +405,18 @@ const testAiProviderConnection = async (agencyId, providerId) => {
       } else {
         const body = await res.json().catch(() => ({}));
         message = body?.error?.message || `OpenAI returned HTTP ${res.status}`;
+      }
+    } else if (providerId === 'openrouter') {
+      const res = await fetch('https://openrouter.ai/api/v1/auth/key', {
+        headers: { Authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (res.ok) {
+        ok = true;
+        message = 'Connected to OpenRouter API';
+      } else {
+        const body = await res.json().catch(() => ({}));
+        message = body?.error?.message || `OpenRouter returned HTTP ${res.status}`;
       }
     } else if (providerId === 'anthropic') {
       const model = enabledModel || 'claude-haiku-4-5';
