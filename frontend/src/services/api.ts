@@ -383,6 +383,10 @@ export const agencyApi = {
     const res = await api.post(`/agency/ai-settings/providers/${providerId}/test`);
     return res.data;
   },
+  fetchAvailableAiModels: async (providerId: string) => {
+    const res = await api.get(`/agency/ai-settings/providers/${providerId}/available-models`);
+    return res.data;
+  },
   addAiModel: async (
     providerId: string,
     data: {

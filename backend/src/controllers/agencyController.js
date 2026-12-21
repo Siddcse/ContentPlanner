@@ -57,6 +57,14 @@ const testAiProvider = catchAsync(async (req, res) => {
   res.status(200).json({ success: true, data: result });
 });
 
+const getProviderAvailableModels = catchAsync(async (req, res) => {
+  const data = await aiSettingsService.fetchProviderAvailableModels(
+    req.user.agencyId,
+    req.params.providerId
+  );
+  res.status(200).json({ success: true, data });
+});
+
 const addProviderModel = catchAsync(async (req, res) => {
   const data = await aiSettingsService.addProviderModel(
     req.user.agencyId,
@@ -94,6 +102,7 @@ module.exports = {
   upsertAiProvider,
   deleteAiProvider,
   testAiProvider,
+  getProviderAvailableModels,
   addProviderModel,
   updateProviderModel,
   deleteProviderModel,

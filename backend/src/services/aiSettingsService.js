@@ -462,6 +462,104 @@ const testAiProviderConnection = async (agencyId, providerId) => {
   };
 };
 
+const fetchProviderAvailableModels = async (agencyId, providerId) => {
+  const agency = await ensureAiSettingsInitialized(agencyId);
+  const provider = agency.aiSettings.providers.find((p) => p.providerId === providerId);
+  if (!provider) {
+    throw new ApiError('Provider not found', 404);
+  }
+
+  const customKey = provider.apiKeyEncrypted ? decryptSecret(provider.apiKeyEncrypted) : '';
+  const apiKey = customKey || getEnvKeyForProvider(providerId);
+  if (!apiKey && providerId !== 'anthropic') {
+    throw new ApiError('Please add an API key for this provider first', 400);
+  }
+
+  const models = [];
+
+  if (providerId === 'openrouter') {
+    const res = await fetch('https://openrouter.ai/api/v1/models', {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new ApiError(body?.error?.message || `OpenRouter returned HTTP ${res.status}`, 400);
+    }
+    const json = await res.json();
+    for (const m of json?.data || []) {
+      const inputPer1M = Number(m?.pricing?.prompt || 0) * 1_000_000;
+      const outputPer1M = Number(m?.pricing?.completion || 0) * 1_000_000;
+      const isFree = inputPer1M === 0 && outputPer1M === 0;
+      models.push({
+        modelId: m.id,
+        label: m.name || m.id,
+        inputPricePer1M: Number(inputPer1M.toFixed(4)),
+        outputPricePer1M: Number(outputPer1M.toFixed(4)),
+        isFree,
+      });
+    }
+    models.sort((a, b) => Number(b.isFree) - Number(a.isFree) || a.label.localeCompare(b.label));
+  } else if (providerId === 'gemini') {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+      { signal: AbortSignal.timeout(15000) }
+    );
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new ApiError(body?.error?.message || `Gemini returned HTTP ${res.status}`, 400);
+    }
+    const json = await res.json();
+    for (const m of json?.models || []) {
+      if (
+        !Array.isArray(m.supportedGenerationMethods) ||
+        !m.supportedGenerationMethods.includes('generateContent')
+      ) {
+        continue;
+      }
+      const cleanId = String(m.name || '').replace(/^models\//, '');
+      if (!cleanId) continue;
+      models.push({
+        modelId: cleanId,
+        label: m.displayName || cleanId,
+        inputPricePer1M: 0,
+        outputPricePer1M: 0,
+        isFree: false,
+      });
+    }
+  } else if (providerId === 'openai') {
+    const res = await fetch('https://api.openai.com/v1/models', {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new ApiError(body?.error?.message || `OpenAI returned HTTP ${res.status}`, 400);
+    }
+    const json = await res.json();
+    for (const m of json?.data || []) {
+      const id = String(m.id || '');
+      if (!/^(gpt-|o1|o3|o4|chatgpt-)/i.test(id)) continue;
+      models.push({
+        modelId: id,
+        label: id,
+        inputPricePer1M: 0,
+        outputPricePer1M: 0,
+        isFree: false,
+      });
+    }
+    models.sort((a, b) => a.label.localeCompare(b.label));
+  } else if (providerId === 'anthropic') {
+    models.push(
+      { modelId: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5', inputPricePer1M: 3.0, outputPricePer1M: 15.0, isFree: false },
+      { modelId: 'claude-haiku-4-5', label: 'Claude Haiku 4.5', inputPricePer1M: 0.8, outputPricePer1M: 4.0, isFree: false },
+      { modelId: 'claude-opus-4-5', label: 'Claude Opus 4.5', inputPricePer1M: 15.0, outputPricePer1M: 75.0, isFree: false }
+    );
+  }
+
+  return { providerId, models };
+};
+
 const addProviderModel = async (agencyId, providerId, payload = {}) => {
   const agency = await ensureAiSettingsInitialized(agencyId);
   const provider = agency.aiSettings.providers.find((p) => p.providerId === providerId);
@@ -602,6 +700,7 @@ module.exports = {
   upsertAiProvider,
   deleteAiProvider,
   testAiProviderConnection,
+  fetchProviderAvailableModels,
   addProviderModel,
   updateProviderModel,
   deleteProviderModel,

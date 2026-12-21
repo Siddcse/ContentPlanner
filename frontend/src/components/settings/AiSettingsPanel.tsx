@@ -16,6 +16,7 @@ import {
   Plug,
   Plus,
   Route,
+  Search,
   Sparkles,
   Trash2,
   XCircle,
@@ -114,6 +115,14 @@ interface AiSettingsData {
   };
 }
 
+interface AvailableProviderModel {
+  modelId: string;
+  label: string;
+  inputPricePer1M: number;
+  outputPricePer1M: number;
+  isFree: boolean;
+}
+
 function getErrMsg(error: unknown, fallback: string): string {
   if (typeof error === 'object' && error !== null) {
     const err = error as {
@@ -152,6 +161,12 @@ export function AiSettingsPanel() {
   const [modelIdInput, setModelIdInput] = useState('');
   const [inputPriceInput, setInputPriceInput] = useState('0.15');
   const [outputPriceInput, setOutputPriceInput] = useState('0.60');
+
+  // Available models browser dialog
+  const [browseProvider, setBrowseProvider] = useState<AiProviderItem | null>(null);
+  const [browseModels, setBrowseModels] = useState<AvailableProviderModel[]>([]);
+  const [browseSearch, setBrowseSearch] = useState('');
+  const [browseFreeOnly, setBrowseFreeOnly] = useState(false);
 
   // Routing local state
   const [routingDraft, setRoutingDraft] = useState<{
@@ -264,6 +279,23 @@ export function AiSettingsPanel() {
       toast.success('Model deleted');
     },
     onError: (err) => toast.error(getErrMsg(err, 'Failed to delete model')),
+  });
+
+  const [fetchingModelsProviderId, setFetchingModelsProviderId] = useState<string | null>(null);
+  const fetchAvailableMutation = useMutation({
+    mutationFn: async (provider: AiProviderItem) => {
+      setFetchingModelsProviderId(provider.providerId);
+      const res = await agencyApi.fetchAvailableAiModels(provider.providerId);
+      return { provider, models: (res?.data?.models ?? []) as AvailableProviderModel[] };
+    },
+    onSuccess: ({ provider, models }) => {
+      setBrowseProvider(provider);
+      setBrowseModels(models);
+      setBrowseSearch('');
+      setBrowseFreeOnly(provider.providerId === 'openrouter');
+    },
+    onError: (err) => toast.error(getErrMsg(err, 'Failed to fetch available models')),
+    onSettled: () => setFetchingModelsProviderId(null),
   });
 
   const enabledModelOptions = useMemo(() => {
@@ -539,22 +571,37 @@ export function AiSettingsPanel() {
 
                 {/* Models Sub-Header & Table */}
                 <CardContent className="p-0">
-                  <div className="flex items-center justify-between border-b border-[#e1e6dc]/70 bg-[#f7f9f3]/60 px-5 py-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e1e6dc]/70 bg-[#f7f9f3]/60 px-5 py-2.5">
                     <span className="text-xs font-semibold text-[#1d2d22]">Models</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setModelDialogProviderId(provider.providerId);
-                        setModelLabelInput('');
-                        setModelIdInput('');
-                        setInputPriceInput('0.15');
-                        setOutputPriceInput('0.60');
-                      }}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#244530] hover:underline"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Add Model
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={fetchingModelsProviderId === provider.providerId}
+                        onClick={() => fetchAvailableMutation.mutate(provider)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#546359] hover:text-[#244530] hover:underline disabled:opacity-50"
+                      >
+                        {fetchingModelsProviderId === provider.providerId ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Search className="h-3.5 w-3.5" />
+                        )}
+                        Fetch Available Models
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModelDialogProviderId(provider.providerId);
+                          setModelLabelInput('');
+                          setModelIdInput('');
+                          setInputPriceInput('0.15');
+                          setOutputPriceInput('0.60');
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#244530] hover:underline"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add Model
+                      </button>
+                    </div>
                   </div>
 
                   {provider.models.length === 0 ? (
@@ -1053,6 +1100,138 @@ export function AiSettingsPanel() {
               Add Model
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Browse Available Models Dialog */}
+      <Dialog
+        open={Boolean(browseProvider)}
+        onOpenChange={(open) => {
+          if (!open) setBrowseProvider(null);
+        }}
+      >
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>
+              Available Models — {browseProvider?.name}
+            </DialogTitle>
+            <DialogDescription>
+              Live models returned by your API key. Click Add to enable any model in your workspace.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#546359]" />
+                <Input
+                  value={browseSearch}
+                  onChange={(e) => setBrowseSearch(e.target.value)}
+                  placeholder="Search model name or ID (e.g. gemini, llama, free)..."
+                  className="pl-9"
+                />
+              </div>
+              {browseProvider?.providerId === 'openrouter' && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={browseFreeOnly ? 'default' : 'outline'}
+                  onClick={() => setBrowseFreeOnly((v) => !v)}
+                  className={cn(
+                    'h-9 text-xs',
+                    browseFreeOnly && 'bg-[#244530] text-white hover:bg-[#1d3827]'
+                  )}
+                >
+                  Free Models Only
+                </Button>
+              )}
+            </div>
+
+            <div className="max-h-[360px] divide-y divide-[#e1e6dc] overflow-y-auto rounded-lg border border-[#e1e6dc]">
+              {(() => {
+                const existingIds = new Set(
+                  (
+                    settings.providers.find(
+                      (p) => p.providerId === browseProvider?.providerId
+                    )?.models || []
+                  ).map((m) => m.modelId)
+                );
+                const q = browseSearch.trim().toLowerCase();
+                const filtered = browseModels.filter((m) => {
+                  if (browseFreeOnly && !m.isFree) return false;
+                  if (!q) return true;
+                  return (
+                    m.label.toLowerCase().includes(q) ||
+                    m.modelId.toLowerCase().includes(q)
+                  );
+                });
+                if (filtered.length === 0) {
+                  return (
+                    <div className="py-10 text-center text-xs text-[#546359]">
+                      No models match your filter.
+                    </div>
+                  );
+                }
+                return filtered.slice(0, 80).map((m) => {
+                  const alreadyAdded = existingIds.has(m.modelId);
+                  return (
+                    <div
+                      key={m.modelId}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs hover:bg-[#f7f9f3]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate font-semibold text-[#1d2d22]">
+                            {m.label}
+                          </span>
+                          {m.isFree && (
+                            <Badge className="bg-emerald-100 px-1.5 py-0 text-[10px] text-emerald-800">
+                              Free
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="truncate font-mono text-[11px] text-rose-700">
+                          {m.modelId}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right text-[11px] tabular-nums text-[#546359]">
+                        ${m.inputPricePer1M.toFixed(2)} / ${m.outputPricePer1M.toFixed(2)}
+                      </div>
+                      {alreadyAdded ? (
+                        <Badge
+                          variant="outline"
+                          className="shrink-0 border-[#d5ded1] bg-[#e7f0e3] text-[11px] text-[#244530]"
+                        >
+                          Added
+                        </Badge>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={addModelMutation.isPending}
+                          onClick={() => {
+                            if (!browseProvider) return;
+                            addModelMutation.mutate({
+                              providerId: browseProvider.providerId,
+                              data: {
+                                label: m.label,
+                                modelId: m.modelId,
+                                inputPricePer1M: m.inputPricePer1M,
+                                outputPricePer1M: m.outputPricePer1M,
+                              },
+                            });
+                          }}
+                          className="h-7 shrink-0 gap-1 bg-[#ddf78c] px-2.5 text-[11px] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
+                        >
+                          <Plus className="h-3 w-3" />
+                          Add
+                        </Button>
+                      )}
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

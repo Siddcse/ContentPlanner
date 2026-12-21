@@ -29,6 +29,12 @@ router.post(
   agencyController.testAiProvider
 );
 
+router.get(
+  '/ai-settings/providers/:providerId/available-models',
+  authorize(...ADMIN_ROLES),
+  agencyController.getProviderAvailableModels
+);
+
 router.post(
   '/ai-settings/providers/:providerId/models',
   authorize(...ADMIN_ROLES),
