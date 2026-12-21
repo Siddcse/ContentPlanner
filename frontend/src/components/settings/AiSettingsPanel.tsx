@@ -708,12 +708,15 @@ export function AiSettingsPanel() {
                       })
                     }
                   >
-                    <SelectTrigger className="bg-[#fefffb]">
-                      <SelectValue placeholder="Select primary model" />
+                    <SelectTrigger className="w-full bg-[#fefffb]">
+                      <SelectValue placeholder="Select primary model">
+                        {enabledModelOptions.find((o) => o.value === effectivePrimary)?.label ??
+                          effectivePrimary}
+                      </SelectValue>
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="min-w-[320px] max-w-[90vw]">
                       {enabledModelOptions.map((opt) => (
-                        <SelectItem key={opt.value} value={opt.value}>
+                        <SelectItem key={opt.value} value={opt.value} className="pr-8">
                           {opt.label}
                         </SelectItem>
                       ))}
@@ -735,12 +738,15 @@ export function AiSettingsPanel() {
                       })
                     }
                   >
-                    <SelectTrigger className="bg-[#fefffb]">
-                      <SelectValue placeholder="Select fallback model" />
+                    <SelectTrigger className="w-full bg-[#fefffb]">
+                      <SelectValue placeholder="Select fallback model">
+                        {enabledModelOptions.find((o) => o.value === effectiveFallback)?.label ??
+                          effectiveFallback}
+                      </SelectValue>
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="min-w-[320px] max-w-[90vw]">
                       {enabledModelOptions.map((opt) => (
-                        <SelectItem key={opt.value} value={opt.value}>
+                        <SelectItem key={opt.value} value={opt.value} className="pr-8">
                           {opt.label}
                         </SelectItem>
                       ))}
@@ -937,7 +943,7 @@ export function AiSettingsPanel() {
                     else if (v === 'anthropic') setProviderNameInput('Anthropic (Claude)');
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder="Choose provider" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1110,18 +1116,18 @@ export function AiSettingsPanel() {
           if (!open) setBrowseProvider(null);
         }}
       >
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>
+        <DialogContent className="w-[calc(100%-2rem)] overflow-hidden p-5 sm:max-w-2xl">
+          <DialogHeader className="min-w-0 pr-6">
+            <DialogTitle className="text-base font-semibold text-[#1d2d22]">
               Available Models — {browseProvider?.name}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="text-xs text-[#546359]">
               Live models returned by your API key. Click Add to enable any model in your workspace.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
+          <div className="min-w-0 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative flex-1">
+              <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#546359]" />
                 <Input
                   value={browseSearch}
@@ -1137,7 +1143,7 @@ export function AiSettingsPanel() {
                   variant={browseFreeOnly ? 'default' : 'outline'}
                   onClick={() => setBrowseFreeOnly((v) => !v)}
                   className={cn(
-                    'h-9 text-xs',
+                    'h-9 shrink-0 text-xs',
                     browseFreeOnly && 'bg-[#244530] text-white hover:bg-[#1d3827]'
                   )}
                 >
@@ -1146,7 +1152,7 @@ export function AiSettingsPanel() {
               )}
             </div>
 
-            <div className="max-h-[360px] divide-y divide-[#e1e6dc] overflow-y-auto rounded-lg border border-[#e1e6dc]">
+            <div className="max-h-[380px] w-full min-w-0 divide-y divide-[#e1e6dc] overflow-x-hidden overflow-y-auto rounded-lg border border-[#e1e6dc] bg-[#fefffb]">
               {(() => {
                 const existingIds = new Set(
                   (
@@ -1171,12 +1177,13 @@ export function AiSettingsPanel() {
                     </div>
                   );
                 }
+                const showPricing = browseProvider?.providerId === 'openrouter';
                 return filtered.slice(0, 80).map((m) => {
                   const alreadyAdded = existingIds.has(m.modelId);
                   return (
                     <div
                       key={m.modelId}
-                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs hover:bg-[#f7f9f3]"
+                      className="flex min-w-0 items-center justify-between gap-3 px-4 py-2.5 text-xs transition-colors hover:bg-[#f7f9f3]"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -1193,9 +1200,11 @@ export function AiSettingsPanel() {
                           {m.modelId}
                         </p>
                       </div>
-                      <div className="shrink-0 text-right text-[11px] tabular-nums text-[#546359]">
-                        ${m.inputPricePer1M.toFixed(2)} / ${m.outputPricePer1M.toFixed(2)}
-                      </div>
+                      {showPricing && (
+                        <div className="shrink-0 text-right text-[11px] tabular-nums text-[#546359]">
+                          ${m.inputPricePer1M.toFixed(2)} / ${m.outputPricePer1M.toFixed(2)}
+                        </div>
+                      )}
                       {alreadyAdded ? (
                         <Badge
                           variant="outline"
