@@ -494,13 +494,13 @@ export function ImportHtmlDialog({
             {importMode === 'file' ? (
               <div className="space-y-2">
                 <Label>HTML Content Calendar File (.html / .htm)</Label>
-                <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#e1e6dc] bg-[#f7f9f3] p-8 text-center transition hover:border-blue-400 hover:bg-[#e7f0e3]">
+                <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#e1e6dc] bg-[#f7f9f3] p-8 text-center transition hover:border-[#244530] hover:bg-[#e7f0e3]">
                   <Upload className="h-8 w-8 text-[#244530]" />
-                  <span className="mt-2 text-sm font-medium text-slate-800">
+                  <span className="mt-2 text-sm font-medium text-[#1d2d22]">
                     {selectedFile ? selectedFile.name : 'Click to choose an HTML file'}
                   </span>
                   <span className="mt-1 text-xs text-[#546359]">
-                    Works with any table, card, or JS data HTML file (max 5MB). Uploaded scripts are never executed.
+                    Works with any table, card, or JS data HTML file (max 10MB). Uploaded scripts are never executed.
                   </span>
                   <input
                     type="file"
@@ -508,6 +508,11 @@ export function ImportHtmlDialog({
                     className="hidden"
                     onChange={(e) => {
                       const file = e.target.files?.[0] || null;
+                      if (file && file.size > 10 * 1024 * 1024) {
+                        toast.error('HTML file must be 10MB or smaller');
+                        e.target.value = '';
+                        return;
+                      }
                       setSelectedFile(file);
                     }}
                   />

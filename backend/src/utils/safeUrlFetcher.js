@@ -3,7 +3,7 @@ const net = require('net');
 const ApiError = require('./ApiError');
 
 const DEFAULT_TIMEOUT_MS = 15000;
-const DEFAULT_MAX_BYTES = 5 * 1024 * 1024; // 5 MB (matches HTML file upload limit)
+const DEFAULT_MAX_BYTES = 10 * 1024 * 1024; // 10 MB (matches HTML file upload limit)
 const MAX_REDIRECTS = 5;
 
 const ALLOWED_CONTENT_TYPES = [
