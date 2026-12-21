@@ -212,7 +212,7 @@ export default function WorksTimesheetPage() {
 
       {/* KPI Summary */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card className="border-[#e1e6dc] bg-[#fefffb]">
+        <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-xs font-medium text-[#546359]">Total Time Logged</p>
@@ -229,7 +229,7 @@ export default function WorksTimesheetPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-[#e1e6dc] bg-[#fefffb]">
+        <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-xs font-medium text-[#546359]">Active Timers</p>
@@ -244,7 +244,7 @@ export default function WorksTimesheetPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-[#e1e6dc] bg-[#fefffb]">
+        <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-xs font-medium text-[#546359]">Total Sessions</p>

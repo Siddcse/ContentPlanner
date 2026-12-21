@@ -303,9 +303,9 @@ export default function MediaPage() {
       {showUploadZone && (
         <Card
           ref={uploadZoneRef}
-          className="border-[#e1e6dc] shadow-xs bg-[#fefffb]"
+          className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0"
         >
-          <CardContent className="p-5 space-y-4">
+          <CardContent className="space-y-4 p-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold text-[#1d2d22]">
@@ -442,9 +442,9 @@ export default function MediaPage() {
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {Array.from({ length: 8 }).map((_, idx) => (
-            <Card key={idx} className="overflow-hidden border-[#e1e6dc]">
+            <Card key={idx} className="gap-0 overflow-hidden border-[#e1e6dc] py-0">
               <Skeleton className="aspect-video w-full" />
-              <CardContent className="p-4 space-y-2.5">
+              <CardContent className="space-y-2.5 p-4">
                 <Skeleton className="h-4 w-3/4" />
                 <Skeleton className="h-3 w-1/2" />
                 <div className="flex justify-between pt-2">
@@ -495,7 +495,7 @@ export default function MediaPage() {
             return (
               <Card
                 key={item._id}
-                className="group overflow-hidden border-[#e1e6dc] bg-[#fefffb] shadow-xs hover:shadow-md transition-shadow flex flex-col"
+                className="group flex flex-col gap-0 overflow-hidden border-[#e1e6dc] bg-[#fefffb] py-0 transition-shadow hover:shadow-md"
               >
                 {/* Thumbnail */}
                 <button

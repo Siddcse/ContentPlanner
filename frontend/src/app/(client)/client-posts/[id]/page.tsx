@@ -391,8 +391,8 @@ export default function ClientPostDetailPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Visual Post Preview */}
         <div className="space-y-6 lg:col-span-7">
-          <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-            <CardHeader className="border-b border-[#e1e6dc] px-6 py-4">
+          <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
+            <CardHeader className="border-b border-[#e1e6dc] px-5 py-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <CardTitle className="text-base font-semibold text-[#1d2d22]">
@@ -414,8 +414,8 @@ export default function ClientPostDetailPage() {
                       className={cn(
                         'inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
                         activePlatform === platform
-                          ? 'border-teal-300 bg-teal-50 text-teal-800'
-                          : 'border-[#e1e6dc] bg-[#f7f9f3] text-[#546359] hover:bg-slate-100'
+                          ? 'border-[#c8dec0] bg-[#e7f0e3] text-[#244530]'
+                          : 'border-[#e1e6dc] bg-[#f7f9f3] text-[#546359] hover:bg-[#f1f4ea]'
                       )}
                     >
                       {PLATFORM_LABELS[platform] ?? platform}
@@ -425,7 +425,7 @@ export default function ClientPostDetailPage() {
               </div>
             </CardHeader>
 
-            <CardContent className="space-y-5 p-6">
+            <CardContent className="space-y-4 p-5">
               {/* Media Gallery */}
               {post.media && post.media.length > 0 ? (
                 <div
@@ -519,16 +519,16 @@ export default function ClientPostDetailPage() {
         {/* Right: Schedule Info & Comments Thread */}
         <div className="space-y-6 lg:col-span-5">
           {/* Publishing & Approval Summary */}
-          <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-            <CardHeader className="border-b border-[#e1e6dc] px-6 py-4">
+          <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
+            <CardHeader className="border-b border-[#e1e6dc] px-5 py-3.5">
               <CardTitle className="text-base font-semibold text-[#1d2d22]">
                 Schedule & Status
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3 p-6 text-sm">
+            <CardContent className="space-y-3 p-5 text-sm">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 text-[#546359]">
-                  <Calendar className="h-4 w-4 text-teal-600" />
+                  <Calendar className="h-4 w-4 text-[#244530]" />
                   Scheduled Date
                 </span>
                 <span className="font-medium text-[#1d2d22]">
@@ -538,7 +538,7 @@ export default function ClientPostDetailPage() {
 
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 text-[#546359]">
-                  <Clock className="h-4 w-4 text-teal-600" />
+                  <Clock className="h-4 w-4 text-[#244530]" />
                   Scheduled Time
                 </span>
                 <span className="font-medium text-[#1d2d22] tabular-nums">
@@ -564,16 +564,16 @@ export default function ClientPostDetailPage() {
           </Card>
 
           {/* Comments & Feedback Thread */}
-          <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-            <CardHeader className="border-b border-[#e1e6dc] px-6 py-4">
+          <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
+            <CardHeader className="border-b border-[#e1e6dc] px-5 py-3.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-teal-600" />
+                  <MessageSquare className="h-4 w-4 text-[#244530]" />
                   <CardTitle className="text-base font-semibold text-[#1d2d22]">
                     Comments & Feedback
                   </CardTitle>
                 </div>
-                <Badge variant="secondary" className="bg-slate-100 text-slate-700">
+                <Badge variant="secondary" className="bg-[#f1f4ea] text-[#1d2d22]">
                   {comments.length}
                 </Badge>
               </div>
@@ -582,7 +582,7 @@ export default function ClientPostDetailPage() {
               </CardDescription>
             </CardHeader>
 
-            <CardContent className="space-y-4 p-6">
+            <CardContent className="space-y-4 p-5">
               {commentsQuery.isLoading ? (
                 <div className="space-y-3">
                   {[1, 2].map((i) => (

@@ -744,7 +744,7 @@ export default function PostsPage() {
       ) : (
         <>
           {/* Filter Bar */}
-      <Card className="border-[#e1e6dc] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <Card className="gap-0 border-[#e1e6dc] py-0">
         <CardContent className="p-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {/* Search by title */}

@@ -1,12 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
-import { Briefcase, Eye, EyeOff, Loader2, Lock, Mail, User, UserPlus } from 'lucide-react';
+import { Briefcase, Eye, EyeOff, Loader2, Lock, Mail, Phone, User, UserCheck, UserPlus } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -49,7 +49,8 @@ const inviteTeamSchema = z.object({
     .min(2, 'Please enter or select a profession (e.g. Video Editor)'),
   password: z
     .string()
-    .min(6, 'Temporary password must be at least 6 characters'),
+    .min(6, 'Password must be at least 6 characters'),
+  phone: z.string().trim().optional(),
 });
 
 type InviteTeamFormValues = z.infer<typeof inviteTeamSchema>;
@@ -57,13 +58,25 @@ type InviteTeamFormValues = z.infer<typeof inviteTeamSchema>;
 interface InviteTeamDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialMode?: 'invite' | 'manual';
 }
 
-export function InviteTeamDialog({ open, onOpenChange }: InviteTeamDialogProps) {
+export function InviteTeamDialog({
+  open,
+  onOpenChange,
+  initialMode = 'invite',
+}: InviteTeamDialogProps) {
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((state) => state.user);
   const canInviteAdmin = isSuperAdmin(currentUser?.role);
+  const [mode, setMode] = useState<'invite' | 'manual'>(initialMode);
   const [showPassword, setShowPassword] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setMode(initialMode);
+    }
+  }, [open, initialMode]);
 
   const {
     register,
@@ -80,16 +93,23 @@ export function InviteTeamDialog({ open, onOpenChange }: InviteTeamDialogProps) 
       role: 'editor_designer',
       profession: '',
       password: '',
+      phone: '',
     },
   });
 
   const currentProfession = watch('profession');
+  const isManual = mode === 'manual';
 
   const inviteMutation = useMutation({
-    mutationFn: (data: InviteTeamFormValues) => authApi.inviteTeamMember(data),
+    mutationFn: (data: InviteTeamFormValues) =>
+      authApi.inviteTeamMember({ ...data, mode }),
     onSuccess: (_res, variables) => {
       queryClient.invalidateQueries({ queryKey: ['team'] });
-      toast.success(`Invited ${variables.name} to the team`);
+      toast.success(
+        isManual
+          ? `Added ${variables.name} to the team`
+          : `Invited ${variables.name} to the team`
+      );
       reset();
       setShowPassword(false);
       onOpenChange(false);
@@ -103,7 +123,7 @@ export function InviteTeamDialog({ open, onOpenChange }: InviteTeamDialogProps) 
         err?.response?.data?.error ||
         err?.response?.data?.message ||
         err?.message ||
-        'Failed to invite team member';
+        (isManual ? 'Failed to add employee' : 'Failed to invite team member');
       toast.error(message);
     },
   });
@@ -126,16 +146,43 @@ export function InviteTeamDialog({ open, onOpenChange }: InviteTeamDialogProps) 
         <DialogHeader>
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#e7f0e3] text-[#244530]">
-              <UserPlus className="h-4.5 w-4.5" />
+              {isManual ? <UserCheck className="h-4.5 w-4.5" /> : <UserPlus className="h-4.5 w-4.5" />}
             </div>
             <div>
               <DialogTitle className="text-base font-semibold text-[#1d2d22]">
-                Invite Team Member
+                {isManual ? 'Add Employee Manually' : 'Invite Team Member'}
               </DialogTitle>
               <DialogDescription className="text-xs text-[#546359]">
-                Add a collaborator to your agency workspace with a temporary password.
+                {isManual
+                  ? 'Create an active employee account directly without sending an invite email.'
+                  : 'Send an email invitation with a temporary password.'}
               </DialogDescription>
             </div>
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-1">
+            <button
+              type="button"
+              onClick={() => setMode('invite')}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                !isManual
+                  ? 'bg-[#fefffb] text-[#1d2d22] shadow-2xs'
+                  : 'text-[#546359] hover:text-[#1d2d22]'
+              }`}
+            >
+              Invite via Email
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('manual')}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                isManual
+                  ? 'bg-[#fefffb] text-[#1d2d22] shadow-2xs'
+                  : 'text-[#546359] hover:text-[#1d2d22]'
+              }`}
+            >
+              Add Manually
+            </button>
           </div>
         </DialogHeader>
 
@@ -240,9 +287,27 @@ export function InviteTeamDialog({ open, onOpenChange }: InviteTeamDialogProps) 
             )}
           </div>
 
+          {isManual && (
+            <div className="space-y-1.5">
+              <Label htmlFor="invite-phone" className="text-xs font-medium text-slate-700">
+                Phone Number <span className="text-slate-400">(Optional)</span>
+              </Label>
+              <div className="relative">
+                <Phone className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Input
+                  id="invite-phone"
+                  placeholder="e.g. +91 98765 43210"
+                  className="pl-8.5 border-[#e1e6dc] focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
+                  disabled={inviteMutation.isPending}
+                  {...register('phone')}
+                />
+              </div>
+            </div>
+          )}
+
           <div className="space-y-1.5">
             <Label htmlFor="invite-password" className="text-xs font-medium text-slate-700">
-              Temporary Password
+              {isManual ? 'Account Password' : 'Temporary Password'}
             </Label>
             <div className="relative">
               <Lock className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -296,12 +361,16 @@ export function InviteTeamDialog({ open, onOpenChange }: InviteTeamDialogProps) 
               {inviteMutation.isPending ? (
                 <>
                   <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                  Sending Invite...
+                  {isManual ? 'Adding Employee...' : 'Sending Invite...'}
                 </>
               ) : (
                 <>
-                  <UserPlus className="mr-1.5 h-4 w-4" />
-                  Send Invite
+                  {isManual ? (
+                    <UserCheck className="mr-1.5 h-4 w-4" />
+                  ) : (
+                    <UserPlus className="mr-1.5 h-4 w-4" />
+                  )}
+                  {isManual ? 'Add Employee' : 'Send Invite'}
                 </>
               )}
             </Button>

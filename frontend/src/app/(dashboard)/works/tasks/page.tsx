@@ -291,8 +291,8 @@ export default function WorksTasksPage() {
           { label: 'Completed', value: summary.completed, tone: 'text-[#244530]' },
           { label: 'Overdue', value: summary.overdue, tone: 'text-rose-700' },
         ].map((kpi) => (
-          <Card key={kpi.label} className="border-[#e1e6dc] bg-[#fefffb]">
-            <CardContent className="p-3.5">
+          <Card key={kpi.label} className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
+            <CardContent className="p-4">
               <p className="text-xs font-medium text-[#546359]">{kpi.label}</p>
               <p className={`mt-1 text-2xl font-bold ${kpi.tone}`}>{kpi.value}</p>
             </CardContent>

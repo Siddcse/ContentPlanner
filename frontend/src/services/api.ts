@@ -37,6 +37,8 @@ export const authApi = {
     password?: string;
     role?: string;
     profession?: string;
+    phone?: string;
+    mode?: 'invite' | 'manual';
   }) => {
     const res = await api.post('/auth/invite-team', data);
     return res.data;

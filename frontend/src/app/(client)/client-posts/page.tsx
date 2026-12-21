@@ -196,15 +196,15 @@ export default function ClientPostsPage() {
       </div>
 
       {/* Filters */}
-      <Card className="border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+      <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1 sm:max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#546359]" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by post title, caption, or platform..."
-              className="h-9 border-[#e1e6dc] bg-[#f7f9f3] pl-9 text-sm focus-visible:border-teal-500 focus-visible:ring-teal-500/20"
+              className="h-9 border-[#e1e6dc] bg-[#f7f9f3] pl-9 text-sm focus-visible:border-[#244530] focus-visible:ring-[#244530]/20"
             />
           </div>
 
@@ -235,7 +235,7 @@ export default function ClientPostsPage() {
           {Array.from({ length: 6 }).map((_, idx) => (
             <Card
               key={idx}
-              className="border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0"
+              className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0"
             >
               <CardContent className="space-y-3 p-5">
                 <div className="flex items-center justify-between gap-2">
@@ -253,9 +253,9 @@ export default function ClientPostsPage() {
           ))}
         </div>
       ) : filteredPosts.length === 0 ? (
-        <Card className="border border-dashed border-[#e1e6dc] bg-[#fefffb] py-0 shadow-none ring-0">
+        <Card className="gap-0 border-dashed border-[#e1e6dc] bg-[#fefffb] py-0 shadow-none">
           <CardContent className="flex flex-col items-center justify-center px-6 py-14 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-teal-50 text-teal-600 ring-1 ring-teal-100">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#e7f0e3] text-[#244530] ring-1 ring-[#d5ded1]">
               <FileText className="h-6 w-6" />
             </div>
             <h2 className="mt-4 text-base font-semibold text-[#1d2d22]">
@@ -294,7 +294,7 @@ export default function ClientPostsPage() {
             return (
               <Card
                 key={post._id}
-                className="group flex flex-col justify-between border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0 transition-all hover:border-teal-300/80 hover:shadow-md"
+                className="group flex flex-col justify-between gap-0 border-[#e1e6dc] bg-[#fefffb] py-0 transition-all hover:border-[#c8dec0] hover:shadow-md"
               >
                 <CardContent className="flex flex-1 flex-col justify-between gap-4 p-5">
                   <div className="space-y-3">

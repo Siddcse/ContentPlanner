@@ -15,7 +15,7 @@ function CalendarPageSkeleton() {
     <div className="space-y-5">
       <Skeleton className="h-16 w-full rounded-xl" />
       <Skeleton className="h-14 w-full rounded-xl" />
-      <Card className="border border-[#e1e6dc] bg-[#fefffb] ring-0">
+      <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
         <CardContent className="p-4">
           <div className="grid grid-cols-7 gap-2">
             {Array.from({ length: 35 }).map((_, index) => (

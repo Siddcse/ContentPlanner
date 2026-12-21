@@ -563,8 +563,8 @@ export default function ClientProgressDetailPage({
               { label: 'Complete', value: stats.approved, cls: 'text-emerald-700', bg: 'bg-emerald-50/70' },
               { label: 'Overdue', value: stats.overdue, cls: 'text-rose-700', bg: 'bg-rose-50/70' },
             ].map((item) => (
-              <Card key={item.label} className={`border-[#e1e6dc] ${item.bg}`}>
-                <CardContent className="p-3.5">
+              <Card key={item.label} className={`gap-0 border-[#e1e6dc] py-0 ${item.bg}`}>
+                <CardContent className="p-4">
                   <p className="text-xs font-medium text-[#546359]">{item.label}</p>
                   <p className={`mt-1 text-2xl font-bold ${item.cls}`}>{item.value}</p>
                 </CardContent>

@@ -136,7 +136,7 @@ function PostCardsSkeleton() {
   return (
     <div className="space-y-3">
       {Array.from({ length: 4 }).map((_, idx) => (
-        <Card key={idx}>
+        <Card key={idx} className="gap-0 py-0">
           <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start">
             <Skeleton className="h-20 w-20 shrink-0 rounded-lg" />
             <div className="flex-1 space-y-2.5">
@@ -157,7 +157,7 @@ function PostCardsSkeleton() {
 
 function HistoryTableSkeleton() {
   return (
-    <Card>
+    <Card className="gap-0 py-0">
       <CardContent className="p-0">
         <div className="space-y-3 p-4">
           {Array.from({ length: 6 }).map((_, idx) => (
@@ -190,8 +190,8 @@ function EmptyState({
   onClearFilters: () => void;
 }) {
   return (
-    <Card>
-      <CardContent className="flex flex-col items-center justify-center py-14 text-center">
+    <Card className="gap-0 py-0">
+      <CardContent className="flex flex-col items-center justify-center py-12 text-center">
         <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
           <Icon className="h-6 w-6" />
         </div>
@@ -417,7 +417,7 @@ export default function ApprovalsPage() {
               onClick={() => setActiveTab(item.tab)}
               className="text-left transition-transform hover:-translate-y-0.5 focus:outline-none"
             >
-              <Card className="h-full transition-colors hover:border-foreground/20">
+              <Card className="h-full gap-0 py-0 transition-colors hover:border-[#c8dec0]">
                 <CardContent className="flex items-center justify-between p-4">
                   <div>
                     <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
@@ -443,7 +443,7 @@ export default function ApprovalsPage() {
       </div>
 
       {/* Filter Bar */}
-      <Card>
+      <Card className="gap-0 py-0">
         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -520,7 +520,7 @@ export default function ApprovalsPage() {
           {postsQuery.isLoading ? (
             <PostCardsSkeleton />
           ) : postsQuery.isError ? (
-            <Card>
+            <Card className="gap-0 py-0">
               <CardContent className="flex flex-col items-center justify-center py-12 text-center">
                 <p className="text-sm font-medium text-destructive">
                   {extractErrorMessage(postsQuery.error, 'Failed to load pending approvals')}
@@ -552,7 +552,7 @@ export default function ApprovalsPage() {
               {pendingPosts.map((post) => {
                 const caption = getCaptionPreview(post);
                 return (
-                  <Card key={post._id} className="transition-colors hover:border-foreground/20">
+                  <Card key={post._id} className="gap-0 py-0 transition-colors hover:border-[#c8dec0]">
                     <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between">
                       <div className="flex min-w-0 flex-1 gap-4">
                         <PostThumbnail post={post} />
@@ -633,7 +633,7 @@ export default function ApprovalsPage() {
           {postsQuery.isLoading || approvalsQuery.isLoading ? (
             <PostCardsSkeleton />
           ) : postsQuery.isError ? (
-            <Card>
+            <Card className="gap-0 py-0">
               <CardContent className="flex flex-col items-center justify-center py-12 text-center">
                 <p className="text-sm font-medium text-destructive">
                   {extractErrorMessage(postsQuery.error, 'Failed to load revision requests')}
@@ -669,7 +669,7 @@ export default function ApprovalsPage() {
                 const isResubmitting = resubmittingId === post._id;
 
                 return (
-                  <Card key={post._id} className="transition-colors hover:border-foreground/20">
+                  <Card key={post._id} className="gap-0 py-0 transition-colors hover:border-[#c8dec0]">
                     <CardContent className="space-y-4 p-4">
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div className="flex min-w-0 flex-1 gap-4">
@@ -805,7 +805,7 @@ export default function ApprovalsPage() {
           {postsQuery.isLoading ? (
             <PostCardsSkeleton />
           ) : postsQuery.isError ? (
-            <Card>
+            <Card className="gap-0 py-0">
               <CardContent className="flex flex-col items-center justify-center py-12 text-center">
                 <p className="text-sm font-medium text-destructive">
                   {extractErrorMessage(postsQuery.error, 'Failed to load approved posts')}
@@ -837,7 +837,7 @@ export default function ApprovalsPage() {
               {approvedPosts.map((post) => {
                 const caption = getCaptionPreview(post);
                 return (
-                  <Card key={post._id} className="transition-colors hover:border-foreground/20">
+                  <Card key={post._id} className="gap-0 py-0 transition-colors hover:border-[#c8dec0]">
                     <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between">
                       <div className="flex min-w-0 flex-1 gap-4">
                         <PostThumbnail post={post} />
@@ -924,7 +924,7 @@ export default function ApprovalsPage() {
           {approvalsQuery.isLoading ? (
             <HistoryTableSkeleton />
           ) : approvalsQuery.isError ? (
-            <Card>
+            <Card className="gap-0 py-0">
               <CardContent className="flex flex-col items-center justify-center py-12 text-center">
                 <p className="text-sm font-medium text-destructive">
                   {extractErrorMessage(approvalsQuery.error, 'Failed to load approval history')}
@@ -952,7 +952,7 @@ export default function ApprovalsPage() {
               onClearFilters={clearFilters}
             />
           ) : (
-            <Card>
+            <Card className="gap-0 py-0">
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
                   <Table>

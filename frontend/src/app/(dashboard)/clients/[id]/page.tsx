@@ -281,7 +281,7 @@ export default function ClientWorkspacePage({
       </div>
 
       {/* Workspace Header Card */}
-      <Card className="gap-0 overflow-hidden border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
+      <Card className="gap-0 overflow-hidden border-[#e1e6dc] bg-[#fefffb] py-0">
         <div
           className="h-2 w-full"
           style={{
@@ -291,7 +291,7 @@ export default function ClientWorkspacePage({
                 : primaryColor,
           }}
         />
-        <CardContent className="p-6">
+        <CardContent className="p-5">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-start gap-4">
               {canManageClientLogo ? (
@@ -478,8 +478,8 @@ export default function ClientWorkspacePage({
         <TabsContent value="overview" className="mt-0">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <div className="space-y-6 lg:col-span-2">
-              <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-                <CardHeader className="border-b border-[#e1e6dc] px-6 py-4">
+              <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
+                <CardHeader className="border-b border-[#e1e6dc] px-5 py-3.5">
                   <CardTitle className="text-base font-semibold text-[#1d2d22]">
                     Brand Profile
                   </CardTitle>
@@ -488,7 +488,7 @@ export default function ClientWorkspacePage({
                     client workspace
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-5 p-6">
+                <CardContent className="space-y-4 p-5">
                   <div>
                     <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                       Description &amp; Notes
@@ -560,13 +560,13 @@ export default function ClientWorkspacePage({
                 </CardContent>
               </Card>
 
-              <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-                <CardHeader className="border-b border-[#e1e6dc] px-6 py-4">
+              <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
+                <CardHeader className="border-b border-[#e1e6dc] px-5 py-3.5">
                   <CardTitle className="text-base font-semibold text-[#1d2d22]">
                     Contact Information
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2">
+                <CardContent className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
                   <div className="flex items-start gap-3 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] p-3.5">
                     <Mail className="mt-0.5 h-4 w-4 text-[#244530]" />
                     <div className="min-w-0">
@@ -736,7 +736,7 @@ export default function ClientWorkspacePage({
               </Button>
             </CardHeader>
 
-            <CardContent className="p-6">
+            <CardContent className="p-5">
               {isSocialLoading ? (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                   {Array.from({ length: 3 }).map((_, i) => (

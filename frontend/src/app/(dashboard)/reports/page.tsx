@@ -670,7 +670,7 @@ export default function ReportsPage() {
             </div>
           </CardHeader>
 
-          <CardContent className="p-6">
+          <CardContent className="p-5">
             {overviewQuery.isLoading ? (
               <Skeleton className="h-72 w-full rounded-lg" />
             ) : effectivePerformanceView === 'monthly' ? (
@@ -859,8 +859,8 @@ export default function ReportsPage() {
         </Card>
 
         {/* 2. Platform Content Distribution */}
-        <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-          <CardHeader className="flex flex-row items-start justify-between gap-3 border-b border-[#e1e6dc] px-6 py-4">
+        <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
+          <CardHeader className="flex flex-row items-start justify-between gap-3 border-b border-[#e1e6dc] px-5 py-3.5">
             <div className="min-w-0">
               <CardTitle className="flex items-center gap-2 text-base font-semibold tracking-tight text-[#1d2d22]">
                 <BarChart3 className="h-4 w-4 text-[#244530]" />
@@ -878,7 +878,7 @@ export default function ReportsPage() {
             </Badge>
           </CardHeader>
 
-          <CardContent className="p-6">
+          <CardContent className="p-5">
             {platformsQuery.isLoading ? (
               <Skeleton className="h-72 w-full rounded-lg" />
             ) : platformChartData.length === 0 || totalPlatformPosts === 0 ? (

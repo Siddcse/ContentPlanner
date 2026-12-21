@@ -89,6 +89,7 @@ const inviteTeamMember = async (data, agencyId, invitingUser = null) => {
     throw new ApiError('Only Super Admin can invite Admin users', 403);
   }
 
+  const isManual = data.mode === 'manual';
   const rawPassword = data.password || crypto.randomBytes(6).toString('hex');
 
   const user = await User.create({
@@ -97,29 +98,32 @@ const inviteTeamMember = async (data, agencyId, invitingUser = null) => {
     password: rawPassword,
     role: requestedRole,
     profession: data.profession ? data.profession.trim() : '',
-    status: 'invited',
+    ...(data.phone ? { phone: String(data.phone).trim() } : {}),
+    status: isManual ? 'active' : 'invited',
     agencyId,
   });
 
-  const agency = await Agency.findById(agencyId).select('agencyName').lean();
-  const loginUrl = `${process.env.CLIENT_URL || 'http://localhost:3000'}/login`;
+  if (!isManual) {
+    const agency = await Agency.findById(agencyId).select('agencyName').lean();
+    const loginUrl = `${process.env.CLIENT_URL || 'http://localhost:3000'}/login`;
 
-  try {
-    await sendEmail({
-      to: user.email,
-      subject: `You're invited to ${agency?.agencyName || 'SocialFlow'}`,
-      text: `Hi ${user.name}, you've been invited to ${agency?.agencyName || 'SocialFlow'}. Sign in at ${loginUrl} with email ${user.email} and temporary password: ${rawPassword}`,
-      html: buildInviteEmailHtml({
-        name: user.name,
-        email: user.email,
-        password: rawPassword,
-        roleLabel: 'Team Member',
-        agencyName: agency?.agencyName,
-        loginUrl,
-      }),
-    });
-  } catch (err) {
-    console.error('Failed to send team invite email:', err.message);
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: `You're invited to ${agency?.agencyName || 'SocialFlow'}`,
+        text: `Hi ${user.name}, you've been invited to ${agency?.agencyName || 'SocialFlow'}. Sign in at ${loginUrl} with email ${user.email} and temporary password: ${rawPassword}`,
+        html: buildInviteEmailHtml({
+          name: user.name,
+          email: user.email,
+          password: rawPassword,
+          roleLabel: 'Team Member',
+          agencyName: agency?.agencyName,
+          loginUrl,
+        }),
+      });
+    } catch (err) {
+      console.error('Failed to send team invite email:', err.message);
+    }
   }
 
   return user;

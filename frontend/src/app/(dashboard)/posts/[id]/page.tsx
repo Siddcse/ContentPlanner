@@ -299,10 +299,10 @@ export default function PostDetailPage() {
             </Card>
 
             {Array.isArray(post.activityLog) && post.activityLog.length > 0 && (
-              <Card className="border-[#e1e6dc] shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:col-span-3">
-                <CardHeader className="border-b border-[#e1e6dc] pb-3">
+              <Card className="gap-0 border-[#e1e6dc] py-0 lg:col-span-3">
+                <CardHeader className="border-b border-[#e1e6dc] px-5 py-3.5">
                   <CardTitle className="flex items-center gap-2 text-base">
-                    <Clock className="h-4 w-4 text-slate-400" />
+                    <Clock className="h-4 w-4 text-[#546359]" />
                     Activity History
                   </CardTitle>
                 </CardHeader>

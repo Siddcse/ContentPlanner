@@ -11,6 +11,7 @@ import {
   Save,
   Search,
   ShieldCheck,
+  UserCheck,
   UserPlus,
   Users,
   XCircle,
@@ -51,6 +52,7 @@ export default function TeamPage() {
   const queryClient = useQueryClient();
 
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteMode, setInviteMode] = useState<'invite' | 'manual'>('invite');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -312,19 +314,35 @@ export default function TeamPage() {
         </div>
 
         {isAgencyAdmin && (
-          <Button
-            onClick={() => setInviteOpen(true)}
-            className="bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074] shadow-xs"
-          >
-            <UserPlus className="mr-1.5 h-4 w-4" />
-            Invite Team Member
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setInviteMode('manual');
+                setInviteOpen(true);
+              }}
+              className="border-[#d5ded1] bg-[#fefffb] font-semibold text-[#1d2d22] hover:bg-[#f7f9f3]"
+            >
+              <UserCheck className="mr-1.5 h-4 w-4 text-[#244530]" />
+              Add Employee
+            </Button>
+            <Button
+              onClick={() => {
+                setInviteMode('invite');
+                setInviteOpen(true);
+              }}
+              className="bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074] shadow-xs"
+            >
+              <UserPlus className="mr-1.5 h-4 w-4" />
+              Invite Team Member
+            </Button>
+          </div>
         )}
       </div>
 
       {/* Summary Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card className="border-[#e1e6dc] bg-[#fefffb] shadow-none">
+        <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-xs font-medium text-[#546359]">Total Members</p>
@@ -340,7 +358,7 @@ export default function TeamPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-[#e1e6dc] bg-[#fefffb] shadow-none">
+        <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-xs font-medium text-[#546359]">Active</p>
@@ -356,7 +374,7 @@ export default function TeamPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-[#e1e6dc] bg-[#fefffb] shadow-none">
+        <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-xs font-medium text-[#546359]">Invited</p>
@@ -372,7 +390,7 @@ export default function TeamPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-[#e1e6dc] bg-[#fefffb] shadow-none">
+        <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-xs font-medium text-[#546359]">Inactive</p>
@@ -391,7 +409,7 @@ export default function TeamPage() {
 
       {/* My Current Work (shown when logged in as team_member) */}
       {!isAgencyAdmin && selfMember && (
-        <Card className="border-[#d5ded1] bg-[#e7f0e3] shadow-none">
+        <Card className="gap-0 border-[#d5ded1] bg-[#e7f0e3] py-0">
           <CardContent className="p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-0.5">
@@ -456,7 +474,7 @@ export default function TeamPage() {
       )}
 
       {/* Filters & Search */}
-      <Card className="border-[#e1e6dc] bg-[#fefffb] shadow-none">
+      <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
         <CardContent className="p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative flex-1 sm:max-w-sm">
@@ -563,13 +581,29 @@ export default function TeamPage() {
               </Button>
             ) : (
               isAgencyAdmin && (
-                <Button
-                  onClick={() => setInviteOpen(true)}
-                  className="mt-4 bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
-                >
-                  <UserPlus className="mr-1.5 h-4 w-4" />
-                  Invite Team Member
-                </Button>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setInviteMode('manual');
+                      setInviteOpen(true);
+                    }}
+                    className="border-[#d5ded1] bg-[#fefffb] font-semibold text-[#1d2d22] hover:bg-[#f7f9f3]"
+                  >
+                    <UserCheck className="mr-1.5 h-4 w-4 text-[#244530]" />
+                    Add Employee
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setInviteMode('invite');
+                      setInviteOpen(true);
+                    }}
+                    className="bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
+                  >
+                    <UserPlus className="mr-1.5 h-4 w-4" />
+                    Invite Team Member
+                  </Button>
+                </div>
               )
             )}
           </div>
@@ -618,7 +652,11 @@ export default function TeamPage() {
         )}
       </Card>
 
-      <InviteTeamDialog open={inviteOpen} onOpenChange={setInviteOpen} />
+      <InviteTeamDialog
+        open={inviteOpen}
+        onOpenChange={setInviteOpen}
+        initialMode={inviteMode}
+      />
 
       <AssignWorkDialog
         member={assigningWorkMember}

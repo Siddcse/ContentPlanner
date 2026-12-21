@@ -496,7 +496,7 @@ export default function ManagerClientWorkDetailPage({
         <Skeleton className="h-28 w-full rounded-xl" />
       ) : (
         clientInfo && (
-          <Card className="border-[#e1e6dc]">
+          <Card className="gap-0 border-[#e1e6dc] py-0">
             <CardContent className="space-y-4 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[#546359]">

@@ -688,7 +688,7 @@ export default function EmployeeProgressDetailPage({
 
       {/* 5-Card KPI Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <Card className="border-[#e1e6dc] bg-[#fefffb]">
+        <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
           <CardContent className="p-4">
             <p className="text-xs font-medium text-[#546359]">Total Tasks</p>
             <p className="mt-1 text-2xl font-bold text-[#1d2d22]">
@@ -700,7 +700,7 @@ export default function EmployeeProgressDetailPage({
           </CardContent>
         </Card>
 
-        <Card className="border-[#e1e6dc] bg-[#fefffb]">
+        <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
           <CardContent className="p-4">
             <p className="text-xs font-medium text-[#546359]">Completed</p>
             <p className="mt-1 text-2xl font-bold text-emerald-700">
@@ -712,7 +712,7 @@ export default function EmployeeProgressDetailPage({
           </CardContent>
         </Card>
 
-        <Card className="border-[#e1e6dc] bg-[#fefffb]">
+        <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
           <CardContent className="p-4">
             <p className="text-xs font-medium text-[#546359]">
               Pending &amp; Active
@@ -726,7 +726,7 @@ export default function EmployeeProgressDetailPage({
           </CardContent>
         </Card>
 
-        <Card className="border-[#e1e6dc] bg-[#fefffb]">
+        <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
           <CardContent className="p-4">
             <p className="text-xs font-medium text-[#546359]">Overdue</p>
             <p className="mt-1 text-2xl font-bold text-rose-600">
@@ -736,7 +736,7 @@ export default function EmployeeProgressDetailPage({
           </CardContent>
         </Card>
 
-        <Card className="col-span-2 border-[#d5ded1] bg-[#e7f0e3]/60 sm:col-span-1">
+        <Card className="col-span-2 gap-0 border-[#d5ded1] bg-[#e7f0e3]/60 py-0 sm:col-span-1">
           <CardContent className="p-4">
             <p className="flex items-center gap-1 text-xs font-medium text-[#244530]">
               <Clock className="h-3.5 w-3.5" />

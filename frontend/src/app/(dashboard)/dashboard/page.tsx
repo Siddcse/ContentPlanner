@@ -479,8 +479,8 @@ function StandardDashboardView() {
           }
 
           return (
-            <Card className="border-[#e1e6dc] bg-[#fefffb] shadow-[0_1px_2px_rgba(29,45,34,0.04)]">
-              <CardHeader className="flex flex-row items-center justify-between border-b border-[#e1e6dc] py-3">
+            <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
+              <CardHeader className="flex flex-row items-center justify-between border-b border-[#e1e6dc] px-5 py-3.5">
                 <div>
                   <CardTitle className="text-sm font-semibold text-[#1d2d22]">
                     Employee Work Overview
@@ -581,8 +581,8 @@ function StandardDashboardView() {
             }
 
             return (
-              <Card className="border-[#e1e6dc] bg-[#fefffb] shadow-[0_1px_2px_rgba(29,45,34,0.04)]">
-                <CardHeader className="flex flex-row items-center justify-between border-b border-[#e1e6dc] py-3">
+              <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
+                <CardHeader className="flex flex-row items-center justify-between border-b border-[#e1e6dc] px-5 py-3.5">
                   <div>
                     <CardTitle className="text-sm font-semibold text-[#1d2d22]">
                       Client-Wise Overview
@@ -678,8 +678,8 @@ function StandardDashboardView() {
       />
 
       {/* Monthly Content Statistics */}
-      <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(29,45,34,0.04)] ring-0">
-        <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[#e1e6dc] px-6 py-4">
+      <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[#e1e6dc] px-5 py-3.5">
           <div>
             <CardTitle className="text-base font-semibold tracking-tight text-[#1d2d22]">
               Monthly Content Statistics
@@ -696,7 +696,7 @@ function StandardDashboardView() {
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </CardHeader>
-        <CardContent className="p-6">
+        <CardContent className="p-5">
           {overviewQuery.isLoading ? (
             <Skeleton className="h-60 w-full rounded-lg" />
           ) : monthlyTrend.length === 0 ? (

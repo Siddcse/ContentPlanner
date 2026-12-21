@@ -463,32 +463,32 @@ export default function ClientsPage() {
           </CardContent>
         </Card>
       ) : viewMode === 'table' ? (
-        <Card className="gap-0 overflow-hidden border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(29,45,34,0.04)] ring-0 [&_[data-slot=table-container]]:max-h-[calc(100vh-280px)] [&_[data-slot=table-container]]:overflow-y-auto">
+        <Card className="gap-0 overflow-hidden border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(29,45,34,0.04)] ring-0">
           <Table>
-            <TableHeader className="sticky top-0 z-20 bg-[#f7f9f3] shadow-[0_1px_0_0_rgba(225,230,220,0.9)]">
+            <TableHeader className="border-b border-[#e1e6dc] bg-[#f7f9f3]">
               <TableRow className="border-[#e1e6dc] hover:bg-transparent">
-                <TableHead className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
+                <TableHead className="py-3 pl-5 pr-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   Client
                 </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
+                <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   Category
                 </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
+                <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   TG
                 </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
+                <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   Designer
                 </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
+                <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   Video Editor
                 </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
+                <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   SMM/SME
                 </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
+                <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   Status
                 </TableHead>
-                <TableHead className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-[#546359]">
+                <TableHead className="py-3 pl-3 pr-5 text-right text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   Actions
                 </TableHead>
               </TableRow>
@@ -503,9 +503,9 @@ export default function ClientsPage() {
                 return (
                   <TableRow
                     key={client._id}
-                    className="border-[#e1e6dc] hover:bg-[#f7f9f3]"
+                    className="border-[#e1e6dc] transition-colors hover:bg-[#f7f9f3]/80"
                   >
-                    <TableCell className="px-5 py-3.5">
+                    <TableCell className="max-w-[220px] py-3.5 pl-5 pr-3">
                       <Link
                         href={`/clients/${client._id}`}
                         className="group flex items-center gap-3"
@@ -514,25 +514,31 @@ export default function ClientsPage() {
                           logo={client.logo}
                           name={client.companyName || client.name}
                           color={primaryColor}
-                          sizeClassName="h-9 w-9 rounded-lg"
+                          sizeClassName="h-9 w-9 shrink-0 rounded-lg"
                           textClassName="text-xs"
                         />
                         <div className="min-w-0">
-                          <p className="truncate font-semibold text-[#1d2d22] group-hover:text-[#244530]">
+                          <p
+                            title={client.name}
+                            className="truncate font-semibold text-[#1d2d22] group-hover:text-[#244530]"
+                          >
                             {client.name}
                           </p>
-                          <p className="truncate text-xs text-[#546359]">
+                          <p
+                            title={client.companyName || 'Independent Brand'}
+                            className="truncate text-xs text-[#546359]"
+                          >
                             {client.companyName || 'Independent Brand'}
                           </p>
                         </div>
                       </Link>
                     </TableCell>
 
-                    <TableCell className="px-4 py-3.5">
+                    <TableCell className="px-3 py-3.5">
                       {client.industry ? (
                         <Badge
                           variant="outline"
-                          className="rounded-md border-[#d5ded1] bg-[#f7f9f3] text-[11px] font-medium text-[#1d2d22]"
+                          className="whitespace-nowrap rounded-md border-[#d5ded1] bg-[#f7f9f3] text-[11px] font-medium text-[#1d2d22]"
                         >
                           {client.industry}
                         </Badge>
@@ -541,7 +547,7 @@ export default function ClientsPage() {
                       )}
                     </TableCell>
 
-                    <TableCell className="px-4 py-3.5 text-xs font-medium text-slate-700 tabular-nums">
+                    <TableCell className="whitespace-nowrap px-3 py-3.5 text-xs font-medium text-slate-700 tabular-nums">
                       {client.tg ? (
                         <span>{client.tg}</span>
                       ) : (
@@ -549,35 +555,41 @@ export default function ClientsPage() {
                       )}
                     </TableCell>
 
-                    <TableCell className="px-4 py-3.5 text-xs text-slate-700">
+                    <TableCell className="max-w-[140px] px-3 py-3.5 text-xs text-slate-700">
                       {client.designer ? (
-                        <span className="font-medium">{client.designer}</span>
+                        <span title={client.designer} className="block truncate font-medium">
+                          {client.designer}
+                        </span>
                       ) : (
                         <span className="text-slate-400">—</span>
                       )}
                     </TableCell>
 
-                    <TableCell className="px-4 py-3.5 text-xs text-slate-700">
+                    <TableCell className="max-w-[140px] px-3 py-3.5 text-xs text-slate-700">
                       {client.videoEditor ? (
-                        <span className="font-medium">{client.videoEditor}</span>
+                        <span title={client.videoEditor} className="block truncate font-medium">
+                          {client.videoEditor}
+                        </span>
                       ) : (
                         <span className="text-slate-400">—</span>
                       )}
                     </TableCell>
 
-                    <TableCell className="px-4 py-3.5 text-xs text-slate-700">
+                    <TableCell className="max-w-[150px] px-3 py-3.5 text-xs text-slate-700">
                       {client.smmLead ? (
-                        <span className="font-medium">{client.smmLead}</span>
+                        <span title={client.smmLead} className="block truncate font-medium">
+                          {client.smmLead}
+                        </span>
                       ) : (
                         <span className="text-slate-400">—</span>
                       )}
                     </TableCell>
 
-                    <TableCell className="px-4 py-3.5">
+                    <TableCell className="px-3 py-3.5">
                       <Badge
                         variant="outline"
                         className={cn(
-                          'gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium',
+                          'gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium',
                           statusInfo.badge
                         )}
                       >
@@ -591,7 +603,7 @@ export default function ClientsPage() {
                       </Badge>
                     </TableCell>
 
-                    <TableCell className="px-5 py-3.5 text-right">
+                    <TableCell className="py-3.5 pl-3 pr-5 text-right">
                       {renderClientActions(client)}
                     </TableCell>
                   </TableRow>

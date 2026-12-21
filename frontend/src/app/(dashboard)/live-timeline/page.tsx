@@ -515,7 +515,7 @@ function AdminLiveTimelinePage() {
               prev === 'active_timer' ? 'all' : 'active_timer'
             )
           }
-          className="cursor-pointer border-[#e1e6dc] bg-[#fefffb] transition hover:border-emerald-300"
+          className="cursor-pointer gap-0 border-[#e1e6dc] bg-[#fefffb] py-0 transition hover:border-emerald-300"
         >
           <CardContent className="flex items-center justify-between p-4">
             <div>
@@ -533,7 +533,7 @@ function AdminLiveTimelinePage() {
           </CardContent>
         </Card>
 
-        <Card className="border-[#e1e6dc] bg-[#fefffb]">
+        <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-xs font-medium text-[#546359]">Online Team</p>
@@ -554,7 +554,7 @@ function AdminLiveTimelinePage() {
           </CardContent>
         </Card>
 
-        <Card className="border-[#e1e6dc] bg-[#fefffb]">
+        <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-xs font-medium text-[#546359]">

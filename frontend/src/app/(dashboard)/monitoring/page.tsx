@@ -109,9 +109,9 @@ function AdminMonitoringPage() {
         ].map((card) => (
           <Card
             key={card.label}
-            className="border-[#e1e6dc] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#d5ded1] hover:shadow-md"
+            className="gap-0 border-[#e1e6dc] py-0 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#d5ded1] hover:shadow-md"
           >
-            <CardContent className="p-3.5">
+            <CardContent className="p-4">
               <p className="text-xs font-medium text-[#546359]">{card.label}</p>
               <p className={`mt-1 text-2xl font-bold ${card.cls}`}>{card.value}</p>
             </CardContent>

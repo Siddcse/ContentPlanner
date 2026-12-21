@@ -108,7 +108,7 @@ export function TeamMemberCard({
               {member.profession && (
                 <Badge
                   variant="outline"
-                  className="border-indigo-200 bg-indigo-50 px-2 py-0 text-[11px] font-medium text-indigo-700"
+                  className="border-[#d5ded1] bg-[#e7f0e3] px-2 py-0 text-[11px] font-medium text-[#244530]"
                 >
                   {member.profession}
                 </Badge>

@@ -481,11 +481,11 @@ function EmployeeWorkspaceView() {
                   );
                 }
               }}
-              className={`cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-md ${kpi.cardClass} ${
+              className={`cursor-pointer gap-0 py-0 transition-all hover:-translate-y-0.5 hover:shadow-md ${kpi.cardClass} ${
                 isActive ? kpi.activeClass : ''
               }`}
             >
-              <CardContent className="p-3.5">
+              <CardContent className="p-4">
                 <p className={`text-xs font-medium ${kpi.labelClass}`}>{kpi.label}</p>
                 <p className={`mt-1 text-2xl font-bold ${kpi.valueClass}`}>{kpi.value}</p>
               </CardContent>

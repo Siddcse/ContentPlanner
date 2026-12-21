@@ -263,10 +263,10 @@ export default function ClientApprovalsPage() {
       </div>
 
       {/* Pending Approvals Queue */}
-      <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
-        <CardHeader className="border-b border-[#e1e6dc] px-6 py-4">
+      <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
+        <CardHeader className="border-b border-[#e1e6dc] px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <ClipboardCheck className="h-4 w-4 text-teal-600" />
+            <ClipboardCheck className="h-4 w-4 text-[#244530]" />
             <CardTitle className="text-base font-semibold text-[#1d2d22]">
               Awaiting Your Approval
             </CardTitle>

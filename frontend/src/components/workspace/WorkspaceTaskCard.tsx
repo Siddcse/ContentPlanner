@@ -94,8 +94,8 @@ const APPROVAL_STATUS_BADGE: Record<TaskApprovalStatus, { badge: string; dot: st
     label: 'Submitted',
   },
   under_review: {
-    badge: 'border-indigo-200 bg-indigo-50 text-indigo-700',
-    dot: 'bg-indigo-500',
+    badge: 'border-[#c8dec0] bg-[#e7f0e3] text-[#244530]',
+    dot: 'bg-[#244530]',
     label: 'Under Review',
   },
   revision_required: {

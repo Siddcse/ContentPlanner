@@ -102,7 +102,7 @@ export default function EmployeeProgressPage() {
       </div>
 
       {/* Filters */}
-      <Card className="border-[#e1e6dc] bg-[#fefffb]">
+      <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
         <CardContent className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />

@@ -340,11 +340,11 @@ export default function TaskApprovalsPage() {
                   setApprovalFilter(kpi.key);
                 }
               }}
-              className={`cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-md ${kpi.cardClass} ${
+              className={`cursor-pointer gap-0 py-0 transition-all hover:-translate-y-0.5 hover:shadow-md ${kpi.cardClass} ${
                 isActive ? kpi.activeClass : ''
               }`}
             >
-              <CardContent className="p-3.5">
+              <CardContent className="p-4">
                 <p className={`text-xs font-medium ${kpi.labelClass}`}>{kpi.label}</p>
                 <p className={`mt-1 text-2xl font-bold ${kpi.valueClass}`}>{kpi.value}</p>
               </CardContent>
@@ -354,8 +354,8 @@ export default function TaskApprovalsPage() {
       </div>
 
       {/* Filter Bar */}
-      <Card className="border-[#e1e6dc] shadow-2xs">
-        <CardContent className="flex flex-col gap-3 p-3.5 lg:flex-row lg:items-center">
+      <Card className="gap-0 border-[#e1e6dc] py-0">
+        <CardContent className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input

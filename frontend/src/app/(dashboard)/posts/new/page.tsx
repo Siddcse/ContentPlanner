@@ -34,7 +34,7 @@ function NewPostComposerContent() {
   return (
     <div className="space-y-6">
       {isAdmin && (
-        <Card className="border-[#d5ded1] bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-white shadow-xs">
+        <Card className="gap-0 border-[#d5ded1] bg-gradient-to-r from-[#e7f0e3]/75 via-[#f7f9f3] to-[#fefffb] py-0 shadow-[0_1px_2px_rgba(29,45,34,0.04)]">
           <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#244530] text-white shadow-xs">
