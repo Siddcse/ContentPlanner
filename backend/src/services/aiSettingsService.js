@@ -684,7 +684,7 @@ const recordAiUsage = async (
         'aiSettings.usage.recentLogs': {
           $each: [logItem],
           $position: 0,
-          $slice: 30,
+          $slice: 1000,
         },
       },
     });
@@ -693,8 +693,95 @@ const recordAiUsage = async (
   }
 };
 
+const getAiUsageReport = async (agencyId, query = {}) => {
+  const agency = await ensureAiSettingsInitialized(agencyId);
+  const usage = agency.aiSettings?.usage || {};
+  const allLogs = Array.isArray(usage.recentLogs) ? usage.recentLogs : [];
+
+  const mode = String(query.mode || 'all');
+  let start = null;
+  let end = null;
+
+  if (mode === 'day' && query.date) {
+    const d = new Date(`${query.date}T00:00:00.000Z`);
+    if (!Number.isNaN(d.getTime())) {
+      start = d;
+      end = new Date(`${query.date}T23:59:59.999Z`);
+    }
+  } else if (mode === 'month' && query.year && query.month) {
+    const y = Number(query.year);
+    const m = Number(query.month) - 1;
+    if (Number.isInteger(y) && Number.isInteger(m) && m >= 0 && m <= 11) {
+      start = new Date(Date.UTC(y, m, 1, 0, 0, 0, 0));
+      end = new Date(Date.UTC(y, m + 1, 0, 23, 59, 59, 999));
+    }
+  } else if (mode === 'year' && query.year) {
+    const y = Number(query.year);
+    if (Number.isInteger(y)) {
+      start = new Date(Date.UTC(y, 0, 1, 0, 0, 0, 0));
+      end = new Date(Date.UTC(y, 11, 31, 23, 59, 59, 999));
+    }
+  } else if (mode === 'range' && (query.startDate || query.endDate)) {
+    if (query.startDate) {
+      const s = new Date(`${query.startDate}T00:00:00.000Z`);
+      if (!Number.isNaN(s.getTime())) start = s;
+    }
+    if (query.endDate) {
+      const e = new Date(`${query.endDate}T23:59:59.999Z`);
+      if (!Number.isNaN(e.getTime())) end = e;
+    }
+  }
+
+  const filteredLogs = allLogs.filter((log) => {
+    const dt = log.createdAt ? new Date(log.createdAt) : null;
+    if (!dt || Number.isNaN(dt.getTime())) return false;
+    if (start && dt < start) return false;
+    if (end && dt > end) return false;
+    return true;
+  });
+
+  if (mode === 'all') {
+    return {
+      mode,
+      totalRequests: Number(usage.totalRequests || filteredLogs.length),
+      totalInputTokens: Number(usage.totalInputTokens || 0),
+      totalOutputTokens: Number(usage.totalOutputTokens || 0),
+      estimatedCostUsd: Number(usage.estimatedCostUsd || 0),
+      successCount: filteredLogs.filter((l) => l.status === 'success').length,
+      errorCount: filteredLogs.filter((l) => l.status === 'error').length,
+      logs: filteredLogs.slice(0, 100),
+    };
+  }
+
+  let totalInputTokens = 0;
+  let totalOutputTokens = 0;
+  let estimatedCostUsd = 0;
+  let successCount = 0;
+  let errorCount = 0;
+
+  for (const log of filteredLogs) {
+    totalInputTokens += Number(log.inputTokens || 0);
+    totalOutputTokens += Number(log.outputTokens || 0);
+    estimatedCostUsd += Number(log.costUsd || 0);
+    if (log.status === 'success') successCount += 1;
+    else errorCount += 1;
+  }
+
+  return {
+    mode,
+    totalRequests: filteredLogs.length,
+    totalInputTokens,
+    totalOutputTokens,
+    estimatedCostUsd: Number(estimatedCostUsd.toFixed(6)),
+    successCount,
+    errorCount,
+    logs: filteredLogs.slice(0, 100),
+  };
+};
+
 module.exports = {
   getAiSettings,
+  getAiUsageReport,
   getDecryptedAiRuntimeConfig,
   updateAiSettings,
   upsertAiProvider,

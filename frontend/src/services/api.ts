@@ -354,6 +354,17 @@ export const agencyApi = {
     const res = await api.get('/agency/ai-settings');
     return res.data;
   },
+  getAiUsage: async (params?: {
+    mode?: 'all' | 'day' | 'month' | 'year' | 'range';
+    date?: string;
+    month?: number;
+    year?: number;
+    startDate?: string;
+    endDate?: string;
+  }) => {
+    const res = await api.get('/agency/ai-settings/usage', { params });
+    return res.data;
+  },
   updateAiSettings: async (data: {
     aiEnabled?: boolean;
     autoFallbackEnabled?: boolean;

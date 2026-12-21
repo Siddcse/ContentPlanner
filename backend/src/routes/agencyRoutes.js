@@ -15,6 +15,12 @@ router
   .get(authorize(...ADMIN_ROLES), agencyController.getAiSettings)
   .put(authorize(...ADMIN_ROLES), agencyController.updateAiSettings);
 
+router.get(
+  '/ai-settings/usage',
+  authorize(...ADMIN_ROLES),
+  agencyController.getAiUsage
+);
+
 router
   .route('/ai-settings/providers')
   .post(authorize(...ADMIN_ROLES), agencyController.upsertAiProvider);

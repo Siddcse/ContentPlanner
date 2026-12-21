@@ -447,7 +447,8 @@ const extractCalendarWithAI = async (chunksOrText, options = {}) => {
     modelId: 'gemini-3.5-flash-lite',
   };
 
-  const resolveProviderExec = () => {
+  const resolveProviderChain = () => {
+    const chain = [];
     if (runtimeConfig) {
       const candidateIds = Array.from(
         new Set([
@@ -467,18 +468,20 @@ const extractCalendarWithAI = async (chunksOrText, options = {}) => {
         const orderedModels = Array.from(
           new Set([primaryModel, fallbackModel, ...enabledModels].filter(Boolean))
         );
-        return { providerId: pid, apiKey: p.apiKey, orderedModels };
+        chain.push({ providerId: pid, apiKey: p.apiKey, orderedModels });
       }
+      return chain;
     }
-    if (envGeminiKey) return { providerId: 'gemini', apiKey: envGeminiKey, orderedModels: null };
-    if (envOpenAiKey) return { providerId: 'openai', apiKey: envOpenAiKey, orderedModels: null };
+    if (envGeminiKey) chain.push({ providerId: 'gemini', apiKey: envGeminiKey, orderedModels: null });
+    if (envOpenAiKey) chain.push({ providerId: 'openai', apiKey: envOpenAiKey, orderedModels: null });
     if (envAnthropicKey) {
-      return { providerId: 'anthropic', apiKey: envAnthropicKey, orderedModels: null };
+      chain.push({ providerId: 'anthropic', apiKey: envAnthropicKey, orderedModels: null });
     }
-    return null;
+    return chain;
   };
 
-  const activeProvider = resolveProviderExec();
+  const providerChain = resolveProviderChain();
+  const activeProvider = providerChain[0] || null;
 
   if (!activeProvider) {
     return {
@@ -519,83 +522,89 @@ const extractCalendarWithAI = async (chunksOrText, options = {}) => {
   const chunkErrors = [];
   let partialRecoveryUsed = false;
 
+  const callProvider = async (prov, prompt) => {
+    if (prov.providerId === 'gemini') {
+      return extractWithGemini(prompt, prov.apiKey, prov.orderedModels);
+    }
+    if (prov.providerId === 'openai') {
+      return extractWithOpenAI(prompt, prov.apiKey, prov.orderedModels?.[0]);
+    }
+    if (prov.providerId === 'openrouter') {
+      return extractWithOpenRouter(prompt, prov.apiKey, prov.orderedModels?.[0]);
+    }
+    if (prov.providerId === 'anthropic') {
+      return extractWithAnthropic(prompt, prov.apiKey, prov.orderedModels?.[0]);
+    }
+    throw new Error(`Unsupported AI provider: ${prov.providerId}`);
+  };
+
   for (let i = 0; i < chunks.length; i++) {
-    try {
-      const prompt = buildPrompt(chunks[i], i, chunks.length);
-      let parsed;
-      if (activeProvider.providerId === 'gemini') {
-        parsed = await extractWithGemini(prompt, activeProvider.apiKey, activeProvider.orderedModels);
-      } else if (activeProvider.providerId === 'openai') {
-        parsed = await extractWithOpenAI(
-          prompt,
-          activeProvider.apiKey,
-          activeProvider.orderedModels?.[0]
-        );
-      } else if (activeProvider.providerId === 'openrouter') {
-        parsed = await extractWithOpenRouter(
-          prompt,
-          activeProvider.apiKey,
-          activeProvider.orderedModels?.[0]
-        );
-      } else if (activeProvider.providerId === 'anthropic') {
-        parsed = await extractWithAnthropic(
-          prompt,
-          activeProvider.apiKey,
-          activeProvider.orderedModels?.[0]
-        );
-      }
+    let chunkSuccess = false;
+    let lastChunkErr = null;
+    const prompt = buildPrompt(chunks[i], i, chunks.length);
 
-      if (agencyId && parsed?._usage) {
-        recordAiUsage(agencyId, {
-          task: 'calendar_extraction',
-          providerId: parsed._usage.providerId,
-          modelId: parsed._usage.modelId,
-          inputTokens: parsed._usage.inputTokens,
-          outputTokens: parsed._usage.outputTokens,
-          status: 'success',
-        });
-      }
+    for (const prov of providerChain) {
+      try {
+        const parsed = await callProvider(prov, prompt);
 
-      if (parsed?.partial) partialRecoveryUsed = true;
+        if (agencyId && parsed?._usage) {
+          recordAiUsage(agencyId, {
+            task: 'calendar_extraction',
+            providerId: parsed._usage.providerId,
+            modelId: parsed._usage.modelId,
+            inputTokens: parsed._usage.inputTokens,
+            outputTokens: parsed._usage.outputTokens,
+            status: 'success',
+          });
+        }
 
-      if (parsed?.plan && typeof parsed.plan === 'object') {
-        if (!mergedPlan) {
-          mergedPlan = { ...parsed.plan };
-        } else {
-          for (const key of ['brandName', 'campaignName', 'dateRange', 'strategyGoals', 'postingFrequency']) {
-            if (!mergedPlan[key] && parsed.plan[key]) mergedPlan[key] = parsed.plan[key];
-          }
-          if (Array.isArray(parsed.plan.contentPillars)) {
-            mergedPlan.contentPillars = Array.from(
-              new Set([...(mergedPlan.contentPillars || []), ...parsed.plan.contentPillars])
-            );
-          }
-          if (Array.isArray(parsed.plan.weeklyThemes)) {
-            mergedPlan.weeklyThemes = [
-              ...(mergedPlan.weeklyThemes || []),
-              ...parsed.plan.weeklyThemes,
-            ];
+        if (parsed?.partial) partialRecoveryUsed = true;
+
+        if (parsed?.plan && typeof parsed.plan === 'object') {
+          if (!mergedPlan) {
+            mergedPlan = { ...parsed.plan };
+          } else {
+            for (const key of ['brandName', 'campaignName', 'dateRange', 'strategyGoals', 'postingFrequency']) {
+              if (!mergedPlan[key] && parsed.plan[key]) mergedPlan[key] = parsed.plan[key];
+            }
+            if (Array.isArray(parsed.plan.contentPillars)) {
+              mergedPlan.contentPillars = Array.from(
+                new Set([...(mergedPlan.contentPillars || []), ...parsed.plan.contentPillars])
+              );
+            }
+            if (Array.isArray(parsed.plan.weeklyThemes)) {
+              mergedPlan.weeklyThemes = [
+                ...(mergedPlan.weeklyThemes || []),
+                ...parsed.plan.weeklyThemes,
+              ];
+            }
           }
         }
-      }
 
-      const posts = Array.isArray(parsed?.posts) ? parsed.posts : [];
-      for (const p of posts) {
-        if (p && typeof p === 'object') {
-          allRecords.push(normalizeAiPost(p));
+        const posts = Array.isArray(parsed?.posts) ? parsed.posts : [];
+        for (const p of posts) {
+          if (p && typeof p === 'object') {
+            allRecords.push(normalizeAiPost(p));
+          }
+        }
+        chunkSuccess = true;
+        break;
+      } catch (err) {
+        lastChunkErr = err;
+        if (agencyId) {
+          recordAiUsage(agencyId, {
+            task: 'calendar_extraction',
+            providerId: prov.providerId,
+            modelId: prov.orderedModels?.[0] || '',
+            status: 'error',
+            error: err.message,
+          });
         }
       }
-    } catch (err) {
-      chunkErrors.push(`Chunk ${i + 1}/${chunks.length}: ${err.message}`);
-      if (agencyId) {
-        recordAiUsage(agencyId, {
-          task: 'calendar_extraction',
-          providerId: activeProvider.providerId,
-          modelId: activeProvider.orderedModels?.[0] || '',
-          status: 'error',
-          error: err.message,
-        });
-      }
+    }
+
+    if (!chunkSuccess && lastChunkErr) {
+      chunkErrors.push(`Chunk ${i + 1}/${chunks.length}: ${lastChunkErr.message}`);
     }
   }
 

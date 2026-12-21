@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatDistanceToNow, parseISO } from 'date-fns';
+import { format, formatDistanceToNow, parseISO } from 'date-fns';
 import toast from 'react-hot-toast';
 import {
   Activity,
   Bot,
+  Calendar,
   CheckCircle2,
   Coins,
   Cpu,
@@ -175,9 +176,53 @@ export function AiSettingsPanel() {
     monthlyLimit: string;
   } | null>(null);
 
+  // Usage filter state (All / Day / Month / Year / Custom Range)
+  const [usageMode, setUsageMode] = useState<'all' | 'day' | 'month' | 'year' | 'range'>('all');
+  const [usageDate, setUsageDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
+  const [usageMonth, setUsageMonth] = useState(() => new Date().getMonth() + 1);
+  const [usageYear, setUsageYear] = useState(() => new Date().getFullYear());
+  const [usageStartDate, setUsageStartDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
+  const [usageEndDate, setUsageEndDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
+
   const aiQuery = useQuery<{ success: boolean; data: AiSettingsData }>({
     queryKey: ['agency', 'ai-settings'],
     queryFn: () => agencyApi.getAiSettings(),
+  });
+
+  const usageQuery = useQuery<{
+    success: boolean;
+    data: {
+      mode: string;
+      totalRequests: number;
+      totalInputTokens: number;
+      totalOutputTokens: number;
+      estimatedCostUsd: number;
+      successCount: number;
+      errorCount: number;
+      logs: AiUsageLog[];
+    };
+  }>({
+    queryKey: [
+      'agency',
+      'ai-usage',
+      usageMode,
+      usageDate,
+      usageMonth,
+      usageYear,
+      usageStartDate,
+      usageEndDate,
+    ],
+    queryFn: () =>
+      agencyApi.getAiUsage({
+        mode: usageMode,
+        ...(usageMode === 'day' ? { date: usageDate } : {}),
+        ...(usageMode === 'month' ? { month: usageMonth, year: usageYear } : {}),
+        ...(usageMode === 'year' ? { year: usageYear } : {}),
+        ...(usageMode === 'range'
+          ? { startDate: usageStartDate, endDate: usageEndDate }
+          : {}),
+      }),
+    enabled: subTab === 'usage',
   });
 
   const settings = aiQuery.data?.data;
@@ -810,110 +855,266 @@ export function AiSettingsPanel() {
 
         {/* Sub-Tab 3: Usage */}
         <TabsContent value="usage" className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
-              <CardContent className="p-4">
-                <p className="text-xs font-medium text-[#546359]">Total AI Requests</p>
-                <p className="mt-1 text-2xl font-bold text-[#1d2d22] tabular-nums">
-                  {settings.usage.totalRequests.toLocaleString()}
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
-              <CardContent className="p-4">
-                <p className="text-xs font-medium text-[#546359]">Input Tokens</p>
-                <p className="mt-1 text-2xl font-bold text-[#244530] tabular-nums">
-                  {settings.usage.totalInputTokens.toLocaleString()}
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
-              <CardContent className="p-4">
-                <p className="text-xs font-medium text-[#546359]">Output Tokens</p>
-                <p className="mt-1 text-2xl font-bold text-emerald-700 tabular-nums">
-                  {settings.usage.totalOutputTokens.toLocaleString()}
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="gap-0 border-[#d5ded1] bg-[#e7f0e3]/60 py-0">
-              <CardContent className="p-4">
-                <p className="flex items-center gap-1 text-xs font-medium text-[#244530]">
-                  <Coins className="h-3.5 w-3.5" />
-                  Estimated Cost
-                </p>
-                <p className="mt-1 text-2xl font-bold text-[#1d2d22] tabular-nums">
-                  ${settings.usage.estimatedCostUsd.toFixed(4)}
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-
+          {/* Usage Filter Bar */}
           <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
-            <CardHeader className="border-b border-[#e1e6dc] px-5 py-3.5">
-              <CardTitle className="text-sm font-semibold text-[#1d2d22]">
-                Recent AI Activity Logs
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {settings.usage.recentLogs.length === 0 ? (
-                <div className="py-10 text-center text-xs text-[#546359]">
-                  No AI requests recorded yet.
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="pl-5 text-xs">When</TableHead>
-                        <TableHead className="text-xs">Task</TableHead>
-                        <TableHead className="text-xs">Model</TableHead>
-                        <TableHead className="text-right text-xs">Tokens (In / Out)</TableHead>
-                        <TableHead className="text-right text-xs">Cost</TableHead>
-                        <TableHead className="pr-5 text-right text-xs">Status</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {settings.usage.recentLogs.map((log, idx) => (
-                        <TableRow key={log._id || idx}>
-                          <TableCell className="pl-5 text-xs text-[#546359]">
-                            {formatRelative(log.createdAt)}
-                          </TableCell>
-                          <TableCell className="text-xs font-medium text-[#1d2d22]">
-                            {log.task}
-                          </TableCell>
-                          <TableCell className="font-mono text-xs text-[#244530]">
-                            {log.providerId} / {log.modelId || '—'}
-                          </TableCell>
-                          <TableCell className="text-right text-xs tabular-nums text-[#546359]">
-                            {log.inputTokens.toLocaleString()} / {log.outputTokens.toLocaleString()}
-                          </TableCell>
-                          <TableCell className="text-right text-xs tabular-nums text-[#1d2d22]">
-                            ${Number(log.costUsd || 0).toFixed(4)}
-                          </TableCell>
-                          <TableCell className="pr-5 text-right">
-                            {log.status === 'success' ? (
-                              <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                Success
-                              </span>
-                            ) : (
-                              <span
-                                title={log.error}
-                                className="inline-flex items-center gap-1 text-xs font-medium text-rose-600"
-                              >
-                                <XCircle className="h-3.5 w-3.5" />
-                                Error
-                              </span>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
+            <CardContent className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-[#1d2d22]">
+                  <Calendar className="h-3.5 w-3.5 text-[#244530]" />
+                  Period:
+                </span>
+                {(
+                  [
+                    { value: 'all', label: 'All Time' },
+                    { value: 'day', label: 'Day' },
+                    { value: 'month', label: 'Month' },
+                    { value: 'year', label: 'Year' },
+                    { value: 'range', label: 'Custom Range' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => setUsageMode(item.value)}
+                    className={cn(
+                      'h-8 rounded-lg border px-3 text-xs font-medium transition-colors',
+                      usageMode === item.value
+                        ? 'border-[#244530] bg-[#e7f0e3] font-semibold text-[#244530]'
+                        : 'border-[#e1e6dc] bg-[#f7f9f3] text-[#546359] hover:text-[#1d2d22]'
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {usageMode === 'day' && (
+                  <Input
+                    type="date"
+                    value={usageDate}
+                    onChange={(e) => setUsageDate(e.target.value)}
+                    className="h-8 w-auto bg-[#fefffb] text-xs"
+                  />
+                )}
+
+                {usageMode === 'month' && (
+                  <>
+                    <Select
+                      value={String(usageMonth)}
+                      onValueChange={(v) => setUsageMonth(Number(v) || 1)}
+                    >
+                      <SelectTrigger className="h-8 w-[130px] bg-[#fefffb] text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[
+                          'January',
+                          'February',
+                          'March',
+                          'April',
+                          'May',
+                          'June',
+                          'July',
+                          'August',
+                          'September',
+                          'October',
+                          'November',
+                          'December',
+                        ].map((name, idx) => (
+                          <SelectItem key={name} value={String(idx + 1)}>
+                            {name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Select
+                      value={String(usageYear)}
+                      onValueChange={(v) => setUsageYear(Number(v) || new Date().getFullYear())}
+                    >
+                      <SelectTrigger className="h-8 w-[95px] bg-[#fefffb] text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - 3 + i).map(
+                          (yr) => (
+                            <SelectItem key={yr} value={String(yr)}>
+                              {yr}
+                            </SelectItem>
+                          )
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </>
+                )}
+
+                {usageMode === 'year' && (
+                  <Select
+                    value={String(usageYear)}
+                    onValueChange={(v) => setUsageYear(Number(v) || new Date().getFullYear())}
+                  >
+                    <SelectTrigger className="h-8 w-[105px] bg-[#fefffb] text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - 3 + i).map(
+                        (yr) => (
+                          <SelectItem key={yr} value={String(yr)}>
+                            {yr}
+                          </SelectItem>
+                        )
+                      )}
+                    </SelectContent>
+                  </Select>
+                )}
+
+                {usageMode === 'range' && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                      type="date"
+                      value={usageStartDate}
+                      onChange={(e) => setUsageStartDate(e.target.value)}
+                      className="h-8 w-auto bg-[#fefffb] text-xs"
+                    />
+                    <span className="text-xs text-[#546359]">to</span>
+                    <Input
+                      type="date"
+                      value={usageEndDate}
+                      onChange={(e) => setUsageEndDate(e.target.value)}
+                      className="h-8 w-auto bg-[#fefffb] text-xs"
+                    />
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
+
+          {(() => {
+            const activeUsage = usageQuery.data?.data;
+            const totalRequests = activeUsage?.totalRequests ?? settings.usage.totalRequests;
+            const totalInputTokens =
+              activeUsage?.totalInputTokens ?? settings.usage.totalInputTokens;
+            const totalOutputTokens =
+              activeUsage?.totalOutputTokens ?? settings.usage.totalOutputTokens;
+            const estimatedCostUsd =
+              activeUsage?.estimatedCostUsd ?? settings.usage.estimatedCostUsd;
+            const logs = activeUsage?.logs ?? settings.usage.recentLogs;
+
+            return (
+              <>
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
+                    <CardContent className="p-4">
+                      <p className="text-xs font-medium text-[#546359]">Total AI Requests</p>
+                      <p className="mt-1 text-2xl font-bold text-[#1d2d22] tabular-nums">
+                        {totalRequests.toLocaleString()}
+                      </p>
+                    </CardContent>
+                  </Card>
+                  <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
+                    <CardContent className="p-4">
+                      <p className="text-xs font-medium text-[#546359]">Input Tokens</p>
+                      <p className="mt-1 text-2xl font-bold text-[#244530] tabular-nums">
+                        {totalInputTokens.toLocaleString()}
+                      </p>
+                    </CardContent>
+                  </Card>
+                  <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
+                    <CardContent className="p-4">
+                      <p className="text-xs font-medium text-[#546359]">Output Tokens</p>
+                      <p className="mt-1 text-2xl font-bold text-emerald-700 tabular-nums">
+                        {totalOutputTokens.toLocaleString()}
+                      </p>
+                    </CardContent>
+                  </Card>
+                  <Card className="gap-0 border-[#d5ded1] bg-[#e7f0e3]/60 py-0">
+                    <CardContent className="p-4">
+                      <p className="flex items-center gap-1 text-xs font-medium text-[#244530]">
+                        <Coins className="h-3.5 w-3.5" />
+                        Estimated Cost
+                      </p>
+                      <p className="mt-1 text-2xl font-bold text-[#1d2d22] tabular-nums">
+                        ${estimatedCostUsd.toFixed(4)}
+                      </p>
+                    </CardContent>
+                  </Card>
+                </div>
+
+                <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
+                  <CardHeader className="flex flex-row items-center justify-between border-b border-[#e1e6dc] px-5 py-3.5">
+                    <CardTitle className="text-sm font-semibold text-[#1d2d22]">
+                      AI Activity Logs
+                    </CardTitle>
+                    {usageQuery.isFetching && (
+                      <Loader2 className="h-4 w-4 animate-spin text-[#546359]" />
+                    )}
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    {logs.length === 0 ? (
+                      <div className="py-10 text-center text-xs text-[#546359]">
+                        No AI requests recorded for this period.
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead className="pl-5 text-xs">When</TableHead>
+                              <TableHead className="text-xs">Task</TableHead>
+                              <TableHead className="text-xs">Model</TableHead>
+                              <TableHead className="text-right text-xs">
+                                Tokens (In / Out)
+                              </TableHead>
+                              <TableHead className="text-right text-xs">Cost</TableHead>
+                              <TableHead className="pr-5 text-right text-xs">Status</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {logs.map((log, idx) => (
+                              <TableRow key={log._id || idx}>
+                                <TableCell className="pl-5 text-xs text-[#546359]">
+                                  {formatRelative(log.createdAt)}
+                                </TableCell>
+                                <TableCell className="text-xs font-medium text-[#1d2d22]">
+                                  {log.task}
+                                </TableCell>
+                                <TableCell className="font-mono text-xs text-[#244530]">
+                                  {log.providerId} / {log.modelId || '—'}
+                                </TableCell>
+                                <TableCell className="text-right text-xs tabular-nums text-[#546359]">
+                                  {log.inputTokens.toLocaleString()} /{' '}
+                                  {log.outputTokens.toLocaleString()}
+                                </TableCell>
+                                <TableCell className="text-right text-xs tabular-nums text-[#1d2d22]">
+                                  ${Number(log.costUsd || 0).toFixed(4)}
+                                </TableCell>
+                                <TableCell className="pr-5 text-right">
+                                  {log.status === 'success' ? (
+                                    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+                                      <CheckCircle2 className="h-3.5 w-3.5" />
+                                      Success
+                                    </span>
+                                  ) : (
+                                    <span
+                                      title={log.error}
+                                      className="inline-flex items-center gap-1 text-xs font-medium text-rose-600"
+                                    >
+                                      <XCircle className="h-3.5 w-3.5" />
+                                      Error
+                                    </span>
+                                  )}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </>
+            );
+          })()}
         </TabsContent>
       </Tabs>
 

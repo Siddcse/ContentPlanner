@@ -34,6 +34,11 @@ const getAiSettings = catchAsync(async (req, res) => {
   res.status(200).json({ success: true, data });
 });
 
+const getAiUsage = catchAsync(async (req, res) => {
+  const data = await aiSettingsService.getAiUsageReport(req.user.agencyId, req.query);
+  res.status(200).json({ success: true, data });
+});
+
 const updateAiSettings = catchAsync(async (req, res) => {
   const data = await aiSettingsService.updateAiSettings(req.user.agencyId, req.body);
   res.status(200).json({ success: true, data });
@@ -98,6 +103,7 @@ module.exports = {
   updateAgency,
   getAgencyFeatures,
   getAiSettings,
+  getAiUsage,
   updateAiSettings,
   upsertAiProvider,
   deleteAiProvider,
