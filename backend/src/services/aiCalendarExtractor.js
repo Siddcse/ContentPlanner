@@ -218,28 +218,35 @@ const extractWithOpenAICompatible = async (
   } = {}
 ) => {
   const model = preferredModel || defaultModel;
-  let res;
-  try {
-    res = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-        ...extraHeaders,
-      },
-      signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
-      body: JSON.stringify({
-        model,
-        temperature: 0.1,
-        response_format: { type: 'json_object' },
-        messages: [{ role: 'user', content: prompt }],
-      }),
-    });
-  } catch (err) {
-    if (err.name === 'TimeoutError' || err.name === 'AbortError') {
-      throw new Error(`${providerLabel} API request timed out`);
+  const sendRequest = async (includeResponseFormat) => {
+    const payload = {
+      model,
+      temperature: 0.1,
+      messages: [{ role: 'user', content: prompt }],
+      ...(includeResponseFormat ? { response_format: { type: 'json_object' } } : {}),
+    };
+    try {
+      return await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+          ...extraHeaders,
+        },
+        signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
+        body: JSON.stringify(payload),
+      });
+    } catch (err) {
+      if (err.name === 'TimeoutError' || err.name === 'AbortError') {
+        throw new Error(`${providerLabel} API request timed out`);
+      }
+      throw new Error(`${providerLabel} network error: ${err.message}`);
     }
-    throw new Error(`${providerLabel} network error: ${err.message}`);
+  };
+
+  let res = await sendRequest(true);
+  if (res.status === 400) {
+    res = await sendRequest(false);
   }
 
   if (res.status === 429) {
