@@ -1466,6 +1466,12 @@ const applyMappingToRecords = (
         }
         continue;
       }
+      if (
+        target !== 'mediaReferences' &&
+        /^data:(?:video|image|audio|application)\/[^;]+;base64,/i.test(val)
+      ) {
+        continue;
+      }
       detectedFields.push(rawKey);
       mapped[target] = mapped[target] ? `${mapped[target]}\n${val}` : val;
     }
@@ -1641,8 +1647,14 @@ const scoreExtractedCalendar = (extracted, savedFieldMappings, defaultContext) =
   return score;
 };
 
+const stripEmbeddedBase64Media = (raw = '') =>
+  String(raw || '').replace(
+    /data:(?:video|image|audio|application)\/[^;"'\s)]+;base64,[A-Za-z0-9+/=]{100,}/gi,
+    '[embedded-media-omitted]'
+  );
+
 const prepareAiChunks = (rawHtml = '', maxChunkSize = Number(process.env.AI_CHUNK_SIZE) || DEFAULT_CHUNK_SIZE) => {
-  const $doc = cheerio.load(String(rawHtml || ''));
+  const $doc = cheerio.load(stripEmbeddedBase64Media(String(rawHtml || '')));
 
   const inlineScripts = [];
   $doc('script').each((idx, el) => {
@@ -1893,7 +1905,39 @@ const parseHtmlContentCalendar = async (
   }
 
   let aiInfo = { used: false, configured: false, error: null, chunksProcessed: 0, warnings: [] };
-  if (!extracted) {
+  const isAiConfigured = Boolean(
+    process.env.GEMINI_API_KEY ||
+      process.env.Gemini_API_Key ||
+      process.env.OPENAI_API_KEY ||
+      process.env.OpenAI_API_Key
+  );
+
+  let shouldRunAi = Boolean(options.forceAi) || !extracted;
+  if (!shouldRunAi && extracted && isAiConfigured && !options.savedFieldMappings) {
+    const preAutoMap = suggestFieldMappings(extracted.rawKeys || [], extracted.records || []);
+    const preMapped = applyMappingToRecords(extracted.records || [], preAutoMap.mappings, {
+      ...validationContext,
+      strategy: extracted.strategy,
+    }).filter((p) => !p.isEmptyRecord);
+    if (preMapped.length > 0) {
+      const preNeedsReview = preMapped.filter((p) => p.needsReview).length;
+      const preMappedOk = preMapped.length - preNeedsReview;
+      const hasEmbeddedMediaBlob = (extracted.records || []).some((rec) =>
+        Object.values(rec || {}).some((v) =>
+          /^data:(?:video|image|audio)\/[^;]+;base64,/i.test(String(v || '').trim())
+        )
+      );
+      if (
+        preMappedOk === 0 ||
+        preNeedsReview / preMapped.length >= 0.6 ||
+        hasEmbeddedMediaBlob
+      ) {
+        shouldRunAi = true;
+      }
+    }
+  }
+
+  if (shouldRunAi) {
     const chunks = prepareAiChunks(rawHtml);
     const aiRes = await extractCalendarWithAI(chunks.length > 0 ? chunks : cleanText($('body').text()));
     aiInfo = {
@@ -1908,11 +1952,20 @@ const parseHtmlContentCalendar = async (
       for (const rec of aiRes.records) {
         Object.keys(rec).forEach((k) => keySet.add(k));
       }
-      extracted = {
+      const aiCandidate = {
         strategy: 'ai_fallback',
         rawKeys: Array.from(keySet),
         records: aiRes.records,
       };
+      if (!extracted || options.forceAi) {
+        extracted = aiCandidate;
+      } else {
+        const aiScore = scoreExtractedCalendar(aiCandidate, null, validationContext);
+        const curScore = scoreExtractedCalendar(extracted, options.savedFieldMappings, validationContext);
+        if (aiScore >= curScore || aiRes.records.length > 0) {
+          extracted = aiCandidate;
+        }
+      }
       if (aiRes.plan) {
         if (!plan.brandName && aiRes.plan.brandName) plan.brandName = aiRes.plan.brandName;
         if (!plan.campaignName && aiRes.plan.campaignName) plan.campaignName = aiRes.plan.campaignName;

@@ -55,12 +55,16 @@ const buildImportPreviewContext = async ({
   sectionHint = '',
   clientId,
   agencyId,
+  forceAi = false,
   extraMeta = {},
 }) => {
-  let parsed = await parseHtmlContentCalendar(sourceBuffer, sourceLabel, { sectionHint });
+  let parsed = await parseHtmlContentCalendar(sourceBuffer, sourceLabel, {
+    sectionHint,
+    forceAi,
+  });
 
   let matchedProfile = null;
-  if (parsed.structureSignature && parsed.rawKeys.length > 0) {
+  if (!forceAi && parsed.structureSignature && parsed.rawKeys.length > 0) {
     const profile = await ImportMappingProfile.findOne({
       agencyId,
       structureSignature: parsed.structureSignature,
@@ -159,7 +163,7 @@ const buildImportPreviewContext = async ({
  * Parse uploaded HTML file and return preview + assignment suggestions.
  * Does NOT save posts permanently.
  */
-const parseImportPreview = async (file, clientId, agencyId) => {
+const parseImportPreview = async (file, clientId, agencyId, { forceAi = false } = {}) => {
   if (!file || !file.buffer) {
     throw new ApiError('HTML file is required', 400);
   }
@@ -169,6 +173,7 @@ const parseImportPreview = async (file, clientId, agencyId) => {
     sourceLabel: file.originalname,
     clientId,
     agencyId,
+    forceAi,
   });
 };
 
@@ -181,6 +186,7 @@ const parseUrlPreview = async ({
   fragment = '',
   clientId,
   agencyId,
+  forceAi = false,
   fetchImpl,
   lookupFn,
 }) => {
@@ -200,6 +206,7 @@ const parseUrlPreview = async ({
     sectionHint: fetched.fragment,
     clientId,
     agencyId,
+    forceAi,
     extraMeta: {
       sourceUrl: fetched.canonicalUrl,
       sourceFragment: fetched.fragment,

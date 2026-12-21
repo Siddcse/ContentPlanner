@@ -170,12 +170,15 @@ export function ImportHtmlDialog({
   };
 
   const parseMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (opts?: { forceAi?: boolean }) => {
       if (!selectedFile) throw new Error('Please choose an HTML file');
       const formData = new FormData();
       formData.append('file', selectedFile);
       if (selectedClientId) {
         formData.append('clientId', selectedClientId);
+      }
+      if (opts?.forceAi) {
+        formData.append('forceAi', 'true');
       }
       return importsApi.parseHtml(formData);
     },
@@ -188,7 +191,7 @@ export function ImportHtmlDialog({
   });
 
   const fetchUrlMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (opts?: { forceAi?: boolean }) => {
       const trimmed = sourceUrlInput.trim();
       if (!trimmed) throw new Error('Please enter a public website URL');
       const hashIdx = trimmed.indexOf('#');
@@ -197,6 +200,7 @@ export function ImportHtmlDialog({
         url: trimmed,
         fragment: fragment || undefined,
         clientId: selectedClientId || undefined,
+        forceAi: opts?.forceAi,
       });
     },
     onSuccess: (res) => applyPreviewSuccess(res.data),
@@ -560,7 +564,7 @@ export function ImportHtmlDialog({
                 <Button
                   type="button"
                   disabled={!selectedFile || !selectedClientId || parseMutation.isPending}
-                  onClick={() => parseMutation.mutate()}
+                  onClick={() => parseMutation.mutate({})}
                   className="gap-2 bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
                 >
                   {parseMutation.isPending ? (
@@ -579,7 +583,7 @@ export function ImportHtmlDialog({
                 <Button
                   type="button"
                   disabled={!sourceUrlInput.trim() || !selectedClientId || fetchUrlMutation.isPending}
-                  onClick={() => fetchUrlMutation.mutate()}
+                  onClick={() => fetchUrlMutation.mutate({})}
                   className="gap-2 bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
                 >
                   {fetchUrlMutation.isPending ? (
@@ -624,23 +628,50 @@ export function ImportHtmlDialog({
                 )}
               </div>
 
-              {(preview.rawKeys?.length ?? 0) > 0 && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setShowMappingPanel((v) => !v)}
-                  className="h-7 gap-1.5 bg-[#fefffb] text-xs"
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" />
-                  {showMappingPanel ? 'Hide Field Mapping' : `Field Mapping (${preview.rawKeys!.length})`}
-                </Button>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {((importMode === 'file' && selectedFile) ||
+                  (importMode === 'url' && sourceUrlInput.trim())) &&
+                  preview.strategy !== 'ai_fallback' && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={parseMutation.isPending || fetchUrlMutation.isPending}
+                      onClick={() => {
+                        if (importMode === 'file') {
+                          parseMutation.mutate({ forceAi: true });
+                        } else {
+                          fetchUrlMutation.mutate({ forceAi: true });
+                        }
+                      }}
+                      className="h-7 gap-1.5 border-[#c8dec0] bg-[#e7f0e3] text-xs font-medium text-[#244530] hover:bg-[#d8e8d2]"
+                    >
+                      {parseMutation.isPending || fetchUrlMutation.isPending ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5" />
+                      )}
+                      Re-extract with AI
+                    </Button>
+                  )}
+                {(preview.rawKeys?.length ?? 0) > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setShowMappingPanel((v) => !v)}
+                    className="h-7 gap-1.5 bg-[#fefffb] text-xs"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    {showMappingPanel ? 'Hide Field Mapping' : `Field Mapping (${preview.rawKeys!.length})`}
+                  </Button>
+                )}
+              </div>
             </div>
 
             {/* Adaptive Field Mapping Panel */}
             {showMappingPanel && (preview.rawKeys?.length ?? 0) > 0 && (
-              <Card className="border-[#d5ded1] bg-blue-50/30">
+              <Card className="border-[#d5ded1] bg-[#e7f0e3]/40">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-semibold text-[#1d2d22]">
                     Field Mapping &amp; Reusable Profile

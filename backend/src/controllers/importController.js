@@ -2,11 +2,12 @@ const catchAsync = require('../utils/catchAsync');
 const importService = require('../services/importService');
 
 exports.parseHtml = catchAsync(async (req, res) => {
-  const { clientId } = req.body || {};
+  const { clientId, forceAi } = req.body || {};
   const preview = await importService.parseImportPreview(
     req.file,
     clientId,
-    req.user.agencyId
+    req.user.agencyId,
+    { forceAi: forceAi === true || forceAi === 'true' }
   );
 
   res.status(200).json({
@@ -16,12 +17,13 @@ exports.parseHtml = catchAsync(async (req, res) => {
 });
 
 exports.fetchUrl = catchAsync(async (req, res) => {
-  const { url, fragment, clientId } = req.body || {};
+  const { url, fragment, clientId, forceAi } = req.body || {};
   const preview = await importService.parseUrlPreview({
     url,
     fragment,
     clientId,
     agencyId: req.user.agencyId,
+    forceAi: forceAi === true || forceAi === 'true',
   });
 
   res.status(200).json({

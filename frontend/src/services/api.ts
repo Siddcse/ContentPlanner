@@ -360,7 +360,12 @@ export const importsApi = {
     });
     return res.data;
   },
-  fetchUrl: async (data: { url: string; fragment?: string; clientId?: string }) => {
+  fetchUrl: async (data: {
+    url: string;
+    fragment?: string;
+    clientId?: string;
+    forceAi?: boolean;
+  }) => {
     const res = await api.post('/imports/fetch-url', data);
     return res.data;
   },
