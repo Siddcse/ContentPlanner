@@ -425,6 +425,7 @@ export const importsApi = {
   parseHtml: async (formData: FormData) => {
     const res = await api.post('/imports/parse', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 180000,
     });
     return res.data;
   },
@@ -434,11 +435,15 @@ export const importsApi = {
     clientId?: string;
     forceAi?: boolean;
   }) => {
-    const res = await api.post('/imports/fetch-url', data);
+    const res = await api.post('/imports/fetch-url', data, {
+      timeout: 180000,
+    });
     return res.data;
   },
   confirmImport: async (data: Record<string, unknown>) => {
-    const res = await api.post('/imports/confirm', data);
+    const res = await api.post('/imports/confirm', data, {
+      timeout: 90000,
+    });
     return res.data;
   },
   getBatches: async (params?: Record<string, unknown>) => {
