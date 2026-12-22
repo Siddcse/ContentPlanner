@@ -99,12 +99,15 @@ export type CalendarPost = Omit<Post, 'clientId' | 'assignedTo'> & {
   assignedTo?: PopulatedAssigneeRef;
 };
 
-function getAssigneeInfo(assignedTo?: PopulatedAssigneeRef): {
+function getAssigneeInfo(
+  assignedTo?: PopulatedAssigneeRef,
+  hideForClient = false
+): {
   name: string;
   profession?: string;
   email?: string;
 } | null {
-  if (!assignedTo) return null;
+  if (hideForClient || !assignedTo) return null;
   if (typeof assignedTo === 'string') return { name: 'Assigned Member' };
   return {
     name: assignedTo.name || assignedTo.email || 'Team Member',
@@ -858,7 +861,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
     if (!selectedPost) return null;
 
     const clientName = getClientDisplayName(selectedPost.clientId, clients);
-    const assignee = getAssigneeInfo(selectedPost.assignedTo);
+    const assignee = getAssigneeInfo(selectedPost.assignedTo, isClientPortal);
     const detailHref = isClientPortal
       ? `/client-posts/${selectedPost._id}`
       : `/posts/${selectedPost._id}`;
@@ -1216,7 +1219,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                 {group.items.map((ev) => {
                   const { post } = ev;
                   const clientName = getClientDisplayName(post.clientId, clients);
-                  const assignee = getAssigneeInfo(post.assignedTo);
+                  const assignee = getAssigneeInfo(post.assignedTo, isClientPortal);
                   const isExpanded = Boolean(expandedBriefs[post._id]);
                   const detailHref = isClientPortal
                     ? `/client-posts/${post._id}`
@@ -1334,51 +1337,55 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                             </div>
 
                             <div className="flex flex-col justify-between gap-3 rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-3 md:col-span-5">
-                              <div className="space-y-2">
-                                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                                  Team Member Working On This
-                                </p>
-                                {assignee ? (
-                                  <div className="flex items-start gap-2.5">
-                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
-                                      <Briefcase className="h-4 w-4" />
-                                    </div>
-                                    <div className="min-w-0">
-                                      <p className="truncate text-sm font-semibold text-[#1d2d22]">
-                                        {assignee.name}
-                                      </p>
-                                      <p className="text-xs font-medium text-indigo-600">
-                                        {assignee.profession || 'Team Member'}
-                                      </p>
-                                      {assignee.email && (
-                                        <p className="truncate text-[11px] text-slate-400">
-                                          {assignee.email}
-                                        </p>
-                                      )}
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <p className="text-xs italic text-slate-400">
-                                    No team member assigned yet.
+                              {!isClientPortal && (
+                                <div className="space-y-2">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                    Team Member Working On This
                                   </p>
-                                )}
-                              </div>
+                                  {assignee ? (
+                                    <div className="flex items-start gap-2.5">
+                                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
+                                        <Briefcase className="h-4 w-4" />
+                                      </div>
+                                      <div className="min-w-0">
+                                        <p className="truncate text-sm font-semibold text-[#1d2d22]">
+                                          {assignee.name}
+                                        </p>
+                                        <p className="text-xs font-medium text-indigo-600">
+                                          {assignee.profession || 'Team Member'}
+                                        </p>
+                                        {assignee.email && (
+                                          <p className="truncate text-[11px] text-slate-400">
+                                            {assignee.email}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <p className="text-xs italic text-slate-400">
+                                      No team member assigned yet.
+                                    </p>
+                                  )}
+                                </div>
+                              )}
 
                               <div className="flex items-center justify-end gap-2 border-t border-[#e1e6dc] pt-2.5">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => openPostPreview(post)}
-                                  className="h-7 px-2.5 text-xs"
-                                >
-                                  Reschedule
-                                </Button>
+                                {!isClientPortal && (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => openPostPreview(post)}
+                                    className="h-7 px-2.5 text-xs"
+                                  >
+                                    Reschedule
+                                  </Button>
+                                )}
                                 <Link
                                   href={detailHref}
                                   className="inline-flex h-7 items-center gap-1 rounded-md bg-[#ddf78c] px-2.5 text-xs font-medium font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
                                 >
-                                  Edit Plan
+                                  {isClientPortal ? 'View Details' : 'Edit Plan'}
                                   <ExternalLink className="h-3 w-3" />
                                 </Link>
                               </div>
@@ -1959,7 +1966,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                           typeof post.clientId === 'object' && post.clientId !== null
                             ? (post.clientId as unknown as Client)
                             : clients.find((c) => c._id === post.clientId);
-                        const assignee = getAssigneeInfo(post.assignedTo);
+                        const assignee = getAssigneeInfo(post.assignedTo, isClientPortal);
 
                         return (
                           <div
@@ -2125,7 +2132,7 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
           {(() => {
             const p = hoveredPreview.post;
             const cName = getClientDisplayName(p.clientId, clients);
-            const pAssignee = getAssigneeInfo(p.assignedTo);
+            const pAssignee = getAssigneeInfo(p.assignedTo, isClientPortal);
             return (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
