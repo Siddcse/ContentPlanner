@@ -47,7 +47,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { calendarApi, clientsApi, postsApi } from '@/services/api';
+import { calendarApi, clientsApi, importsApi, postsApi } from '@/services/api';
 import { ClientLogo } from '@/components/clients/ClientLogo';
 import { ClientFilterSelect } from '@/components/common/ClientFilterSelect';
 import type { ApiResponse, Client, Platform, Post, PostStatus } from '@/types';
@@ -430,6 +430,8 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
   const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
   const [view, setView] = useState<CalendarViewMode>('month');
   const [clientFilter, setClientFilter] = useState<string>('all');
+  const [projectFilter, setProjectFilter] = useState<string>('all');
+  const [workStageFilter, setWorkStageFilter] = useState<string>('all');
   const [platformFilter, setPlatformFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
 
@@ -500,6 +502,20 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
     queryFn: () => clientsApi.getClients({ limit: 100 }),
     enabled: !isClientPortal,
   });
+
+  const batchesQuery = useQuery({
+    queryKey: ['client-calendar-batches'],
+    queryFn: async () => {
+      const res = await importsApi.getBatches();
+      return (res?.data || []) as Array<{ _id: string; campaignName?: string; fileName?: string }>;
+    },
+    enabled: isClientPortal,
+  });
+
+  const clientBatches = useMemo(
+    () => (Array.isArray(batchesQuery.data) ? batchesQuery.data : []),
+    [batchesQuery.data]
+  );
 
   const calendarQuery = useQuery<ApiResponse<CalendarPost[]>>({
     queryKey: [
@@ -618,6 +634,17 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
   const calendarEvents: CalendarEventItem[] = useMemo(() => {
     const items: CalendarEventItem[] = [];
     for (const post of rawPosts) {
+      if (isClientPortal && projectFilter !== 'all') {
+        const postBatch =
+          post.importBatchId && typeof post.importBatchId === 'object'
+            ? (post.importBatchId as { _id?: string })._id
+            : post.importBatchId;
+        if (String(postBatch || '') !== projectFilter) continue;
+      }
+      if (isClientPortal && workStageFilter !== 'all') {
+        const ws = post.workStatus || 'pending';
+        if (ws !== workStageFilter) continue;
+      }
       const range = buildEventRange(
         post.scheduledDate,
         post.scheduledTime,
@@ -669,16 +696,23 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
 
   const hasActiveFilters =
     (!isClientPortal && clientFilter !== 'all') ||
+    (isClientPortal && (projectFilter !== 'all' || workStageFilter !== 'all')) ||
     platformFilter !== 'all' ||
     statusFilter !== 'all';
 
   const handleClearFilters = () => {
     setClientFilter('all');
+    setProjectFilter('all');
+    setWorkStageFilter('all');
     setPlatformFilter('all');
     setStatusFilter('all');
   };
 
   const openPostPreview = (post: CalendarPost) => {
+    if (isClientPortal) {
+      router.push(`/client-posts/${post._id}`);
+      return;
+    }
     setSelectedPost(post);
     setRescheduleDate(parsePostDate(post.scheduledDate) ?? moment().format('YYYY-MM-DD'));
     setRescheduleTime(normalizeTimeForInput(post.scheduledTime));
@@ -1588,13 +1622,47 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                 Filters
               </div>
 
-              {!isClientPortal && (
+              {!isClientPortal ? (
                 <ClientFilterSelect
                   clients={clients}
                   value={clientFilter}
                   onValueChange={setClientFilter}
                   className="sm:w-[185px]"
                 />
+              ) : (
+                <>
+                  <Select
+                    value={projectFilter}
+                    onValueChange={(val) => setProjectFilter(val ?? 'all')}
+                  >
+                    <SelectTrigger className="h-9 w-full border-[#e1e6dc] bg-[#fefffb] text-sm sm:w-[190px]">
+                      <SelectValue placeholder="All Projects" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Projects</SelectItem>
+                      {clientBatches.map((b) => (
+                        <SelectItem key={b._id} value={b._id}>
+                          {b.campaignName || b.fileName || 'Monthly Content Plan'}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <Select
+                    value={workStageFilter}
+                    onValueChange={(val) => setWorkStageFilter(val ?? 'all')}
+                  >
+                    <SelectTrigger className="h-9 w-full border-[#e1e6dc] bg-[#fefffb] text-sm sm:w-[165px]">
+                      <SelectValue placeholder="All Work Stages" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Work Stages</SelectItem>
+                      <SelectItem value="pending">Pending</SelectItem>
+                      <SelectItem value="in_progress">In Progress</SelectItem>
+                      <SelectItem value="approved">Completed</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </>
               )}
 
               <Select
