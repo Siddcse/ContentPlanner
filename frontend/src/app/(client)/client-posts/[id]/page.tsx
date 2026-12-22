@@ -43,7 +43,8 @@ import {
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
-import { approvalsApi, commentsApi, postsApi } from '@/services/api';
+import { commentsApi, postsApi } from '@/services/api';
+import { formatDurationHMS } from '@/utils/timerHelpers';
 import type { Comment, PostMediaItem, PostWithDetails, User } from '@/types';
 import { PLATFORMS, POST_STATUSES, POST_TYPES, STATUS_COLORS } from '@/utils/constants';
 import { cn } from '@/utils/cn';
@@ -119,16 +120,12 @@ function getErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
-type FeedbackDialogMode = 'reject' | 'revision' | null;
-
 export default function ClientPostDetailPage() {
   const params = useParams<{ id: string }>();
   const postId = params?.id;
   const queryClient = useQueryClient();
 
   const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
-  const [feedbackMode, setFeedbackMode] = useState<FeedbackDialogMode>(null);
-  const [feedbackText, setFeedbackText] = useState('');
   const [commentText, setCommentText] = useState('');
 
   const postQuery = useQuery({
@@ -156,54 +153,6 @@ export default function ClientPostDetailPage() {
       commentsQuery.data?.comments;
     return Array.isArray(raw) ? raw : [];
   }, [commentsQuery.data]);
-
-  const invalidateRelated = () => {
-    queryClient.invalidateQueries({ queryKey: ['client-post', postId] });
-    queryClient.invalidateQueries({ queryKey: ['client-post-comments', postId] });
-    queryClient.invalidateQueries({ queryKey: ['client-posts'] });
-    queryClient.invalidateQueries({ queryKey: ['client-approvals-pending'] });
-    queryClient.invalidateQueries({ queryKey: ['client-approvals-history'] });
-    queryClient.invalidateQueries({ queryKey: ['client-dashboard-posts'] });
-  };
-
-  const approveMutation = useMutation({
-    mutationFn: () => approvalsApi.approvePost(postId),
-    onSuccess: () => {
-      toast.success('Post approved successfully');
-      invalidateRelated();
-    },
-    onError: (err) => {
-      toast.error(getErrorMessage(err, 'Failed to approve post'));
-    },
-  });
-
-  const feedbackMutation = useMutation({
-    mutationFn: async ({
-      mode,
-      feedback,
-    }: {
-      mode: 'reject' | 'revision';
-      feedback: string;
-    }) => {
-      if (mode === 'reject') {
-        return approvalsApi.rejectPost(postId, feedback);
-      }
-      return approvalsApi.requestRevision(postId, feedback);
-    },
-    onSuccess: (_data, variables) => {
-      toast.success(
-        variables.mode === 'reject'
-          ? 'Post rejected with feedback'
-          : 'Revision requested with feedback'
-      );
-      setFeedbackMode(null);
-      setFeedbackText('');
-      invalidateRelated();
-    },
-    onError: (err) => {
-      toast.error(getErrorMessage(err, 'Failed to submit feedback'));
-    },
-  });
 
   const commentMutation = useMutation({
     mutationFn: (message: string) => commentsApi.createComment(postId, { message }),
@@ -233,20 +182,6 @@ export default function ClientPostDetailPage() {
     const firstNonEmpty = Object.values(post.captions).find((v) => Boolean(v?.trim()));
     return firstNonEmpty ?? '';
   }, [post, activePlatform]);
-
-  const canReview =
-    post?.status === 'pending_approval' || post?.status === 'revision_requested';
-
-  const handleFeedbackSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!feedbackMode) return;
-    const trimmed = feedbackText.trim();
-    if (!trimmed) {
-      toast.error('Please enter a feedback comment before submitting.');
-      return;
-    }
-    feedbackMutation.mutate({ mode: feedbackMode, feedback: trimmed });
-  };
 
   const handleCommentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -317,10 +252,10 @@ export default function ClientPostDetailPage() {
               className="inline-flex items-center gap-1.5 text-xs font-medium text-[#546359] transition-colors hover:text-teal-700"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Back to My Posts
+              Back to My Tasks
             </Link>
             <span className="text-slate-300">/</span>
-            <span className="text-xs font-medium text-teal-700">Post Review</span>
+            <span className="text-xs font-medium text-teal-700">Task Details</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -339,52 +274,6 @@ export default function ClientPostDetailPage() {
             </Badge>
           </div>
         </div>
-
-        {canReview && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              onClick={() => approveMutation.mutate()}
-              disabled={approveMutation.isPending || feedbackMutation.isPending}
-              className="h-9 gap-1.5 rounded-lg bg-teal-600 px-4 text-sm font-medium text-white hover:bg-teal-700"
-            >
-              {approveMutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <CheckCircle2 className="h-4 w-4" />
-              )}
-              Approve
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setFeedbackText('');
-                setFeedbackMode('revision');
-              }}
-              disabled={approveMutation.isPending || feedbackMutation.isPending}
-              className="h-9 gap-1.5 rounded-lg border-orange-200 bg-orange-50/70 px-3.5 text-sm font-medium text-orange-700 hover:bg-orange-100 hover:text-orange-800"
-            >
-              <RotateCcw className="h-4 w-4" />
-              Request Revision
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setFeedbackText('');
-                setFeedbackMode('reject');
-              }}
-              disabled={approveMutation.isPending || feedbackMutation.isPending}
-              className="h-9 gap-1.5 rounded-lg border-red-200 bg-red-50/70 px-3.5 text-sm font-medium text-red-700 hover:bg-red-100 hover:text-red-800"
-            >
-              <XCircle className="h-4 w-4" />
-              Reject
-            </Button>
-          </div>
-        )}
       </div>
 
       {/* Main Content Grid */}
@@ -547,18 +436,18 @@ export default function ClientPostDetailPage() {
               </div>
 
               <div className="flex items-center justify-between gap-2 border-t border-[#e1e6dc] pt-3">
-                <span className="text-[#546359]">Approval Status</span>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    'rounded-full px-2.5 py-0.5 text-xs font-medium',
-                    STATUS_COLORS[post.approvalStatus] ??
-                      STATUS_COLORS[post.status] ??
-                      'border-[#e1e6dc] bg-slate-100 text-slate-700'
-                  )}
-                >
-                  {STATUS_LABELS[post.approvalStatus] ?? post.approvalStatus}
-                </Badge>
+                <span className="text-[#546359]">Assigned Role</span>
+                <span className="font-semibold text-[#1d2d22]">
+                  {post.assignedTo && typeof post.assignedTo === 'object'
+                    ? (post.assignedTo as { name?: string }).name || 'Team Assigned'
+                    : 'Team Assigned'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#546359]">Time Logged</span>
+                <span className="font-mono text-xs font-semibold tabular-nums text-[#244530]">
+                  {formatDurationHMS(post.totalWorkSeconds || 0)}
+                </span>
               </div>
             </CardContent>
           </Card>
@@ -680,74 +569,6 @@ export default function ClientPostDetailPage() {
           </Card>
         </div>
       </div>
-
-      {/* Feedback Dialog for Reject / Request Revision */}
-      <Dialog
-        open={feedbackMode !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setFeedbackMode(null);
-            setFeedbackText('');
-          }
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {feedbackMode === 'reject' ? 'Reject Post' : 'Request Revision'}
-            </DialogTitle>
-            <DialogDescription>
-              {feedbackMode === 'reject'
-                ? 'Please explain why this post is being rejected so your agency team knows how to proceed.'
-                : 'Share the specific edits or changes you would like your agency team to make.'}
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleFeedbackSubmit} className="space-y-4">
-            <Textarea
-              value={feedbackText}
-              onChange={(e) => setFeedbackText(e.target.value)}
-              placeholder={
-                feedbackMode === 'reject'
-                  ? 'Reason for rejection (required)...'
-                  : 'Describe the requested changes (required)...'
-              }
-              rows={4}
-              required
-              className="resize-none border-[#e1e6dc] text-sm focus-visible:border-teal-500 focus-visible:ring-teal-500/20"
-            />
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setFeedbackMode(null);
-                  setFeedbackText('');
-                }}
-                disabled={feedbackMutation.isPending}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={!feedbackText.trim() || feedbackMutation.isPending}
-                className={cn(
-                  'gap-1.5 text-white',
-                  feedbackMode === 'reject'
-                    ? 'bg-red-600 hover:bg-red-700'
-                    : 'bg-orange-600 hover:bg-orange-700'
-                )}
-              >
-                {feedbackMutation.isPending && (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                )}
-                {feedbackMode === 'reject' ? 'Confirm Reject' : 'Submit Revision Request'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

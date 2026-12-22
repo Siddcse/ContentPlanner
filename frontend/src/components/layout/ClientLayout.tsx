@@ -2,25 +2,29 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
 import {
   LayoutDashboard,
-  FileText,
+  FolderKanban,
+  CheckSquare,
+  Clock,
   CalendarDays,
-  CheckCircle2,
+  PenSquare,
+  Settings,
 } from 'lucide-react';
 import { Sidebar, SidebarNavItem } from '@/components/layout/Sidebar';
 import { TopNav } from '@/components/layout/TopNav';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthStore } from '@/store/authStore';
-import { clientsApi } from '@/services/api';
 import { cn } from '@/utils/cn';
 
 const CLIENT_NAV_ITEMS: SidebarNavItem[] = [
   { label: 'Dashboard', href: '/client-dashboard', icon: LayoutDashboard },
-  { label: 'My Posts', href: '/client-posts', icon: FileText },
+  { label: 'Project', href: '/client-projects', icon: FolderKanban },
+  { label: 'Task', href: '/client-posts', icon: CheckSquare },
+  { label: 'Timesheet', href: '/client-timesheet', icon: Clock },
   { label: 'Calendar', href: '/client-calendar', icon: CalendarDays },
-  { label: 'Approvals', href: '/client-approvals', icon: CheckCircle2 },
+  { label: 'Add Task', href: '/client-posts/new', icon: PenSquare },
+  { label: 'Settings', href: '/client-settings', icon: Settings },
 ];
 
 function ClientLayoutSkeleton() {
@@ -73,23 +77,9 @@ export function ClientLayout({ children }: ClientLayoutProps) {
     }
   }, [isLoading, isAuthenticated, router]);
 
-  const { data: clientInfo } = useQuery({
-    queryKey: ['client', user?.clientId],
-    queryFn: async () => {
-      if (!user?.clientId) return null;
-      const res = await clientsApi.getClient(user.clientId);
-      return res?.data?.client || res?.client || res?.data || null;
-    },
-    enabled: !!user?.clientId,
-    staleTime: 60_000,
-  });
-
   if (isLoading || !isAuthenticated || !user) {
     return <ClientLayoutSkeleton />;
   }
-
-  const companyName =
-    clientInfo?.companyName || clientInfo?.name || 'Client Portal';
 
   return (
     <div className="flex min-h-screen bg-[#f7f8f4]">
@@ -100,9 +90,6 @@ export function ClientLayout({ children }: ClientLayoutProps) {
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
         items={CLIENT_NAV_ITEMS}
-        accent="teal"
-        brandTitle={companyName}
-        brandSubtitle="KVT Planner Client Portal"
       />
 
       <div
@@ -113,8 +100,8 @@ export function ClientLayout({ children }: ClientLayoutProps) {
       >
         <TopNav
           onOpenMobileMenu={() => setMobileOpen(true)}
-          notificationsHref="/client-approvals"
-          settingsHref="/client-dashboard"
+          notificationsHref="/client-posts"
+          settingsHref="/client-settings"
         />
         <main className="flex-1 bg-[#f7f8f4] px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto w-full max-w-[1440px]">{children}</div>

@@ -2,25 +2,30 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { format, parseISO } from 'date-fns';
+import { endOfMonth, format, parseISO, startOfMonth } from 'date-fns';
 import {
   AlertCircle,
-  ArrowRight,
-  Calendar,
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
   Clock,
-  FileText,
-  Film,
-  Image as ImageIcon,
-  Layers,
+  Download,
+  ExternalLink,
+  Plus,
   RefreshCw,
   Search,
-  Sparkles,
-  Type,
+  X,
 } from 'lucide-react';
+import { importsApi, workApi } from '@/services/api';
+import { useDebounce } from '@/hooks/useDebounce';
+import { formatDurationHMS } from '@/utils/timerHelpers';
+import { LiveTimer } from '@/components/timeline/LiveTimer';
+import { DateRangePickerButton } from '@/components/common/DateRangePickerButton';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -30,130 +35,265 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { postsApi } from '@/services/api';
-import type { Post, PostStatus, PostType } from '@/types';
-import {
-  PLATFORMS,
-  POST_STATUSES,
-  POST_TYPES,
-  STATUS_COLORS,
-} from '@/utils/constants';
-import { cn } from '@/utils/cn';
 
-const CLIENT_STATUS_FILTERS: Array<{ value: 'all' | PostStatus; label: string }> = [
+interface ClientDirectoryTask {
+  _id: string;
+  title: string;
+  contentType?: string;
+  workStatus?: string;
+  status: string;
+  scheduledDate?: string | null;
+  scheduledEndDate?: string | null;
+  goLiveDate?: string | null;
+  activeSessionStart?: string | null;
+  totalWorkSeconds?: number;
+  firstStartedAt?: string | null;
+  lastEndedAt?: string | null;
+  isOverdue?: boolean;
+  assignedTo?: {
+    _id: string;
+    name: string;
+    role?: string;
+    profession?: string;
+  } | null;
+}
+
+interface ClientDirectoryResponse {
+  tasks: ClientDirectoryTask[];
+  summary: {
+    total: number;
+    pending: number;
+    inProgress: number;
+    completed: number;
+    overdue: number;
+  };
+  members: Array<{
+    _id: string;
+    name: string;
+    role?: string;
+    profession?: string;
+  }>;
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    pages: number;
+  };
+}
+
+interface ImportBatchItem {
+  _id: string;
+  campaignName?: string;
+  fileName?: string;
+}
+
+const STATUS_OPTIONS = [
   { value: 'all', label: 'All Statuses' },
-  { value: 'pending_approval', label: 'Pending Approval' },
-  { value: 'approved', label: 'Approved' },
-  { value: 'rejected', label: 'Rejected' },
-  { value: 'revision_requested', label: 'Revision Requested' },
-  { value: 'scheduled', label: 'Scheduled' },
-  { value: 'published', label: 'Published' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'in_progress', label: 'In Progress' },
+  { value: 'submitted', label: 'In Review' },
+  { value: 'approved', label: 'Completed' },
+  { value: 'changes_requested', label: 'In Revision' },
+  { value: 'overdue', label: 'Overdue' },
 ];
 
-const PLATFORM_LABELS: Record<string, string> = Object.fromEntries(
-  PLATFORMS.map((p) => [p.value, p.label])
-);
-
-const STATUS_LABELS: Record<string, string> = Object.fromEntries(
-  POST_STATUSES.map((s) => [s.value, s.label])
-);
-
-const POST_TYPE_LABELS: Record<string, string> = Object.fromEntries(
-  POST_TYPES.map((t) => [t.value, t.label])
-);
-
-const STATUS_DOT_COLORS: Record<string, string> = {
-  draft: 'bg-slate-400',
-  pending_approval: 'bg-amber-500',
-  approved: 'bg-emerald-500',
-  rejected: 'bg-red-500',
-  revision_requested: 'bg-orange-500',
-  scheduled: 'bg-blue-500',
-  publishing: 'bg-blue-500',
-  published: 'bg-green-500',
-  failed: 'bg-rose-600',
+const STATUS_BADGE_MAP: Record<string, string> = {
+  pending: 'border-slate-200 bg-slate-50 text-slate-700',
+  in_progress: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+  submitted: 'border-amber-200 bg-amber-50 text-amber-700',
+  approved: 'border-[#c8dec0] bg-[#e7f0e3] text-[#244530]',
+  changes_requested: 'border-orange-200 bg-orange-50 text-orange-700',
+  rejected: 'border-rose-200 bg-rose-50 text-rose-700',
 };
 
-function getPostTypeIcon(type: PostType) {
-  switch (type) {
-    case 'video':
-    case 'reel':
-      return Film;
-    case 'carousel':
-      return Layers;
-    case 'story':
-      return Sparkles;
-    case 'text':
-      return Type;
-    case 'image':
-    default:
-      return ImageIcon;
-  }
-}
+const STATUS_LABEL_MAP: Record<string, string> = {
+  pending: 'Pending',
+  in_progress: 'In Progress',
+  submitted: 'In Review',
+  approved: 'Completed',
+  changes_requested: 'In Revision',
+  rejected: 'On Hold',
+};
 
-function formatScheduledDate(dateStr?: string): string {
-  if (!dateStr) return 'Unscheduled';
+function formatDateSafe(dateStr?: string | null) {
+  if (!dateStr) return '—';
   try {
-    return format(parseISO(dateStr), 'MMM d, yyyy');
+    return format(parseISO(dateStr), 'dd MMM yyyy');
   } catch {
-    return dateStr;
+    return '—';
   }
 }
 
-function getCaptionPreview(captions?: Record<string, string>): string {
-  if (!captions) return '';
-  const firstNonEmpty = Object.values(captions).find((val) => Boolean(val?.trim()));
-  return firstNonEmpty?.trim() ?? '';
+function getRoleInitials(label?: string): string {
+  if (!label) return 'TM';
+  const parts = label.trim().split(/\s+/);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1]}`.toUpperCase().slice(0, 3);
+  }
+  return label.slice(0, 2).toUpperCase();
 }
 
-export default function ClientPostsPage() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+export default function ClientTasksPage() {
+  const searchParams = useSearchParams();
+  const initialBatch = searchParams.get('batchId') || 'all';
+  const initialMonth = searchParams.get('month') || '';
+  const initialWorkStatus = searchParams.get('workStatus') || 'all';
 
-  const postsQuery = useQuery({
-    queryKey: ['client-posts', statusFilter],
-    queryFn: () =>
-      postsApi.getPosts({
-        limit: 20,
-        ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
-      }),
+  const initialDates = useMemo(() => {
+    if (!initialMonth) return { start: '', end: '' };
+    try {
+      const base = parseISO(`${initialMonth}-01`);
+      return {
+        start: format(startOfMonth(base), 'yyyy-MM-dd'),
+        end: format(endOfMonth(base), 'yyyy-MM-dd'),
+      };
+    } catch {
+      return { start: '', end: '' };
+    }
+  }, [initialMonth]);
+
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
+  const [importBatchId, setImportBatchId] = useState(initialBatch);
+  const [assigneeId, setAssigneeId] = useState('all');
+  const [workStatus, setWorkStatus] = useState(initialWorkStatus);
+  const [hideCompleted, setHideCompleted] = useState(false);
+  const [startDate, setStartDate] = useState(initialDates.start);
+  const [endDate, setEndDate] = useState(initialDates.end);
+
+  const queryParams = useMemo(
+    () => ({
+      page,
+      limit: 20,
+      ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
+      ...(importBatchId !== 'all' ? { importBatchId } : {}),
+      ...(assigneeId !== 'all' ? { assigneeId } : {}),
+      ...(workStatus !== 'all' ? { workStatus } : {}),
+      ...(hideCompleted ? { hideCompleted: true } : {}),
+      ...(startDate ? { startDate } : {}),
+      ...(endDate ? { endDate } : {}),
+    }),
+    [
+      page,
+      debouncedSearch,
+      importBatchId,
+      assigneeId,
+      workStatus,
+      hideCompleted,
+      startDate,
+      endDate,
+    ]
+  );
+
+  const directoryQuery = useQuery({
+    queryKey: ['client', 'tasks-directory', queryParams],
+    queryFn: async () => {
+      const res = await workApi.getTasksDirectory(queryParams);
+      return (res?.data || res) as ClientDirectoryResponse;
+    },
+    refetchInterval: 30_000,
   });
 
-  const posts: Post[] = useMemo(() => {
-    const raw = postsQuery.data?.data ?? postsQuery.data?.posts ?? postsQuery.data;
-    return Array.isArray(raw) ? raw : [];
-  }, [postsQuery.data]);
+  const batchesQuery = useQuery({
+    queryKey: ['client-tasks-batches'],
+    queryFn: async () => {
+      const res = await importsApi.getBatches();
+      return (res?.data || []) as ImportBatchItem[];
+    },
+  });
 
-  const filteredPosts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return posts.filter((post) => {
-      if (statusFilter !== 'all' && post.status !== statusFilter) {
-        return false;
-      }
-      if (!q) return true;
-      const titleMatch = post.title?.toLowerCase().includes(q);
-      const captionMatch = getCaptionPreview(post.captions).toLowerCase().includes(q);
-      const platformMatch = post.platforms?.some((p) =>
-        (PLATFORM_LABELS[p] ?? p).toLowerCase().includes(q)
-      );
-      return Boolean(titleMatch || captionMatch || platformMatch);
-    });
-  }, [posts, searchQuery, statusFilter]);
+  const data = directoryQuery.data;
+  const tasks = data?.tasks ?? [];
+  const summary = data?.summary ?? {
+    total: 0,
+    pending: 0,
+    inProgress: 0,
+    completed: 0,
+    overdue: 0,
+  };
+  const members = data?.members ?? [];
+  const pagination = data?.pagination ?? { page: 1, limit: 20, total: 0, pages: 1 };
+  const batches: ImportBatchItem[] = useMemo(
+    () => (Array.isArray(batchesQuery.data) ? batchesQuery.data : []),
+    [batchesQuery.data]
+  );
 
-  if (postsQuery.isError) {
+  const hasFilters =
+    Boolean(search.trim()) ||
+    importBatchId !== 'all' ||
+    assigneeId !== 'all' ||
+    workStatus !== 'all' ||
+    hideCompleted ||
+    Boolean(startDate || endDate);
+
+  const clearFilters = () => {
+    setSearch('');
+    setImportBatchId('all');
+    setAssigneeId('all');
+    setWorkStatus('all');
+    setHideCompleted(false);
+    setStartDate('');
+    setEndDate('');
+    setPage(1);
+  };
+
+  const handleExportCsv = () => {
+    const headers = [
+      'Task Title',
+      'Assigned Role',
+      'Scheduled Date',
+      'Status',
+      'Time Logged',
+    ];
+    const rows = tasks.map((t) => [
+      t.title,
+      t.assignedTo?.name || 'Team Assigned',
+      formatDateSafe(t.scheduledDate),
+      STATUS_LABEL_MAP[t.workStatus || 'pending'] || t.workStatus || 'Pending',
+      formatDurationHMS(t.totalWorkSeconds || 0),
+    ]);
+    const csv = [headers, ...rows]
+      .map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `client-tasks-page-${pagination.page}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const selectedProjectLabel =
+    importBatchId === 'all'
+      ? 'All Projects'
+      : batches.find((b) => b._id === importBatchId)?.campaignName ||
+        batches.find((b) => b._id === importBatchId)?.fileName ||
+        'Selected Project';
+
+  const selectedRoleLabel =
+    assigneeId === 'all'
+      ? 'All Roles'
+      : members.find((m) => m._id === assigneeId)?.name || 'All Roles';
+
+  const selectedStatusLabel =
+    STATUS_OPTIONS.find((s) => s.value === workStatus)?.label || 'All Statuses';
+
+  if (directoryQuery.isError) {
     return (
-      <div className="flex min-h-[380px] flex-col items-center justify-center rounded-xl border border-rose-200 bg-rose-50/50 p-8 text-center">
+      <div className="flex min-h-[360px] flex-col items-center justify-center rounded-xl border border-rose-200 bg-rose-50/50 p-8 text-center">
         <AlertCircle className="h-10 w-10 text-rose-500" />
         <h2 className="mt-3 text-lg font-semibold text-[#1d2d22]">
-          Unable to load your posts
+          Unable to load tasks
         </h2>
-        <p className="mt-1 max-w-md text-sm text-[#546359]">
-          We couldn&apos;t fetch your posts right now. Please try again.
+        <p className="mt-1 text-sm text-[#546359]">
+          Please try refreshing to see the latest project deliverables.
         </p>
         <Button
-          onClick={() => postsQuery.refetch()}
-          className="mt-4 gap-2"
           variant="outline"
+          onClick={() => directoryQuery.refetch()}
+          className="mt-4 gap-2"
         >
           <RefreshCw className="h-4 w-4" />
           Retry
@@ -163,226 +303,376 @@ export default function ClientPostsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col gap-4 rounded-xl border border-[#e1e6dc] bg-[#fefffb] p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-[#1d2d22]">
-              My Posts
-            </h1>
-            <Badge
-              variant="outline"
-              className="border-teal-200 bg-teal-50 text-teal-700"
-            >
-              {postsQuery.isLoading ? '...' : `${filteredPosts.length} posts`}
-            </Badge>
-          </div>
+          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-[#1d2d22]">
+            <CheckSquare className="h-6 w-6 text-[#244530]" />
+            Tasks
+          </h1>
           <p className="mt-1 text-sm text-[#546359]">
-            Browse all content created for your brand, review captions, and track publishing status.
+            Track deliverables, due dates, logged time, and task statuses in one place.
           </p>
         </div>
 
-        <Link
-          href="/client-approvals"
-          className={cn(
-            buttonVariants({ variant: 'default' }),
-            'h-9 gap-2 rounded-lg bg-teal-600 px-4 text-sm font-medium text-white shadow-xs hover:bg-teal-700'
-          )}
-        >
-          <span>Approvals Queue</span>
-          <ArrowRight className="h-4 w-4" />
-        </Link>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleExportCsv}
+            className="h-9 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-[#1d2d22]"
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            Export CSV
+          </Button>
+          <Link
+            href="/client-posts/new"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#244530] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#1d3826]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Task
+          </Link>
+        </div>
       </div>
 
-      {/* Filters */}
-      <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
-        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1 sm:max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#546359]" />
-            <Input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by post title, caption, or platform..."
-              className="h-9 border-[#e1e6dc] bg-[#f7f9f3] pl-9 text-sm focus-visible:border-[#244530] focus-visible:ring-[#244530]/20"
-            />
+      {/* 5 Clickable KPI Summary Cards */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {[
+          { label: 'Total Tasks', value: summary.total, statusKey: 'all', tone: 'text-[#1d2d22]' },
+          { label: 'Pending', value: summary.pending, statusKey: 'pending', tone: 'text-slate-700' },
+          { label: 'In Progress', value: summary.inProgress, statusKey: 'in_progress', tone: 'text-emerald-700' },
+          { label: 'Completed', value: summary.completed, statusKey: 'approved', tone: 'text-[#244530]' },
+          { label: 'Overdue', value: summary.overdue, statusKey: 'overdue', tone: 'text-rose-700' },
+        ].map((kpi) => {
+          const isActive = workStatus === kpi.statusKey;
+          return (
+            <button
+              key={kpi.label}
+              type="button"
+              onClick={() => {
+                setWorkStatus(kpi.statusKey);
+                setHideCompleted(false);
+                setPage(1);
+              }}
+              className="text-left focus:outline-none"
+            >
+              <Card
+                className={`gap-0 border py-0 transition-all hover:-translate-y-0.5 hover:shadow-sm ${
+                  isActive
+                    ? 'border-[#244530] bg-[#f7f9f3] ring-1 ring-[#244530]/20'
+                    : 'border-[#e1e6dc] bg-[#fefffb]'
+                }`}
+              >
+                <CardContent className="p-4">
+                  <p className="text-xs font-medium text-[#546359]">{kpi.label}</p>
+                  <p className={`mt-1 text-2xl font-bold ${kpi.tone}`}>{kpi.value}</p>
+                </CardContent>
+              </Card>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Task Directory Table */}
+      <Card className="border-[#e1e6dc] bg-[#fefffb]">
+        <CardHeader className="space-y-3 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-sm font-semibold text-[#1d2d22]">
+              Task Directory
+            </CardTitle>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setHideCompleted((v) => !v);
+                  setPage(1);
+                }}
+                className={`h-7 rounded-md border px-2.5 text-xs font-medium transition-colors ${
+                  hideCompleted
+                    ? 'border-[#244530] bg-[#e7f0e3] text-[#244530]'
+                    : 'border-[#e1e6dc] bg-[#f7f9f3] text-[#546359] hover:text-[#1d2d22]'
+                }`}
+              >
+                {hideCompleted ? 'Hiding Completed' : 'Hide Completed'}
+              </button>
+              {hasFilters && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={clearFilters}
+                  className="h-7 text-xs text-[#546359]"
+                >
+                  <X className="mr-1 h-3 w-3" />
+                  Clear
+                </Button>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <span className="text-xs font-medium text-[#546359]">Status:</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+              <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-[#546359]" />
+              <Input
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search task title..."
+                className="h-8 border-[#e1e6dc] bg-[#fefffb] pl-8 text-xs"
+              />
+            </div>
+
             <Select
-              value={statusFilter}
-              onValueChange={(value) => setStatusFilter(value ?? 'all')}
+              value={importBatchId}
+              onValueChange={(val) => {
+                if (val) {
+                  setImportBatchId(val);
+                  setPage(1);
+                }
+              }}
             >
-              <SelectTrigger className="h-9 w-full min-w-[190px] border-[#e1e6dc] bg-[#fefffb] text-sm text-slate-700 sm:w-[200px]">
-                <SelectValue placeholder="All Statuses" />
+              <SelectTrigger className="h-8 w-[190px] rounded-lg border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#1d2d22]">
+                <SelectValue>
+                  <span className="truncate">{selectedProjectLabel}</span>
+                </SelectValue>
               </SelectTrigger>
-              <SelectContent>
-                {CLIENT_STATUS_FILTERS.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value}>
+              <SelectContent
+                align="start"
+                sideOffset={6}
+                className="max-h-64 w-max min-w-[220px] max-w-[360px] border-[#e1e6dc] bg-[#fefffb]"
+              >
+                <SelectItem value="all" className="text-xs focus:bg-[#e7f0e3] focus:text-[#244530]">
+                  All Projects
+                </SelectItem>
+                {batches.map((b) => (
+                  <SelectItem
+                    key={b._id}
+                    value={b._id}
+                    className="text-xs focus:bg-[#e7f0e3] focus:text-[#244530]"
+                  >
+                    {b.campaignName?.trim() || b.fileName || 'Monthly Project'}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={assigneeId}
+              onValueChange={(val) => {
+                if (val) {
+                  setAssigneeId(val);
+                  setPage(1);
+                }
+              }}
+            >
+              <SelectTrigger className="h-8 min-w-[150px] rounded-lg border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#1d2d22]">
+                <SelectValue>{selectedRoleLabel}</SelectValue>
+              </SelectTrigger>
+              <SelectContent align="start" className="max-h-64 border-[#e1e6dc] bg-[#fefffb]">
+                <SelectItem value="all" className="text-xs focus:bg-[#e7f0e3] focus:text-[#244530]">
+                  All Roles
+                </SelectItem>
+                {members.map((m) => (
+                  <SelectItem
+                    key={m._id}
+                    value={m._id}
+                    className="text-xs focus:bg-[#e7f0e3] focus:text-[#244530]"
+                  >
+                    {m.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={workStatus}
+              onValueChange={(val) => {
+                if (val) {
+                  setWorkStatus(val);
+                  setPage(1);
+                }
+              }}
+            >
+              <SelectTrigger className="h-8 min-w-[145px] rounded-lg border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#1d2d22]">
+                <SelectValue>{selectedStatusLabel}</SelectValue>
+              </SelectTrigger>
+              <SelectContent align="start" className="border-[#e1e6dc] bg-[#fefffb]">
+                {STATUS_OPTIONS.map((opt) => (
+                  <SelectItem
+                    key={opt.value}
+                    value={opt.value}
+                    className="text-xs focus:bg-[#e7f0e3] focus:text-[#244530]"
+                  >
                     {opt.label}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+
+            <DateRangePickerButton
+              startDate={startDate}
+              endDate={endDate}
+              onChange={(s, e) => {
+                setStartDate(s);
+                setEndDate(e);
+                setPage(1);
+              }}
+              className="h-8 text-xs"
+            />
           </div>
+        </CardHeader>
+
+        <CardContent className="p-0">
+          {directoryQuery.isLoading ? (
+            <div className="space-y-3 p-5">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-12 w-full rounded-lg" />
+              ))}
+            </div>
+          ) : tasks.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-14 text-center">
+              <CheckSquare className="h-9 w-9 text-[#9ca89f]" />
+              <p className="mt-3 text-sm font-medium text-[#1d2d22]">
+                No tasks match your filters
+              </p>
+              <p className="mt-1 text-xs text-[#546359]">
+                Try clearing filters or selecting a different date range.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-y border-[#e1e6dc] bg-[#f7f9f3] text-[11px] font-semibold uppercase tracking-wider text-[#546359]">
+                  <tr>
+                    <th className="px-4 py-3">Task</th>
+                    <th className="px-4 py-3">Assigned Role</th>
+                    <th className="px-4 py-3">Scheduled Date</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Time Logged</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#eef2ea]">
+                  {tasks.map((task) => {
+                    const ws = task.workStatus || 'pending';
+                    const roleName = task.assignedTo?.name || 'Team Assigned';
+                    const isRunning = Boolean(task.activeSessionStart);
+                    return (
+                      <tr
+                        key={task._id}
+                        className="transition-colors hover:bg-[#f7f9f3]/70"
+                      >
+                        <td className="px-4 py-3">
+                          <Link
+                            href={`/client-posts/${task._id}`}
+                            className="font-medium text-[#1d2d22] hover:text-[#244530] hover:underline"
+                          >
+                            {task.title}
+                          </Link>
+                          {task.contentType && (
+                            <p className="text-[11px] text-[#6f7e73]">
+                              {task.contentType}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#d5ded1] bg-[#e7f0e3] text-[10px] font-bold text-[#244530]">
+                              {getRoleInitials(roleName)}
+                            </span>
+                            <span className="text-xs font-medium text-[#1d2d22]">
+                              {roleName}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-[#546359]">
+                          <span>{formatDateSafe(task.scheduledDate)}</span>
+                          {task.isOverdue && (
+                            <Badge
+                              variant="outline"
+                              className="ml-2 border-rose-200 bg-rose-50 text-[10px] text-rose-700"
+                            >
+                              Overdue
+                            </Badge>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge
+                            variant="outline"
+                            className={`rounded-full text-[11px] font-medium ${
+                              STATUS_BADGE_MAP[ws] || STATUS_BADGE_MAP.pending
+                            }`}
+                          >
+                            {STATUS_LABEL_MAP[ws] || ws}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs tabular-nums text-[#1d2d22]">
+                          {isRunning && task.activeSessionStart ? (
+                            <span className="inline-flex items-center gap-1.5 text-emerald-700">
+                              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                              <LiveTimer
+                                activeSessionStart={task.activeSessionStart}
+                                baseSeconds={task.totalWorkSeconds || 0}
+                                variant="compact"
+                              />
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[#546359]">
+                              <Clock className="h-3 w-3" />
+                              {formatDurationHMS(task.totalWorkSeconds || 0)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Link
+                            href={`/client-posts/${task._id}`}
+                            className="inline-flex h-7 items-center gap-1 rounded-md border border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs font-medium text-[#1d2d22] hover:bg-[#f7f9f3]"
+                          >
+                            Details
+                            <ExternalLink className="h-3 w-3" />
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {pagination.pages > 1 && (
+            <div className="flex items-center justify-between border-t border-[#e1e6dc] px-4 py-3 text-xs text-[#546359]">
+              <span>
+                Page {pagination.page} of {pagination.pages} ({pagination.total} tasks)
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={pagination.page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="h-8 border-[#e1e6dc] px-2.5"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={pagination.page >= pagination.pages}
+                  onClick={() => setPage((p) => Math.min(pagination.pages, p + 1))}
+                  className="h-8 border-[#e1e6dc] px-2.5"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
-
-      {/* Posts List */}
-      {postsQuery.isLoading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {Array.from({ length: 6 }).map((_, idx) => (
-            <Card
-              key={idx}
-              className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0"
-            >
-              <CardContent className="space-y-3 p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <Skeleton className="h-5 w-28 rounded-full" />
-                  <Skeleton className="h-5 w-24 rounded-full" />
-                </div>
-                <Skeleton className="h-6 w-3/4 rounded-md" />
-                <Skeleton className="h-12 w-full rounded-md" />
-                <div className="flex items-center justify-between pt-2">
-                  <Skeleton className="h-4 w-32" />
-                  <Skeleton className="h-8 w-28 rounded-lg" />
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : filteredPosts.length === 0 ? (
-        <Card className="gap-0 border-dashed border-[#e1e6dc] bg-[#fefffb] py-0 shadow-none">
-          <CardContent className="flex flex-col items-center justify-center px-6 py-14 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#e7f0e3] text-[#244530] ring-1 ring-[#d5ded1]">
-              <FileText className="h-6 w-6" />
-            </div>
-            <h2 className="mt-4 text-base font-semibold text-[#1d2d22]">
-              {searchQuery || statusFilter !== 'all'
-                ? 'No matching posts found'
-                : 'No posts yet'}
-            </h2>
-            <p className="mt-1 max-w-sm text-sm text-[#546359]">
-              {searchQuery || statusFilter !== 'all'
-                ? 'Try adjusting your search query or clearing the status filter.'
-                : 'Posts shared by your agency team for review and scheduling will appear here.'}
-            </p>
-            {(searchQuery || statusFilter !== 'all') && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-4 border-[#e1e6dc] text-slate-700 hover:bg-[#f7f9f3]"
-                onClick={() => {
-                  setSearchQuery('');
-                  setStatusFilter('all');
-                }}
-              >
-                Clear filters
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {filteredPosts.map((post) => {
-            const TypeIcon = getPostTypeIcon(post.postType);
-            const captionPreview = getCaptionPreview(post.captions);
-            const dotClass = STATUS_DOT_COLORS[post.status] ?? 'bg-slate-400';
-            const thumbnail = post.media?.[0]?.thumbnail || post.media?.[0]?.url;
-
-            return (
-              <Card
-                key={post._id}
-                className="group flex flex-col justify-between gap-0 border-[#e1e6dc] bg-[#fefffb] py-0 transition-all hover:border-[#c8dec0] hover:shadow-md"
-              >
-                <CardContent className="flex flex-1 flex-col justify-between gap-4 p-5">
-                  <div className="space-y-3">
-                    {/* Top row: Platforms + Status */}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {post.platforms?.map((platform) => (
-                          <span
-                            key={platform}
-                            className="inline-flex items-center rounded-md border border-[#e1e6dc] bg-[#f7f9f3] px-2 py-0.5 text-[11px] font-medium text-slate-700"
-                          >
-                            {PLATFORM_LABELS[platform] ?? platform}
-                          </span>
-                        ))}
-                        <span className="inline-flex items-center gap-1 rounded-md border border-teal-200/70 bg-teal-50/70 px-2 py-0.5 text-[11px] font-medium text-teal-700">
-                          <TypeIcon className="h-3 w-3" />
-                          {POST_TYPE_LABELS[post.postType] ?? post.postType}
-                        </span>
-                      </div>
-
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          'gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium',
-                          STATUS_COLORS[post.status] ??
-                            'border-[#e1e6dc] bg-slate-100 text-slate-700'
-                        )}
-                      >
-                        <span className={cn('h-1.5 w-1.5 rounded-full', dotClass)} />
-                        {STATUS_LABELS[post.status] ?? post.status}
-                      </Badge>
-                    </div>
-
-                    {/* Title + optional thumbnail */}
-                    <div className="flex items-start gap-3">
-                      {thumbnail && (
-                        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-[#e1e6dc] bg-slate-100">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={thumbnail}
-                            alt={post.title}
-                            className="h-full w-full object-cover"
-                          />
-                        </div>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <h3 className="truncate text-base font-semibold text-[#1d2d22] group-hover:text-teal-700">
-                          {post.title}
-                        </h3>
-                        <p className="mt-1 line-clamp-2 text-sm text-[#546359]">
-                          {captionPreview || 'No caption provided yet.'}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Footer: Scheduled Date/Time + Review Post Link */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e1e6dc] pt-3">
-                    <div className="flex items-center gap-3 text-xs text-[#546359] tabular-nums">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                        {formatScheduledDate(post.scheduledDate)}
-                      </span>
-                      {post.scheduledTime && (
-                        <span className="inline-flex items-center gap-1">
-                          <Clock className="h-3.5 w-3.5 text-slate-400" />
-                          {post.scheduledTime}
-                        </span>
-                      )}
-                    </div>
-
-                    <Link
-                      href={`/client-posts/${post._id}`}
-                      className={cn(
-                        buttonVariants({ variant: 'outline', size: 'sm' }),
-                        'h-8 gap-1.5 rounded-lg border-teal-200 bg-teal-50/50 text-xs font-medium text-teal-700 hover:border-teal-300 hover:bg-teal-100/70 hover:text-teal-800'
-                      )}
-                    >
-                      <span>Review Post</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

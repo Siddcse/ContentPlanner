@@ -130,17 +130,21 @@ const NAV_GROUP_BY_HREF: Record<string, string> = {
   '/task-approvals': 'Overview',
   '/clients': 'Overview',
   '/client-dashboard': 'Overview',
+  '/client-projects': 'Works',
+  '/client-posts': 'Works',
+  '/client-timesheet': 'Works',
   '/calendar': 'Content Planning',
   '/posts': 'Content Planning',
   '/platforms': 'Content Planning',
-  '/client-posts': 'Content Planning',
   '/client-calendar': 'Content Planning',
+  '/client-posts/new': 'Content Planning',
   '/reports': 'Analytics & Team',
   '/team': 'Analytics & Team',
   '/settings': 'Analytics & Team',
+  '/client-settings': 'Analytics & Team',
 };
 
-const GROUP_ORDER = ['Overview', 'Content Planning', 'Analytics & Team'];
+const GROUP_ORDER = ['Overview', 'Works', 'Content Planning', 'Analytics & Team'];
 
 export interface SidebarProps {
   userRole?: UserRole;
@@ -242,6 +246,7 @@ export function Sidebar({
 
   const isActiveRoute = (href: string) => {
     if (pathname === href) return true;
+    if (href === '/client-posts' && pathname === '/client-posts/new') return false;
     if (href !== '/dashboard' && href !== '/client-dashboard') {
       return pathname.startsWith(`${href}/`);
     }
@@ -351,7 +356,7 @@ export function Sidebar({
               )}
 
               <div className="space-y-0.5">
-                {groupName === 'Content Planning' && !isTeal && (() => {
+                {groupName === 'Content Planning' && userRole !== 'client' && (() => {
                   const newPlanActive = pathname === '/posts/new';
                   const newPlanLink = (
                     <Link

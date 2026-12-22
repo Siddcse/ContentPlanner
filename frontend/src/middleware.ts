@@ -16,8 +16,11 @@ const PROTECTED_PREFIXES = [
   '/settings',
   '/monitoring',
   '/client-dashboard',
+  '/client-projects',
   '/client-posts',
+  '/client-timesheet',
   '/client-calendar',
+  '/client-settings',
   '/client-approvals',
 ];
 
@@ -58,8 +61,11 @@ export const config = {
     '/settings/:path*',
     '/monitoring/:path*',
     '/client-dashboard/:path*',
+    '/client-projects/:path*',
     '/client-posts/:path*',
+    '/client-timesheet/:path*',
     '/client-calendar/:path*',
+    '/client-settings/:path*',
     '/client-approvals/:path*',
   ],
 };

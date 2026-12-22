@@ -52,8 +52,11 @@ const SEGMENT_LABELS: Record<string, string> = {
   settings: 'Settings',
   new: 'New Content Plan',
   'client-dashboard': 'Dashboard',
-  'client-posts': 'My Posts',
+  'client-projects': 'Projects',
+  'client-posts': 'Tasks',
+  'client-timesheet': 'Timesheet',
   'client-calendar': 'Calendar',
+  'client-settings': 'Settings',
 };
 
 const ROLE_LABELS: Record<UserRole, string> = {

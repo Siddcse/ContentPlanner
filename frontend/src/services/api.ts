@@ -54,7 +54,17 @@ export const authApi = {
   },
   updateProfile: async (data: {
     name?: string;
+    email?: string;
+    salutation?: string;
     phone?: string;
+    phoneCode?: string;
+    country?: string;
+    language?: string;
+    gender?: string;
+    address?: string;
+    emailNotifications?: boolean;
+    googleCalendarEnabled?: boolean;
+    password?: string;
     avatar?: string;
   }) => {
     const res = await api.put('/auth/profile', data);

@@ -45,7 +45,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { calendarApi } from '@/services/api';
+import { calendarApi, importsApi } from '@/services/api';
 import type { Post, PostStatus, PostType } from '@/types';
 import { PLATFORMS, POST_STATUSES, STATUS_COLORS } from '@/utils/constants';
 import { cn } from '@/utils/cn';
@@ -54,12 +54,10 @@ type CalendarView = 'month' | 'week' | 'list';
 
 const CLIENT_STATUS_FILTERS: Array<{ value: 'all' | PostStatus; label: string }> = [
   { value: 'all', label: 'All Statuses' },
-  { value: 'pending_approval', label: 'Pending Approval' },
-  { value: 'approved', label: 'Approved' },
+  { value: 'planned', label: 'Planned' },
+  { value: 'draft', label: 'Draft' },
   { value: 'scheduled', label: 'Scheduled' },
   { value: 'published', label: 'Published' },
-  { value: 'revision_requested', label: 'Revision Requested' },
-  { value: 'rejected', label: 'Rejected' },
 ];
 
 const PLATFORM_LABELS: Record<string, string> = Object.fromEntries(
@@ -167,10 +165,18 @@ function PostThumbnail({
   );
 }
 
+const WORK_STAGE_FILTERS = [
+  { value: 'all', label: 'All Work Stages' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'in_progress', label: 'In Progress' },
+  { value: 'approved', label: 'Completed' },
+];
+
 export default function ClientCalendarPage() {
   const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
   const [view, setView] = useState<CalendarView>('month');
-  const [platformFilter, setPlatformFilter] = useState<string>('all');
+  const [projectFilter, setProjectFilter] = useState<string>('all');
+  const [workStageFilter, setWorkStageFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
 
   const dateRange = useMemo(() => {
@@ -199,22 +205,50 @@ export default function ClientCalendarPage() {
       'client-calendar',
       startDateParam,
       endDateParam,
-      platformFilter,
       statusFilter,
     ],
     queryFn: () =>
       calendarApi.getCalendarEvents({
         startDate: startDateParam,
         endDate: endDateParam,
-        ...(platformFilter !== 'all' ? { platform: platformFilter } : {}),
         ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
       }),
   });
 
-  const posts: Post[] = useMemo(
+  const batchesQuery = useQuery({
+    queryKey: ['client-calendar-batches'],
+    queryFn: async () => {
+      const res = await importsApi.getBatches();
+      return (res?.data || []) as Array<{ _id: string; campaignName?: string; fileName?: string }>;
+    },
+  });
+
+  const batches = useMemo(
+    () => (Array.isArray(batchesQuery.data) ? batchesQuery.data : []),
+    [batchesQuery.data]
+  );
+
+  const rawPosts: Post[] = useMemo(
     () => calendarQuery.data?.data ?? [],
     [calendarQuery.data]
   );
+
+  const posts: Post[] = useMemo(() => {
+    return rawPosts.filter((post) => {
+      if (projectFilter !== 'all') {
+        const postBatch =
+          post.importBatchId && typeof post.importBatchId === 'object'
+            ? (post.importBatchId as { _id?: string })._id
+            : post.importBatchId;
+        if (String(postBatch || '') !== projectFilter) return false;
+      }
+      if (workStageFilter !== 'all') {
+        const ws = post.workStatus || 'pending';
+        if (ws !== workStageFilter) return false;
+      }
+      return true;
+    });
+  }, [rawPosts, projectFilter, workStageFilter]);
 
   const postsByDate = useMemo(() => {
     const grouped: Record<string, Post[]> = {};
@@ -271,10 +305,12 @@ export default function ClientCalendarPage() {
     setCurrentDate(new Date());
   };
 
-  const hasActiveFilters = platformFilter !== 'all' || statusFilter !== 'all';
+  const hasActiveFilters =
+    projectFilter !== 'all' || workStageFilter !== 'all' || statusFilter !== 'all';
 
   const clearFilters = () => {
-    setPlatformFilter('all');
+    setProjectFilter('all');
+    setWorkStageFilter('all');
     setStatusFilter('all');
   };
 
@@ -317,18 +353,18 @@ export default function ClientCalendarPage() {
             </Badge>
           </div>
           <p className="mt-1 text-sm text-[#546359]">
-            View your upcoming, pending approval, approved, and published posts by date.
+            Monitor your planned, scheduled, and published deliverables by date.
           </p>
         </div>
 
         <Link
-          href="/client-approvals"
+          href="/client-posts"
           className={cn(
             buttonVariants({ variant: 'default' }),
-            'h-9 gap-2 rounded-lg bg-teal-600 px-4 text-sm font-medium text-white shadow-xs hover:bg-teal-700'
+            'h-9 gap-2 rounded-lg bg-[#ddf78c] px-4 text-sm font-semibold text-[#1d2d22] shadow-xs hover:bg-[#d2f074]'
           )}
         >
-          <span>Approvals Queue</span>
+          <span>My Tasks</span>
           <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
@@ -378,17 +414,48 @@ export default function ClientCalendarPage() {
           {/* Filters + View Switcher */}
           <div className="flex flex-wrap items-center gap-2.5">
             <Select
-              value={platformFilter}
-              onValueChange={(value) => setPlatformFilter(value ?? 'all')}
+              value={projectFilter}
+              onValueChange={(value) => setProjectFilter(value ?? 'all')}
+            >
+              <SelectTrigger className="h-9 w-full border-[#e1e6dc] bg-[#fefffb] text-sm text-slate-700 sm:w-[195px]">
+                <SelectValue>
+                  <span className="truncate">
+                    {projectFilter === 'all'
+                      ? 'All Projects'
+                      : batches.find((b) => b._id === projectFilter)?.campaignName ||
+                        batches.find((b) => b._id === projectFilter)?.fileName ||
+                        'Selected Project'}
+                  </span>
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent
+                align="start"
+                sideOffset={6}
+                className="w-max min-w-[220px] max-w-[360px] border-[#e1e6dc] bg-[#fefffb]"
+              >
+                <SelectItem value="all">All Projects</SelectItem>
+                {batches.map((b) => (
+                  <SelectItem key={b._id} value={b._id}>
+                    {b.campaignName?.trim() || b.fileName || 'Monthly Project'}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={workStageFilter}
+              onValueChange={(value) => setWorkStageFilter(value ?? 'all')}
             >
               <SelectTrigger className="h-9 w-full min-w-[150px] border-[#e1e6dc] bg-[#fefffb] text-sm text-slate-700 sm:w-[165px]">
-                <SelectValue placeholder="All Platforms" />
+                <SelectValue>
+                  {WORK_STAGE_FILTERS.find((w) => w.value === workStageFilter)?.label ||
+                    'All Work Stages'}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Platforms</SelectItem>
-                {PLATFORMS.map((p) => (
-                  <SelectItem key={p.value} value={p.value}>
-                    {p.label}
+                {WORK_STAGE_FILTERS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -398,8 +465,11 @@ export default function ClientCalendarPage() {
               value={statusFilter}
               onValueChange={(value) => setStatusFilter(value ?? 'all')}
             >
-              <SelectTrigger className="h-9 w-full min-w-[165px] border-[#e1e6dc] bg-[#fefffb] text-sm text-slate-700 sm:w-[185px]">
-                <SelectValue placeholder="All Statuses" />
+              <SelectTrigger className="h-9 w-full min-w-[150px] border-[#e1e6dc] bg-[#fefffb] text-sm text-slate-700 sm:w-[165px]">
+                <SelectValue>
+                  {CLIENT_STATUS_FILTERS.find((s) => s.value === statusFilter)?.label ||
+                    'All Statuses'}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {CLIENT_STATUS_FILTERS.map((opt) => (
