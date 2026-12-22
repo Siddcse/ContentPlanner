@@ -735,7 +735,258 @@ export function ImportHtmlDialog({
               )}
             </DialogFooter>
           </div>
-        ) : (
+        ) : (() => {
+          const activeIdx = activeCalendarPostId
+            ? editablePosts.findIndex((p) => p.tempId === activeCalendarPostId)
+            : -1;
+          const activePost = activeIdx >= 0 ? editablePosts[activeIdx] : null;
+
+          if (activePost) {
+            const isReviewed = reviewedIds.has(activePost.tempId);
+            const prevPost = activeIdx > 0 ? editablePosts[activeIdx - 1] : null;
+            const nextPost =
+              activeIdx < editablePosts.length - 1
+                ? editablePosts[activeIdx + 1]
+                : null;
+
+            return (
+              <div className="space-y-5 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setActiveCalendarPostId(null)}
+                      className="h-8 gap-1.5 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-[#1d2d22] hover:bg-[#e7f0e3]"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                      Back to Calendar
+                    </Button>
+                    {!isReviewed ? (
+                      <Badge
+                        variant="outline"
+                        className="gap-1 border-amber-200 bg-amber-50 text-xs text-amber-800"
+                      >
+                        <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                        Unread / Needs Review
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="gap-1 border-[#c8dec0] bg-[#e7f0e3] text-xs text-[#244530]"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Reviewed
+                      </Badge>
+                    )}
+                    <Badge variant="outline" className="border-[#e1e6dc] bg-[#fefffb] text-xs">
+                      {activePost.scheduledDate || 'Unscheduled'}
+                    </Badge>
+                    <span className="text-xs text-[#546359]">
+                      Post {activeIdx + 1} of {editablePosts.length}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!prevPost}
+                      onClick={() =>
+                        prevPost && setActiveCalendarPostId(prevPost.tempId)
+                      }
+                      className="h-8 gap-1 border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                      Prev
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!nextPost}
+                      onClick={() =>
+                        nextPost && setActiveCalendarPostId(nextPost.tempId)
+                      }
+                      className="h-8 gap-1 border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs"
+                    >
+                      Next
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="space-y-5 rounded-xl border border-[#e1e6dc] bg-[#fefffb] p-5">
+                  <div>
+                    <h3 className="text-xl font-bold text-[#1d2d22]">
+                      {activePost.title || 'Untitled Post'}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-[#546359]">
+                      Review or edit extracted details, then mark as read to clear the warning icon.
+                    </p>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="space-y-1.5 lg:col-span-2">
+                        <Label className="text-xs text-[#546359]">Title</Label>
+                        <Input
+                          value={activePost.title}
+                          onChange={(e) =>
+                            updateEditablePost(activePost.tempId, { title: e.target.value })
+                          }
+                          className="h-9 border-[#e1e6dc] text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-[#546359]">Scheduled Date</Label>
+                        <Input
+                          type="date"
+                          value={(activePost.scheduledDate || '').slice(0, 10)}
+                          onChange={(e) =>
+                            updateEditablePost(activePost.tempId, {
+                              scheduledDate: e.target.value,
+                            })
+                          }
+                          className="h-9 border-[#e1e6dc] text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-[#546359]">Post Type</Label>
+                        <select
+                          value={activePost.postType}
+                          onChange={(e) =>
+                            updateEditablePost(activePost.tempId, {
+                              postType: e.target.value as PostType,
+                            })
+                          }
+                          className="h-9 w-full rounded-md border border-[#e1e6dc] bg-[#fefffb] px-2.5 text-sm text-[#1d2d22]"
+                        >
+                          {POST_TYPES.map((t) => (
+                            <option key={t.value} value={t.value}>
+                              {t.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-[#546359]">Content Pillar</Label>
+                        <Input
+                          value={activePost.contentPillar || ''}
+                          onChange={(e) =>
+                            updateEditablePost(activePost.tempId, {
+                              contentPillar: e.target.value,
+                            })
+                          }
+                          className="h-9 border-[#e1e6dc] text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-[#546359]">CTA</Label>
+                        <Input
+                          value={activePost.cta || ''}
+                          onChange={(e) =>
+                            updateEditablePost(activePost.tempId, { cta: e.target.value })
+                          }
+                          className="h-9 border-[#e1e6dc] text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-[#546359]">Notes</Label>
+                        <Input
+                          value={activePost.notes || ''}
+                          onChange={(e) =>
+                            updateEditablePost(activePost.tempId, { notes: e.target.value })
+                          }
+                          className="h-9 border-[#e1e6dc] text-sm"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-[#546359]">Caption</Label>
+                        <Textarea
+                          rows={6}
+                          value={activePost.caption || ''}
+                          onChange={(e) =>
+                            updateEditablePost(activePost.tempId, { caption: e.target.value })
+                          }
+                          className="border-[#e1e6dc] text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-[#546359]">Description / Visual Brief</Label>
+                        <Textarea
+                          rows={6}
+                          value={activePost.description || ''}
+                          onChange={(e) =>
+                            updateEditablePost(activePost.tempId, {
+                              description: e.target.value,
+                            })
+                          }
+                          className="border-[#e1e6dc] text-sm"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e1e6dc] pt-4">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setActiveCalendarPostId(null)}
+                      className="border-[#e1e6dc]"
+                    >
+                      Back to Calendar
+                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          setReviewedIds((prev) => {
+                            const next = new Set(prev);
+                            next.add(activePost.tempId);
+                            return next;
+                          });
+                          setActiveCalendarPostId(null);
+                        }}
+                        className="gap-1.5 bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        {isReviewed ? 'Reviewed ✓' : 'Mark as Read'}
+                      </Button>
+                      {nextPost && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            setReviewedIds((prev) => {
+                              const next = new Set(prev);
+                              next.add(activePost.tempId);
+                              return next;
+                            });
+                            setActiveCalendarPostId(nextPost.tempId);
+                          }}
+                          className="gap-1 border-[#c8dec0] bg-[#e7f0e3] text-[#244530] hover:bg-[#d8e8d2]"
+                        >
+                          Mark Read & Next
+                          <ChevronRight className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
+          return (
           <div className="space-y-5 py-2">
             {/* Strategy & Profile Status Strip */}
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] px-4 py-2.5 text-xs">
@@ -1721,194 +1972,9 @@ export function ImportHtmlDialog({
               </Button>
             </DialogFooter>
           </div>
-        )}
+          );
+        })()}
       </DialogContent>
-
-      {/* Nested Post Detail & Mark-as-Read Modal for Calendar */}
-      {(() => {
-        const activePost = activeCalendarPostId
-          ? editablePosts.find((p) => p.tempId === activeCalendarPostId) || null
-          : null;
-        if (!activePost) return null;
-        const isReviewed = reviewedIds.has(activePost.tempId);
-
-        return (
-          <Dialog
-            open={Boolean(activePost)}
-            onOpenChange={(isOpen) => {
-              if (!isOpen) setActiveCalendarPostId(null);
-            }}
-          >
-            <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto border-[#e1e6dc] bg-[#fefffb]">
-              <DialogHeader>
-                <div className="flex flex-wrap items-center gap-2">
-                  {!isReviewed ? (
-                    <Badge
-                      variant="outline"
-                      className="gap-1 border-amber-200 bg-amber-50 text-xs text-amber-800"
-                    >
-                      <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
-                      Unread / Needs Review
-                    </Badge>
-                  ) : (
-                    <Badge
-                      variant="outline"
-                      className="gap-1 border-[#c8dec0] bg-[#e7f0e3] text-xs text-[#244530]"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Reviewed
-                    </Badge>
-                  )}
-                  <Badge variant="outline" className="border-[#e1e6dc] bg-[#f7f9f3] text-xs">
-                    {activePost.scheduledDate || 'Unscheduled'}
-                  </Badge>
-                </div>
-                <DialogTitle className="pt-1 text-lg font-bold text-[#1d2d22]">
-                  {activePost.title || 'Untitled Post'}
-                </DialogTitle>
-                <DialogDescription className="text-xs text-[#546359]">
-                  Review or edit extracted details, then mark as read to clear the warning icon.
-                </DialogDescription>
-              </DialogHeader>
-
-              <div className="space-y-4 py-1">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label className="text-xs text-[#546359]">Title</Label>
-                    <Input
-                      value={activePost.title}
-                      onChange={(e) =>
-                        updateEditablePost(activePost.tempId, { title: e.target.value })
-                      }
-                      className="h-8 border-[#e1e6dc] text-sm"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs text-[#546359]">Scheduled Date</Label>
-                    <Input
-                      type="date"
-                      value={(activePost.scheduledDate || '').slice(0, 10)}
-                      onChange={(e) =>
-                        updateEditablePost(activePost.tempId, {
-                          scheduledDate: e.target.value,
-                        })
-                      }
-                      className="h-8 border-[#e1e6dc] text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label className="text-xs text-[#546359]">Post Type</Label>
-                    <select
-                      value={activePost.postType}
-                      onChange={(e) =>
-                        updateEditablePost(activePost.tempId, {
-                          postType: e.target.value as PostType,
-                        })
-                      }
-                      className="h-8 w-full rounded-md border border-[#e1e6dc] bg-[#fefffb] px-2 text-xs text-[#1d2d22]"
-                    >
-                      {POST_TYPES.map((t) => (
-                        <option key={t.value} value={t.value}>
-                          {t.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs text-[#546359]">Content Pillar</Label>
-                    <Input
-                      value={activePost.contentPillar || ''}
-                      onChange={(e) =>
-                        updateEditablePost(activePost.tempId, {
-                          contentPillar: e.target.value,
-                        })
-                      }
-                      className="h-8 border-[#e1e6dc] text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-xs text-[#546359]">Caption</Label>
-                  <Textarea
-                    rows={3}
-                    value={activePost.caption || ''}
-                    onChange={(e) =>
-                      updateEditablePost(activePost.tempId, { caption: e.target.value })
-                    }
-                    className="border-[#e1e6dc] text-sm"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-xs text-[#546359]">Description / Visual Brief</Label>
-                  <Textarea
-                    rows={2}
-                    value={activePost.description || ''}
-                    onChange={(e) =>
-                      updateEditablePost(activePost.tempId, {
-                        description: e.target.value,
-                      })
-                    }
-                    className="border-[#e1e6dc] text-sm"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label className="text-xs text-[#546359]">CTA</Label>
-                    <Input
-                      value={activePost.cta || ''}
-                      onChange={(e) =>
-                        updateEditablePost(activePost.tempId, { cta: e.target.value })
-                      }
-                      className="h-8 border-[#e1e6dc] text-sm"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs text-[#546359]">Notes</Label>
-                    <Input
-                      value={activePost.notes || ''}
-                      onChange={(e) =>
-                        updateEditablePost(activePost.tempId, { notes: e.target.value })
-                      }
-                      className="h-8 border-[#e1e6dc] text-sm"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <DialogFooter className="gap-2 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setActiveCalendarPostId(null)}
-                >
-                  Close
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setReviewedIds((prev) => {
-                      const next = new Set(prev);
-                      next.add(activePost.tempId);
-                      return next;
-                    });
-                    setActiveCalendarPostId(null);
-                  }}
-                  className="gap-1.5 bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  {isReviewed ? 'Reviewed ✓' : 'Mark as Read'}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        );
-      })()}
     </Dialog>
   );
 }
