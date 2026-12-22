@@ -255,7 +255,7 @@ export default function ClientWorkspacePage({
     );
   }
 
-  const primaryColor = client.brandColors?.[0] || '#2563EB';
+  const primaryColor = client.brandColors?.[0] || '#244530';
   const statusInfo =
     CLIENT_STATUS_STYLES[client.status] ?? CLIENT_STATUS_STYLES.active;
   const assignedMembers = resolveAssignedMembers(
@@ -281,17 +281,8 @@ export default function ClientWorkspacePage({
       </div>
 
       {/* Workspace Header Card */}
-      <Card className="gap-0 overflow-hidden border-[#e1e6dc] bg-[#fefffb] py-0">
-        <div
-          className="h-2 w-full"
-          style={{
-            background:
-              client.brandColors && client.brandColors.length > 1
-                ? `linear-gradient(90deg, ${client.brandColors.join(', ')})`
-                : primaryColor,
-          }}
-        />
-        <CardContent className="p-5">
+      <Card className="gap-0 overflow-hidden border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(29,45,34,0.04)]">
+        <CardContent className="p-5 sm:p-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-start gap-4">
               {canManageClientLogo ? (
@@ -393,9 +384,9 @@ export default function ClientWorkspacePage({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               {canManageClientLogo && (
-                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e1e6dc] bg-[#fefffb] px-3 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-[#f7f9f3]">
+                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e1e6dc] bg-[#fefffb] px-3 text-xs font-medium text-[#1d2d22] shadow-2xs transition hover:bg-[#f7f9f3]">
                   {uploadingLogo ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-[#244530]" />
                   ) : (
@@ -428,23 +419,24 @@ export default function ClientWorkspacePage({
                   <Button
                     variant="outline"
                     onClick={() => setEditOpen(true)}
-                    className="h-9 gap-1.5 border-[#e1e6dc] bg-[#fefffb] text-sm"
+                    className="h-9 gap-1.5 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-[#1d2d22] hover:bg-[#f7f9f3]"
                   >
                     <Pencil className="h-3.5 w-3.5" />
                     Edit Client
                   </Button>
                   <Button
+                    variant="outline"
                     onClick={() => setInviteOpen(true)}
-                    className="h-9 gap-1.5 bg-[#ddf78c] text-sm font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
+                    className="h-9 gap-1.5 border-[#d5ded1] bg-[#e7f0e3] text-xs font-semibold text-[#244530] hover:bg-[#d8e8d2]"
                   >
-                    <UserPlus className="h-4 w-4" />
+                    <UserPlus className="h-3.5 w-3.5" />
                     Invite Client User
                   </Button>
                 </>
               )}
               <Link
                 href={`/posts/new?clientId=${client._id}`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#d5ded1] bg-[#e7f0e3] px-3.5 text-sm font-medium text-[#244530] transition-colors hover:bg-[#e7f0e3]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#ddf78c] px-3.5 text-xs font-semibold text-[#1d2d22] shadow-2xs transition-colors hover:bg-[#d2f074]"
               >
                 <Plus className="h-4 w-4" />
                 Create Post
@@ -682,7 +674,7 @@ export default function ClientWorkspacePage({
                             src={resolveAvatarUrl(member.avatar)}
                             alt={member.name}
                           />
-                          <AvatarFallback className="bg-blue-100 text-xs font-semibold text-[#244530]">
+                          <AvatarFallback className="bg-[#e7f0e3] text-xs font-semibold text-[#244530]">
                             {getInitials(member.name)}
                           </AvatarFallback>
                         </Avatar>
@@ -696,11 +688,18 @@ export default function ClientWorkspacePage({
                         </div>
                         <Badge
                           variant="outline"
-                          className="shrink-0 rounded-full border-[#e1e6dc] bg-[#f7f9f3] text-[11px] font-medium text-[#546359]"
+                          className="shrink-0 rounded-full border-[#d5ded1] bg-[#f7f9f3] text-[11px] font-medium text-[#244530]"
                         >
-                          {member.role === 'agency_admin'
-                            ? 'Admin'
-                            : 'Team Member'}
+                          {(member as User).profession ||
+                            (member.role === 'super_admin'
+                              ? 'Super Admin'
+                              : member.role === 'agency_admin'
+                                ? 'Admin'
+                                : member.role === 'manager'
+                                  ? 'Manager (SMM)'
+                                  : member.role === 'editor_designer'
+                                    ? 'Editor / Designer'
+                                    : 'Team Member')}
                         </Badge>
                       </div>
                     ))}
