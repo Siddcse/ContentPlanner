@@ -41,6 +41,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   dashboard: 'Dashboard',
   workspace: 'My Works',
   works: 'Works',
+  projects: 'Projects',
   tasks: 'Task',
   timesheet: 'Timesheet',
   clients: 'Clients',

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, parseISO } from 'date-fns';
 import {
@@ -110,6 +111,12 @@ function formatDateTimeSafe(dateStr?: string | null) {
 }
 
 export default function WorksTasksPage() {
+  const searchParams = useSearchParams();
+  const initialBatchId = searchParams.get('importBatchId') || '';
+  const initialClientId = searchParams.get('clientId') || 'all';
+  const initialStartDate = searchParams.get('startDate') || '';
+  const initialEndDate = searchParams.get('endDate') || '';
+
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
   const canManage = isManagement(currentUser?.role);
@@ -117,18 +124,20 @@ export default function WorksTasksPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
-  const [clientId, setClientId] = useState('all');
+  const [importBatchId, setImportBatchId] = useState(initialBatchId);
+  const [clientId, setClientId] = useState(initialClientId);
   const [assigneeId, setAssigneeId] = useState('all');
   const [workStatus, setWorkStatus] = useState('all');
   const [hideCompleted, setHideCompleted] = useState(false);
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [startDate, setStartDate] = useState(initialStartDate);
+  const [endDate, setEndDate] = useState(initialEndDate);
 
   const queryParams = useMemo(
     () => ({
       page,
       limit: 15,
       ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
+      ...(importBatchId ? { importBatchId } : {}),
       ...(clientId !== 'all' ? { clientId } : {}),
       ...(canManage && assigneeId !== 'all' ? { assigneeId } : {}),
       ...(workStatus !== 'all' ? { workStatus } : {}),
@@ -139,6 +148,7 @@ export default function WorksTasksPage() {
     [
       page,
       debouncedSearch,
+      importBatchId,
       clientId,
       canManage,
       assigneeId,
@@ -282,22 +292,42 @@ export default function WorksTasksPage() {
         </div>
       </div>
 
-      {/* KPI Summary */}
+      {/* Clickable KPI Summary */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {[
-          { label: 'Total Tasks', value: summary.total, tone: 'text-[#1d2d22]' },
-          { label: 'Pending', value: summary.pending, tone: 'text-slate-700' },
-          { label: 'In Progress', value: summary.inProgress, tone: 'text-emerald-700' },
-          { label: 'Completed', value: summary.completed, tone: 'text-[#244530]' },
-          { label: 'Overdue', value: summary.overdue, tone: 'text-rose-700' },
-        ].map((kpi) => (
-          <Card key={kpi.label} className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
-            <CardContent className="p-4">
-              <p className="text-xs font-medium text-[#546359]">{kpi.label}</p>
-              <p className={`mt-1 text-2xl font-bold ${kpi.tone}`}>{kpi.value}</p>
-            </CardContent>
-          </Card>
-        ))}
+          { label: 'Total Tasks', value: summary.total, statusKey: 'all', tone: 'text-[#1d2d22]' },
+          { label: 'Pending', value: summary.pending, statusKey: 'pending', tone: 'text-slate-700' },
+          { label: 'In Progress', value: summary.inProgress, statusKey: 'in_progress', tone: 'text-emerald-700' },
+          { label: 'Completed', value: summary.completed, statusKey: 'approved', tone: 'text-[#244530]' },
+          { label: 'Overdue', value: summary.overdue, statusKey: 'overdue', tone: 'text-rose-700' },
+        ].map((kpi) => {
+          const isActive = workStatus === kpi.statusKey;
+          return (
+            <button
+              key={kpi.label}
+              type="button"
+              onClick={() => {
+                setWorkStatus(kpi.statusKey);
+                setHideCompleted(false);
+                setPage(1);
+              }}
+              className="text-left focus:outline-none"
+            >
+              <Card
+                className={`gap-0 border py-0 transition-all hover:-translate-y-0.5 hover:shadow-sm ${
+                  isActive
+                    ? 'border-[#244530] bg-[#f7f9f3] ring-1 ring-[#244530]/20'
+                    : 'border-[#e1e6dc] bg-[#fefffb]'
+                }`}
+              >
+                <CardContent className="p-4">
+                  <p className="text-xs font-medium text-[#546359]">{kpi.label}</p>
+                  <p className={`mt-1 text-2xl font-bold ${kpi.tone}`}>{kpi.value}</p>
+                </CardContent>
+              </Card>
+            </button>
+          );
+        })}
       </div>
 
       {/* Filters & Table */}

@@ -25,6 +25,7 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
+  FolderKanban,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { UserRole } from '@/types';
@@ -58,6 +59,7 @@ const DEFAULT_NAV_ITEMS: SidebarNavItem[] = [
     roles: ['super_admin', 'agency_admin', 'manager', 'editor_designer', 'team_member'],
     children: [
       { label: 'My Works', href: '/workspace', icon: Briefcase },
+      { label: 'Projects', href: '/works/projects', icon: FolderKanban },
       { label: 'Task', href: '/works/tasks', icon: CheckSquare },
       { label: 'Timesheet', href: '/works/timesheet', icon: Clock },
     ],

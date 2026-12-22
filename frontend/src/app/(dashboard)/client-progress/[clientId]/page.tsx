@@ -29,6 +29,7 @@ import {
   BarChart3,
   CheckCircle2,
   Clock,
+  FolderKanban,
   Radio,
   RefreshCw,
   TrendingUp,
@@ -462,6 +463,25 @@ export default function ClientProgressDetailPage({
         : 0,
   };
 
+  const clientProjectsQuery = useQuery({
+    queryKey: ['client-progress', 'projects', clientId],
+    queryFn: async () => {
+      const res = await workApi.getProjects({ clientId });
+      return (res?.data?.projects || []) as Array<{
+        id: string;
+        code: string;
+        name: string;
+        totalTasks: number;
+        completedTasks: number;
+        inProgressTasks: number;
+        progressPct: number;
+        projectStatus: 'to_start' | 'in_progress' | 'completed';
+      }>;
+    },
+    enabled: Boolean(clientId),
+  });
+  const clientProjects = clientProjectsQuery.data ?? [];
+
   const isLoading = clientQuery.isLoading || monitoringQuery.isLoading;
 
   return (
@@ -494,6 +514,12 @@ export default function ClientProgressDetailPage({
                   className="border-[#d5ded1] bg-[#e7f0e3] text-xs font-semibold text-[#244530]"
                 >
                   {stats.progressPct}% Complete
+                </Badge>
+                <Badge
+                  variant="outline"
+                  className="border-[#e1e6dc] bg-[#f7f9f3] text-xs font-semibold text-[#1d2d22]"
+                >
+                  {clientProjects.length} Projects
                 </Badge>
               </div>
               <p className="mt-0.5 text-sm text-[#546359]">
@@ -554,6 +580,109 @@ export default function ClientProgressDetailPage({
         </div>
       ) : (
         <>
+          {/* Client Projects Summary */}
+          <Card className="border-[#e1e6dc] bg-[#fefffb]">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-[#e1e6dc] py-3.5">
+              <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#1d2d22]">
+                <FolderKanban className="h-4 w-4 text-[#244530]" />
+                Client Projects ({clientProjects.length})
+              </CardTitle>
+              <Link
+                href="/works/projects"
+                className="text-xs font-semibold text-[#244530] hover:underline"
+              >
+                All Projects →
+              </Link>
+            </CardHeader>
+            <CardContent className="p-0">
+              {clientProjects.length === 0 ? (
+                <div className="py-8 text-center text-xs text-[#546359]">
+                  No projects found for this client.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-[#e1e6dc] bg-[#f7f9f3] text-[11px] font-semibold uppercase tracking-wider text-[#546359]">
+                      <tr>
+                        <th className="px-4 py-2.5">Code</th>
+                        <th className="px-4 py-2.5">Project Name</th>
+                        <th className="px-4 py-2.5">Tasks</th>
+                        <th className="px-4 py-2.5">Progress</th>
+                        <th className="px-4 py-2.5">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#eef2ea]">
+                      {clientProjects.map((cp) => (
+                        <tr key={cp.id} className="hover:bg-[#f7f9f3]/70">
+                          <td className="px-4 py-2.5 font-mono text-xs font-semibold text-[#546359]">
+                            {cp.code}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <Link
+                              href={`/works/projects/${encodeURIComponent(cp.id)}`}
+                              className="font-semibold text-[#1d2d22] hover:text-[#244530] hover:underline"
+                            >
+                              {cp.name}
+                            </Link>
+                          </td>
+                          <td className="px-4 py-2.5 text-xs tabular-nums text-[#546359]">
+                            {cp.completedTasks}/{cp.totalTasks} done
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <div className="flex w-28 items-center gap-2">
+                              <div className="h-2 flex-1 overflow-hidden rounded-full bg-rose-100/70">
+                                <div
+                                  className={`h-full rounded-full transition-all ${
+                                    cp.progressPct >= 100
+                                      ? 'bg-emerald-600'
+                                      : cp.progressPct === 0
+                                        ? 'bg-rose-500'
+                                        : 'bg-amber-500'
+                                  }`}
+                                  style={{
+                                    width: `${Math.min(100, Math.max(cp.progressPct === 0 ? 4 : cp.progressPct, 0))}%`,
+                                  }}
+                                />
+                              </div>
+                              <span
+                                className={`text-xs font-semibold tabular-nums ${
+                                  cp.progressPct >= 100
+                                    ? 'text-emerald-700'
+                                    : cp.progressPct === 0
+                                      ? 'text-rose-700'
+                                      : 'text-amber-700'
+                                }`}
+                              >
+                                {cp.progressPct}%
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <Badge
+                              variant="outline"
+                              className={`text-[11px] ${
+                                cp.projectStatus === 'completed'
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                  : cp.projectStatus === 'in_progress'
+                                    ? 'border-amber-200 bg-amber-50 text-amber-800'
+                                    : 'border-rose-200 bg-rose-50 text-rose-700'
+                              }`}
+                            >
+                              {cp.projectStatus === 'completed'
+                                ? 'Completed'
+                                : cp.projectStatus === 'in_progress'
+                                  ? 'Work in progress'
+                                  : 'To start'}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
           {/* Summary KPI Strip */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {[

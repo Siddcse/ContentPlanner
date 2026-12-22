@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   FileText,
+  FolderKanban,
   Radio,
   ShieldCheck,
   Timer,
@@ -19,7 +20,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { reportsApi, workApi } from '@/services/api';
+import { importsApi, reportsApi, workApi } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import type { Client, Post, User, WorkActivity } from '@/types';
 import { getRoleLabel } from '@/utils/permissions';
@@ -150,6 +151,17 @@ export function AdminDashboardView() {
     queryFn: () => reportsApi.getOverview(),
   });
 
+  const batchesQuery = useQuery({
+    queryKey: ['admin-dashboard', 'batches'],
+    queryFn: async () => {
+      const res = await importsApi.getBatches();
+      return (res?.data || []) as Array<{ _id: string; totalPosts?: number }>;
+    },
+    staleTime: 30_000,
+  });
+
+  const batches = Array.isArray(batchesQuery.data) ? batchesQuery.data : [];
+
   const data = monitoringQuery.data?.data;
   const summary = data?.summary ?? {
     total: 0,
@@ -177,6 +189,35 @@ export function AdminDashboardView() {
     () => data?.tasks ?? [],
     [data?.tasks]
   );
+
+  const totalProjects = useMemo(() => {
+    const activeProjectKeys = new Set<string>();
+    for (const t of tasks) {
+      const bId =
+        t.importBatchId && typeof t.importBatchId === 'object'
+          ? (t.importBatchId as { _id?: string })._id
+          : t.importBatchId;
+      if (bId) {
+        activeProjectKeys.add(`batch:${String(bId)}`);
+      } else if (t.scheduledDate || t.createdAt) {
+        const ref = String(t.scheduledDate || t.createdAt).slice(0, 7);
+        const cId =
+          t.clientId && typeof t.clientId === 'object'
+            ? t.clientId._id
+            : String(t.clientId || '');
+        activeProjectKeys.add(`month:${cId}:${ref}`);
+      } else {
+        const cId =
+          t.clientId && typeof t.clientId === 'object'
+            ? t.clientId._id
+            : String(t.clientId || '');
+        activeProjectKeys.add(`client:${cId}`);
+      }
+    }
+    return activeProjectKeys.size;
+  }, [tasks]);
+
+  const totalProjectTasks = summary.total;
   const onlineUserIds = useMemo(
     () => new Set<string>(data?.onlineUserIds ?? []),
     [data?.onlineUserIds]
@@ -326,26 +367,22 @@ export function AdminDashboardView() {
 
       {/* Executive KPI Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Link href="/live-timeline" className="block">
+        <Link href="/works/projects" className="block">
           <Card className="h-full border-[#e1e6dc] bg-[#fefffb] transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md">
             <CardContent className="flex items-center justify-between p-5">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#546359]">
-                  Team &amp; Live Timers
+                  Total Projects
                 </p>
                 <p className="mt-1.5 text-2xl font-bold text-[#1d2d22]">
-                  {onlineCount}
-                  <span className="text-sm font-normal text-[#546359]">
-                    {' '}
-                    / {totalTeamCount} online
-                  </span>
+                  {totalProjects}
                 </p>
                 <p className="mt-1 text-xs font-medium text-emerald-700">
-                  {activeTimerCount} active timer{activeTimerCount === 1 ? '' : 's'} running
+                  {totalProjectTasks} active tasks across projects
                 </p>
               </div>
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                <Timer className="h-5 w-5" />
+                <FolderKanban className="h-5 w-5" />
               </div>
             </CardContent>
           </Card>

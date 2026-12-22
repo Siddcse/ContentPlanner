@@ -210,54 +210,99 @@ export default function WorksTimesheetPage() {
         </Button>
       </div>
 
-      {/* KPI Summary */}
+      {/* Clickable KPI Summary */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
-          <CardContent className="flex items-center justify-between p-4">
-            <div>
-              <p className="text-xs font-medium text-[#546359]">Total Time Logged</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-[#244530]">
-                {formatDurationHMS(summary.totalSeconds)}
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#546359]">
-                {formatElapsedMinutes(summary.totalSeconds)} in selected view
-              </p>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e7f0e3] text-[#244530]">
-              <Clock className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+        <button
+          type="button"
+          onClick={() => {
+            setStatus('stopped');
+            setPage(1);
+          }}
+          className="text-left focus:outline-none"
+        >
+          <Card
+            className={`gap-0 border py-0 transition-all hover:-translate-y-0.5 hover:shadow-sm ${
+              status === 'stopped'
+                ? 'border-[#244530] bg-[#f7f9f3] ring-1 ring-[#244530]/20'
+                : 'border-[#e1e6dc] bg-[#fefffb]'
+            }`}
+          >
+            <CardContent className="flex items-center justify-between p-4">
+              <div>
+                <p className="text-xs font-medium text-[#546359]">Total Time Logged</p>
+                <p className="mt-1 font-mono text-2xl font-bold text-[#244530]">
+                  {formatDurationHMS(summary.totalSeconds)}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#546359]">
+                  {formatElapsedMinutes(summary.totalSeconds)} in selected view
+                </p>
+              </div>
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e7f0e3] text-[#244530]">
+                <Clock className="h-5 w-5" />
+              </div>
+            </CardContent>
+          </Card>
+        </button>
 
-        <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
-          <CardContent className="flex items-center justify-between p-4">
-            <div>
-              <p className="text-xs font-medium text-[#546359]">Active Timers</p>
-              <p className="mt-1 text-2xl font-bold text-emerald-700">
-                {summary.activeCount}
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#546359]">Currently running</p>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-              <Timer className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+        <button
+          type="button"
+          onClick={() => {
+            setStatus('active');
+            setPage(1);
+          }}
+          className="text-left focus:outline-none"
+        >
+          <Card
+            className={`gap-0 border py-0 transition-all hover:-translate-y-0.5 hover:shadow-sm ${
+              status === 'active'
+                ? 'border-[#244530] bg-[#f7f9f3] ring-1 ring-[#244530]/20'
+                : 'border-[#e1e6dc] bg-[#fefffb]'
+            }`}
+          >
+            <CardContent className="flex items-center justify-between p-4">
+              <div>
+                <p className="text-xs font-medium text-[#546359]">Active Timers</p>
+                <p className="mt-1 text-2xl font-bold text-emerald-700">
+                  {summary.activeCount}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#546359]">Currently running</p>
+              </div>
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                <Timer className="h-5 w-5" />
+              </div>
+            </CardContent>
+          </Card>
+        </button>
 
-        <Card className="gap-0 border-[#e1e6dc] bg-[#fefffb] py-0">
-          <CardContent className="flex items-center justify-between p-4">
-            <div>
-              <p className="text-xs font-medium text-[#546359]">Total Sessions</p>
-              <p className="mt-1 text-2xl font-bold text-[#1d2d22]">
-                {summary.totalSessions}
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#546359]">Recorded work logs</p>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#f7f9f3] text-[#244530]">
-              <Clock className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+        <button
+          type="button"
+          onClick={() => {
+            setStatus('all');
+            setPage(1);
+          }}
+          className="text-left focus:outline-none"
+        >
+          <Card
+            className={`gap-0 border py-0 transition-all hover:-translate-y-0.5 hover:shadow-sm ${
+              status === 'all'
+                ? 'border-[#244530] bg-[#f7f9f3] ring-1 ring-[#244530]/20'
+                : 'border-[#e1e6dc] bg-[#fefffb]'
+            }`}
+          >
+            <CardContent className="flex items-center justify-between p-4">
+              <div>
+                <p className="text-xs font-medium text-[#546359]">Total Sessions</p>
+                <p className="mt-1 text-2xl font-bold text-[#1d2d22]">
+                  {summary.totalSessions}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#546359]">Recorded work logs</p>
+              </div>
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#f7f9f3] text-[#244530]">
+                <Clock className="h-5 w-5" />
+              </div>
+            </CardContent>
+          </Card>
+        </button>
       </div>
 
       {/* Filters & Table */}

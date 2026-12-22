@@ -534,6 +534,24 @@ export const workApi = {
     const res = await api.get('/work/timesheet', { params });
     return res.data;
   },
+  getProjects: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/work/projects', { params });
+    return res.data;
+  },
+  getProjectReport: async (projectId: string) => {
+    const res = await api.get(`/work/projects/${encodeURIComponent(projectId)}`);
+    return res.data;
+  },
+  deleteProject: async (payload: {
+    importBatchId?: string | null;
+    clientId?: string;
+    startDate?: string | null;
+    endDate?: string | null;
+    permanent?: boolean;
+  }) => {
+    const res = await api.post('/work/projects/delete', payload);
+    return res.data;
+  },
   getMonitoring: async (params?: Record<string, unknown>) => {
     const res = await api.get('/work/monitoring', { params });
     return res.data;
