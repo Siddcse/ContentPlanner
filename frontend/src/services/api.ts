@@ -475,6 +475,12 @@ export const importsApi = {
     const res = await api.get('/imports/batches', { params });
     return res.data;
   },
+  downloadTemplate: async (format: 'excel' | 'word' | 'pdf') => {
+    const res = await api.get(`/imports/templates/${format}`, {
+      responseType: 'blob',
+    });
+    return res.data as Blob;
+  },
   getProfiles: async () => {
     const res = await api.get('/imports/profiles');
     return res.data;

@@ -2,13 +2,32 @@
 
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  addMonths,
+  eachDayOfInterval,
+  endOfMonth,
+  endOfWeek,
+  format,
+  isSameMonth,
+  isToday,
+  parseISO,
+  startOfMonth,
+  startOfWeek,
+  subMonths,
+} from 'date-fns';
 import toast from 'react-hot-toast';
 import {
   AlertTriangle,
+  CalendarDays,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   FileCode2,
+  FileSpreadsheet,
+  FileText,
   Globe,
   Layers,
+  List as ListIcon,
   Loader2,
   SlidersHorizontal,
   Sparkles,
@@ -80,6 +99,14 @@ const MAPPING_TARGET_OPTIONS = [
   { value: 'unmapped', label: 'Keep as Unmapped Note' },
 ];
 
+const WEEK_ROW_CARD_STYLES = [
+  'border-[#e2d4ec] bg-[#f2eaf6] hover:bg-[#eadcf1]',
+  'border-[#d0dff2] bg-[#e6eef8] hover:bg-[#dce7f5]',
+  'border-[#d3dcd5] bg-[#e7ece8] hover:bg-[#dce4de]',
+  'border-[#eed4d2] bg-[#f8eae9] hover:bg-[#f4dedc]',
+  'border-[#f2deb8] bg-[#fcf0d8] hover:bg-[#fae7c2]',
+];
+
 const STRATEGY_LABELS: Record<string, string> = {
   static_table: 'Strategy 1: Static Table (Cheerio)',
   static_cards: 'Strategy 1: Static Cards / Grid (Cheerio)',
@@ -147,11 +174,54 @@ export function ImportHtmlDialog({
     [clientsQuery.data]
   );
 
+  const [downloadingFormat, setDownloadingFormat] = useState<'excel' | 'word' | 'pdf' | null>(null);
+  const [previewMode, setPreviewMode] = useState<'list' | 'calendar'>('calendar');
+  const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date());
+  const [reviewedIds, setReviewedIds] = useState<Set<string>>(() => new Set());
+  const [activeCalendarPostId, setActiveCalendarPostId] = useState<string | null>(null);
+
+  const handleDownloadTemplate = async (format: 'excel' | 'word' | 'pdf') => {
+    try {
+      setDownloadingFormat(format);
+      const blob = await importsApi.downloadTemplate(format);
+      const ext = format === 'excel' ? 'xlsx' : format === 'word' ? 'docx' : 'pdf';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `socialflow-calendar-template.${ext}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast.error(extractErrorMessage(err, `Failed to download ${format} template`));
+    } finally {
+      setDownloadingFormat(null);
+    }
+  };
+
+  const updateEditablePost = (
+    tempId: string,
+    patch: Partial<ParsedImportPost>
+  ) => {
+    setEditablePosts((prev) =>
+      prev.map((p) => (p.tempId === tempId ? { ...p, ...patch } : p))
+    );
+  };
+
   const applyPreviewSuccess = (data: ParsedImportPreview) => {
     setFetchError(null);
     setPreview(data);
     setEditablePlan(data.plan);
     setEditablePosts(data.posts);
+    setReviewedIds(new Set());
+    setActiveCalendarPostId(null);
+    const firstDated = (data.posts || []).find((p) => p.scheduledDate)?.scheduledDate;
+    if (firstDated) {
+      try {
+        setCalendarMonth(parseISO(firstDated));
+      } catch {
+        // keep current month
+      }
+    }
     setFieldMappings(data.fieldMappings || {});
     setShowMappingPanel((data.unrecognizedKeys?.length ?? 0) > 0);
     setProfileName(
@@ -496,31 +566,95 @@ export function ImportHtmlDialog({
             </div>
 
             {importMode === 'file' ? (
-              <div className="space-y-2">
-                <Label>HTML Content Calendar File (.html / .htm)</Label>
-                <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#e1e6dc] bg-[#f7f9f3] p-8 text-center transition hover:border-[#244530] hover:bg-[#e7f0e3]">
-                  <Upload className="h-8 w-8 text-[#244530]" />
-                  <span className="mt-2 text-sm font-medium text-[#1d2d22]">
-                    {selectedFile ? selectedFile.name : 'Click to choose an HTML file'}
-                  </span>
-                  <span className="mt-1 text-xs text-[#546359]">
-                    Works with any table, card, or JS data HTML file (max 10MB). Uploaded scripts are never executed.
-                  </span>
-                  <input
-                    type="file"
-                    accept=".html,.htm,text/html"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0] || null;
-                      if (file && file.size > 10 * 1024 * 1024) {
-                        toast.error('HTML file must be 10MB or smaller');
-                        e.target.value = '';
-                        return;
-                      }
-                      setSelectedFile(file);
-                    }}
-                  />
-                </label>
+              <div className="space-y-3">
+                {/* Ready-made templates: no AI needed */}
+                <div className="flex flex-col gap-3 rounded-xl border border-[#e1e6dc] bg-[#fefffb] p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-[#1d2d22]">
+                      <FileText className="h-4 w-4 shrink-0 text-[#244530]" />
+                      <span>Ready-made templates: no AI needed</span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-[#546359]">
+                      Download one, put each post&apos;s content in its fields, and upload it here. It imports instantly, word for word.
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={downloadingFormat !== null}
+                      onClick={() => handleDownloadTemplate('excel')}
+                      className="h-8 gap-1.5 border-[#e1e6dc] bg-[#fefffb] px-3 text-xs font-medium text-[#1d2d22] hover:bg-[#e7f0e3]"
+                    >
+                      {downloadingFormat === 'excel' ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700" />
+                      )}
+                      Excel
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={downloadingFormat !== null}
+                      onClick={() => handleDownloadTemplate('word')}
+                      className="h-8 gap-1.5 border-[#e1e6dc] bg-[#fefffb] px-3 text-xs font-medium text-[#1d2d22] hover:bg-[#e7f0e3]"
+                    >
+                      {downloadingFormat === 'word' ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <FileText className="h-3.5 w-3.5 text-blue-700" />
+                      )}
+                      Word
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={downloadingFormat !== null}
+                      onClick={() => handleDownloadTemplate('pdf')}
+                      className="h-8 gap-1.5 border-[#e1e6dc] bg-[#fefffb] px-3 text-xs font-medium text-[#1d2d22] hover:bg-[#e7f0e3]"
+                    >
+                      {downloadingFormat === 'pdf' ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <FileText className="h-3.5 w-3.5 text-rose-700" />
+                      )}
+                      PDF
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Content Calendar File (.xlsx, .docx, .pdf, .html)</Label>
+                  <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#e1e6dc] bg-[#f7f9f3] p-8 text-center transition hover:border-[#244530] hover:bg-[#e7f0e3]">
+                    <Upload className="h-8 w-8 text-[#244530]" />
+                    <span className="mt-2 text-sm font-medium text-[#1d2d22]">
+                      {selectedFile
+                        ? selectedFile.name
+                        : 'Click to choose an Excel, Word, PDF, or HTML file'}
+                    </span>
+                    <span className="mt-1 text-xs text-[#546359]">
+                      Ready-made Excel, Word, PDF templates import instantly without AI. HTML tables/cards/JS also supported (max 10MB).
+                    </span>
+                    <input
+                      type="file"
+                      accept=".html,.htm,.xlsx,.xls,.csv,.docx,.pdf,text/html,text/csv,application/pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] || null;
+                        if (file && file.size > 10 * 1024 * 1024) {
+                          toast.error('File must be 10MB or smaller');
+                          e.target.value = '';
+                          return;
+                        }
+                        setSelectedFile(file);
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
             ) : (
               <div className="space-y-3 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] p-4">
@@ -629,6 +763,32 @@ export function ImportHtmlDialog({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode('calendar')}
+                    className={`inline-flex h-6 items-center gap-1 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                      previewMode === 'calendar'
+                        ? 'bg-[#ddf78c] font-semibold text-[#1d2d22]'
+                        : 'text-[#546359] hover:text-[#1d2d22]'
+                    }`}
+                  >
+                    <CalendarDays className="h-3.5 w-3.5" />
+                    Calendar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode('list')}
+                    className={`inline-flex h-6 items-center gap-1 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                      previewMode === 'list'
+                        ? 'bg-[#ddf78c] font-semibold text-[#1d2d22]'
+                        : 'text-[#546359] hover:text-[#1d2d22]'
+                    }`}
+                  >
+                    <ListIcon className="h-3.5 w-3.5" />
+                    List
+                  </button>
+                </div>
                 {((importMode === 'file' && selectedFile) ||
                   (importMode === 'url' && sourceUrlInput.trim())) &&
                   preview.strategy !== 'ai_fallback' && (
@@ -986,16 +1146,44 @@ export function ImportHtmlDialog({
                 <h3 className="text-sm font-semibold text-slate-800">
                   Post-wise Preview ({editablePosts.length})
                 </h3>
-                <div className="flex items-center gap-3">
-                  <Button
-                    type="button"
-                    variant={groupByDate ? 'secondary' : 'outline'}
-                    size="sm"
-                    onClick={() => setGroupByDate((v) => !v)}
-                    className="h-7 text-xs"
-                  >
-                    {groupByDate ? 'Flat List View' : 'Group by Date'}
-                  </Button>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="inline-flex items-center rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewMode('list')}
+                      className={`inline-flex h-6 items-center gap-1 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                        previewMode === 'list'
+                          ? 'bg-[#fefffb] text-[#1d2d22] shadow-xs'
+                          : 'text-[#546359] hover:text-[#1d2d22]'
+                      }`}
+                    >
+                      <ListIcon className="h-3.5 w-3.5" />
+                      List
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewMode('calendar')}
+                      className={`inline-flex h-6 items-center gap-1 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                        previewMode === 'calendar'
+                          ? 'bg-[#fefffb] text-[#1d2d22] shadow-xs'
+                          : 'text-[#546359] hover:text-[#1d2d22]'
+                      }`}
+                    >
+                      <CalendarDays className="h-3.5 w-3.5" />
+                      Calendar
+                    </button>
+                  </div>
+                  {previewMode === 'list' && (
+                    <Button
+                      type="button"
+                      variant={groupByDate ? 'secondary' : 'outline'}
+                      size="sm"
+                      onClick={() => setGroupByDate((v) => !v)}
+                      className="h-7 text-xs"
+                    >
+                      {groupByDate ? 'Flat List View' : 'Group by Date'}
+                    </Button>
+                  )}
                   <span className="text-xs text-[#546359]">
                     Posts will be saved as Planned (never auto-published)
                   </span>
@@ -1017,6 +1205,206 @@ export function ImportHtmlDialog({
                 </div>
               )}
 
+              {previewMode === 'calendar' ? (
+                (() => {
+                  const monthStart = startOfMonth(calendarMonth);
+                  const monthEnd = endOfMonth(calendarMonth);
+                  const gridStart = startOfWeek(monthStart, { weekStartsOn: 0 });
+                  const gridEnd = endOfWeek(monthEnd, { weekStartsOn: 0 });
+                  const days = eachDayOfInterval({ start: gridStart, end: gridEnd });
+                  const postsByDay = new Map<string, ParsedImportPost[]>();
+                  const unscheduled: ParsedImportPost[] = [];
+
+                  for (const p of editablePosts) {
+                    const key = (p.scheduledDate || '').slice(0, 10);
+                    if (/^\d{4}-\d{2}-\d{2}$/.test(key)) {
+                      if (!postsByDay.has(key)) postsByDay.set(key, []);
+                      postsByDay.get(key)!.push(p);
+                    } else {
+                      unscheduled.push(p);
+                    }
+                  }
+
+                  const unreviewedCount = editablePosts.filter(
+                    (p) => !reviewedIds.has(p.tempId)
+                  ).length;
+
+                  return (
+                    <div className="space-y-3 rounded-xl border border-[#e1e6dc] bg-[#fefffb] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-sm"
+                            onClick={() => setCalendarMonth((m) => subMonths(m, 1))}
+                            className="h-7 w-7 border-[#e1e6dc]"
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                          </Button>
+                          <span className="text-sm font-semibold text-[#1d2d22]">
+                            {format(calendarMonth, 'MMMM yyyy')}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-sm"
+                            onClick={() => setCalendarMonth((m) => addMonths(m, 1))}
+                            className="h-7 w-7 border-[#e1e6dc]"
+                          >
+                            <ChevronRight className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs text-[#546359]">
+                            {editablePosts.length - unscheduled.length} dated posts
+                          </span>
+                          {unreviewedCount > 0 ? (
+                            <>
+                              <Badge
+                                variant="outline"
+                                className="gap-1 border-amber-200 bg-amber-50 text-[11px] font-medium text-amber-800"
+                              >
+                                <AlertTriangle className="h-3 w-3 text-amber-600" />
+                                {unreviewedCount} Unread
+                              </Badge>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                  setReviewedIds(new Set(editablePosts.map((p) => p.tempId)))
+                                }
+                                className="h-7 gap-1 border-[#c8dec0] bg-[#e7f0e3] px-2.5 text-xs font-medium text-[#244530] hover:bg-[#d8e8d2]"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                Mark All Read
+                              </Button>
+                            </>
+                          ) : (
+                            <Badge
+                              variant="outline"
+                              className="gap-1 border-[#c8dec0] bg-[#e7f0e3] text-[11px] font-medium text-[#244530]"
+                            >
+                              <CheckCircle2 className="h-3 w-3" />
+                              All Read
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-7 gap-px overflow-hidden rounded-lg border border-[#e1e6dc] bg-[#e1e6dc]">
+                        {['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map((d) => (
+                          <div
+                            key={d}
+                            className="bg-[#f7f9f3] py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-[#546359]"
+                          >
+                            {d}
+                          </div>
+                        ))}
+                        {days.map((day, dayIdx) => {
+                          const key = format(day, 'yyyy-MM-dd');
+                          const dayPosts = postsByDay.get(key) || [];
+                          const inMonth = isSameMonth(day, calendarMonth);
+                          const todayFlag = isToday(day);
+                          const weekIdx = Math.floor(dayIdx / 7);
+                          const weekCardClass =
+                            WEEK_ROW_CARD_STYLES[weekIdx % WEEK_ROW_CARD_STYLES.length];
+                          return (
+                            <div
+                              key={key}
+                              className={`min-h-[108px] bg-[#fefffb] p-2 transition-colors ${
+                                !inMonth ? 'bg-[#f7f8f4]/70 opacity-60' : ''
+                              } ${todayFlag ? 'bg-[#f8fce8]' : ''}`}
+                            >
+                              <div className="mb-1.5 flex items-center justify-between gap-1">
+                                {dayPosts.length > 1 ? (
+                                  <span className="rounded border border-[#e1e6dc] bg-[#f7f9f3] px-1.5 py-0.5 text-[10px] font-medium text-[#546359]">
+                                    {dayPosts.length} tasks
+                                  </span>
+                                ) : (
+                                  <span />
+                                )}
+                                <span
+                                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
+                                    todayFlag
+                                      ? 'bg-[#ddf78c] text-[#1d2d22]'
+                                      : 'text-[#1d2d22]'
+                                  }`}
+                                >
+                                  {format(day, 'd')}
+                                </span>
+                              </div>
+                              <div className="space-y-1.5">
+                                {dayPosts.map((dp) => {
+                                  const isReviewed = reviewedIds.has(dp.tempId);
+                                  return (
+                                    <button
+                                      key={dp.tempId}
+                                      type="button"
+                                      onClick={() => setActiveCalendarPostId(dp.tempId)}
+                                      title="Click to inspect & mark as read"
+                                      className={`w-full rounded-lg border px-2 py-1.5 text-left transition-all ${weekCardClass}`}
+                                    >
+                                      <div className="flex items-center justify-between gap-1">
+                                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#546359]">
+                                          <span
+                                            className={`h-1.5 w-1.5 rounded-full ${
+                                              isReviewed ? 'bg-emerald-500' : 'bg-indigo-500'
+                                            }`}
+                                          />
+                                          <span className="truncate">
+                                            {dp.postType}
+                                            {dp.platforms?.[0] ? ` • ${dp.platforms[0]}` : ''}
+                                          </span>
+                                        </span>
+                                        {!isReviewed ? (
+                                          <span
+                                            title="Unread — click to review"
+                                            className="inline-flex shrink-0 items-center text-amber-600"
+                                          >
+                                            <AlertTriangle className="h-3.5 w-3.5" />
+                                          </span>
+                                        ) : (
+                                          <span
+                                            title="Reviewed"
+                                            className="inline-flex shrink-0 items-center text-emerald-700"
+                                          >
+                                            <CheckCircle2 className="h-3.5 w-3.5" />
+                                          </span>
+                                        )}
+                                      </div>
+                                      <p className="mt-0.5 line-clamp-2 text-[11px] font-semibold leading-snug text-[#1d2d22]">
+                                        {dp.title}
+                                      </p>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {unscheduled.length > 0 && (
+                        <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-2.5 text-xs text-amber-900">
+                          <span className="font-semibold">Unscheduled ({unscheduled.length}): </span>
+                          {unscheduled.map((u) => (
+                            <button
+                              key={u.tempId}
+                              type="button"
+                              onClick={() => setActiveCalendarPostId(u.tempId)}
+                              className="mr-2 underline hover:text-amber-950"
+                            >
+                              {u.title}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()
+              ) : (
               <div className="space-y-3">
                 {(groupByDate
                   ? [...editablePosts].sort((a, b) =>
@@ -1301,6 +1689,7 @@ export function ImportHtmlDialog({
                   </Card>
                 ))}
               </div>
+              )}
             </div>
 
             <DialogFooter className="gap-2 pt-2">
@@ -1334,6 +1723,192 @@ export function ImportHtmlDialog({
           </div>
         )}
       </DialogContent>
+
+      {/* Nested Post Detail & Mark-as-Read Modal for Calendar */}
+      {(() => {
+        const activePost = activeCalendarPostId
+          ? editablePosts.find((p) => p.tempId === activeCalendarPostId) || null
+          : null;
+        if (!activePost) return null;
+        const isReviewed = reviewedIds.has(activePost.tempId);
+
+        return (
+          <Dialog
+            open={Boolean(activePost)}
+            onOpenChange={(isOpen) => {
+              if (!isOpen) setActiveCalendarPostId(null);
+            }}
+          >
+            <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto border-[#e1e6dc] bg-[#fefffb]">
+              <DialogHeader>
+                <div className="flex flex-wrap items-center gap-2">
+                  {!isReviewed ? (
+                    <Badge
+                      variant="outline"
+                      className="gap-1 border-amber-200 bg-amber-50 text-xs text-amber-800"
+                    >
+                      <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                      Unread / Needs Review
+                    </Badge>
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className="gap-1 border-[#c8dec0] bg-[#e7f0e3] text-xs text-[#244530]"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Reviewed
+                    </Badge>
+                  )}
+                  <Badge variant="outline" className="border-[#e1e6dc] bg-[#f7f9f3] text-xs">
+                    {activePost.scheduledDate || 'Unscheduled'}
+                  </Badge>
+                </div>
+                <DialogTitle className="pt-1 text-lg font-bold text-[#1d2d22]">
+                  {activePost.title || 'Untitled Post'}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[#546359]">
+                  Review or edit extracted details, then mark as read to clear the warning icon.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4 py-1">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs text-[#546359]">Title</Label>
+                    <Input
+                      value={activePost.title}
+                      onChange={(e) =>
+                        updateEditablePost(activePost.tempId, { title: e.target.value })
+                      }
+                      className="h-8 border-[#e1e6dc] text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-[#546359]">Scheduled Date</Label>
+                    <Input
+                      type="date"
+                      value={(activePost.scheduledDate || '').slice(0, 10)}
+                      onChange={(e) =>
+                        updateEditablePost(activePost.tempId, {
+                          scheduledDate: e.target.value,
+                        })
+                      }
+                      className="h-8 border-[#e1e6dc] text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs text-[#546359]">Post Type</Label>
+                    <select
+                      value={activePost.postType}
+                      onChange={(e) =>
+                        updateEditablePost(activePost.tempId, {
+                          postType: e.target.value as PostType,
+                        })
+                      }
+                      className="h-8 w-full rounded-md border border-[#e1e6dc] bg-[#fefffb] px-2 text-xs text-[#1d2d22]"
+                    >
+                      {POST_TYPES.map((t) => (
+                        <option key={t.value} value={t.value}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-[#546359]">Content Pillar</Label>
+                    <Input
+                      value={activePost.contentPillar || ''}
+                      onChange={(e) =>
+                        updateEditablePost(activePost.tempId, {
+                          contentPillar: e.target.value,
+                        })
+                      }
+                      className="h-8 border-[#e1e6dc] text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs text-[#546359]">Caption</Label>
+                  <Textarea
+                    rows={3}
+                    value={activePost.caption || ''}
+                    onChange={(e) =>
+                      updateEditablePost(activePost.tempId, { caption: e.target.value })
+                    }
+                    className="border-[#e1e6dc] text-sm"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs text-[#546359]">Description / Visual Brief</Label>
+                  <Textarea
+                    rows={2}
+                    value={activePost.description || ''}
+                    onChange={(e) =>
+                      updateEditablePost(activePost.tempId, {
+                        description: e.target.value,
+                      })
+                    }
+                    className="border-[#e1e6dc] text-sm"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs text-[#546359]">CTA</Label>
+                    <Input
+                      value={activePost.cta || ''}
+                      onChange={(e) =>
+                        updateEditablePost(activePost.tempId, { cta: e.target.value })
+                      }
+                      className="h-8 border-[#e1e6dc] text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-[#546359]">Notes</Label>
+                    <Input
+                      value={activePost.notes || ''}
+                      onChange={(e) =>
+                        updateEditablePost(activePost.tempId, { notes: e.target.value })
+                      }
+                      className="h-8 border-[#e1e6dc] text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <DialogFooter className="gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setActiveCalendarPostId(null)}
+                >
+                  Close
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setReviewedIds((prev) => {
+                      const next = new Set(prev);
+                      next.add(activePost.tempId);
+                      return next;
+                    });
+                    setActiveCalendarPostId(null);
+                  }}
+                  className="gap-1.5 bg-[#ddf78c] font-semibold text-[#1d2d22] hover:bg-[#d2f074]"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  {isReviewed ? 'Reviewed ✓' : 'Mark as Read'}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        );
+      })()}
     </Dialog>
   );
 }
