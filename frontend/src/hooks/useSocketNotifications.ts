@@ -31,8 +31,13 @@ export function useSocketNotifications() {
     }
 
     const baseUrl = getSocketBaseUrl();
+    const token =
+      typeof window !== 'undefined'
+        ? window.localStorage.getItem('socialflow_token')
+        : null;
     const socket: Socket = io(baseUrl, {
       withCredentials: true,
+      ...(token ? { auth: { token } } : {}),
       transports: ['websocket', 'polling'],
     });
 
