@@ -435,21 +435,6 @@ export function EmployeeProfileView({
                             {countryFlag}
                           </span>
                         )}
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            'px-2 py-0 text-[11px] font-medium',
-                            statusInfo.badgeClass
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              'mr-1.5 h-1.5 w-1.5 rounded-full',
-                              statusInfo.dotClass
-                            )}
-                          />
-                          {statusInfo.label}
-                        </Badge>
                       </div>
 
                       <p className="text-xs font-medium text-[#546359] sm:text-sm">
