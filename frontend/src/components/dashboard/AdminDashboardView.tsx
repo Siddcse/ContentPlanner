@@ -344,24 +344,6 @@ export function AdminDashboardView() {
               Live Timeline
             </Button>
           </Link>
-          <Link href="/monitoring">
-            <Button size="sm" variant="outline" className="gap-1.5">
-              <ClipboardCheck className="h-3.5 w-3.5" />
-              Work Monitoring
-            </Button>
-          </Link>
-          <Link href="/clients">
-            <Button size="sm" variant="outline" className="gap-1.5">
-              <Building2 className="h-3.5 w-3.5" />
-              Clients
-            </Button>
-          </Link>
-          <Link href="/team">
-            <Button size="sm" variant="outline" className="gap-1.5">
-              <UserPlus className="h-3.5 w-3.5" />
-              Team
-            </Button>
-          </Link>
         </div>
       </div>
 
