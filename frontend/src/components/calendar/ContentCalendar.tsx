@@ -2040,6 +2040,26 @@ export function ContentCalendar({ isClientPortal = false }: ContentCalendarProps
                                   </span>
                                 </p>
                               )}
+                              {(() => {
+                                const assigner =
+                                  post.assignedBy && typeof post.assignedBy === 'object'
+                                    ? post.assignedBy
+                                    : post.createdBy && typeof post.createdBy === 'object'
+                                      ? post.createdBy
+                                      : null;
+                                if (!assigner?.name) return null;
+                                return (
+                                  <p className="flex items-center gap-1.5">
+                                    <UserCheck className="h-3.5 w-3.5 shrink-0 text-[#546359]" />
+                                    <span>
+                                      Assigned by:{' '}
+                                      <strong className="font-semibold text-[#1d2d22]">
+                                        {assigner.name}
+                                      </strong>
+                                    </span>
+                                  </p>
+                                );
+                              })()}
                               <p className="flex items-center gap-1.5 tabular-nums">
                                 <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-[#244530]" />
                                 <span>

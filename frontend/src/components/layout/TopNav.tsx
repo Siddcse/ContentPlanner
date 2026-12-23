@@ -50,6 +50,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   posts: 'Content Plans',
   team: 'Team',
   profile: 'My Profile',
+  edit: 'Edit Workspace',
   reports: 'Reports & Analytics',
   settings: 'Settings',
   new: 'New Content Plan',

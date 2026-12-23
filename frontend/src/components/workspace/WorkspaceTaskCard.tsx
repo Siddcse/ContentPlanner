@@ -44,9 +44,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-export type WorkspaceTaskItem = Omit<Post, 'clientId' | 'assignedTo' | 'importBatchId'> & {
+export type WorkspaceTaskItem = Omit<Post, 'clientId' | 'assignedTo' | 'importBatchId' | 'assignedBy' | 'createdBy'> & {
   clientId?: Pick<Client, '_id' | 'name' | 'companyName' | 'logo'>;
   assignedTo?: Pick<User, '_id' | 'name' | 'email' | 'profession' | 'role'>;
+  assignedBy?: Pick<User, '_id' | 'name' | 'email'> | string | null;
+  createdBy?: Pick<User, '_id' | 'name' | 'email'> | string | null;
   importBatchId?: Pick<
     ContentImportBatch,
     '_id' | 'campaignName' | 'dateRange' | 'brandName' | 'fileName' | 'totalPosts'
@@ -729,6 +731,14 @@ export function WorkspaceTaskCard({
                   <span className="text-[11px] font-medium text-slate-400">Content Plan</span>
                   <p className="mt-0.5 truncate font-semibold text-slate-800">
                     {task.importBatchId?.campaignName || '—'}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[11px] font-medium text-slate-400">Assigned By</span>
+                  <p className="mt-0.5 truncate font-semibold text-slate-800">
+                    {(task.assignedBy && typeof task.assignedBy === 'object' ? task.assignedBy.name : null) ||
+                      (task.createdBy && typeof task.createdBy === 'object' ? task.createdBy.name : null) ||
+                      '—'}
                   </p>
                 </div>
               </div>

@@ -295,6 +295,16 @@ export default function PostDetailPage() {
                     </p>
                   </div>
                 </div>
+
+                <div className="flex items-start gap-3">
+                  <UserIcon className="mt-0.5 h-4 w-4 text-slate-400" />
+                  <div>
+                    <p className="text-xs font-medium text-[#546359]">Assigned By</p>
+                    <p className="font-medium text-[#1d2d22]">
+                      {getUserName(post.assignedBy || post.createdBy)}
+                    </p>
+                  </div>
+                </div>
               </CardContent>
             </Card>
 

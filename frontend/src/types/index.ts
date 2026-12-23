@@ -178,8 +178,10 @@ export interface Post {
   _id: string;
   agencyId: string;
   clientId: string;
-  createdBy: string;
+  createdBy: string | Pick<User, '_id' | 'name' | 'email'>;
   assignedTo?: string;
+  assignedBy?: string | Pick<User, '_id' | 'name' | 'email'> | null;
+  assignedAt?: string | null;
   title: string;
   description?: string;
   category?: string;

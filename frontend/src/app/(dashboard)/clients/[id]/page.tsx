@@ -416,14 +416,15 @@ export default function ClientWorkspacePage({
               )}
               {isAdmin && (
                 <>
-                  <Button
-                    variant="outline"
-                    onClick={() => setEditOpen(true)}
-                    className="h-9 gap-1.5 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-[#1d2d22] hover:bg-[#f7f9f3]"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                    Edit Client
-                  </Button>
+                  <Link href={`/clients/${client.publicId || client._id}/edit`}>
+                    <Button
+                      variant="outline"
+                      className="h-9 gap-1.5 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-[#1d2d22] hover:bg-[#f7f9f3]"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit Client
+                    </Button>
+                  </Link>
                   <Button
                     variant="outline"
                     onClick={() => setInviteOpen(true)}

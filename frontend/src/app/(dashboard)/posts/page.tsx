@@ -1431,6 +1431,24 @@ export default function PostsPage() {
                                         : 'Unassigned'}
                                     </span>
                                   </div>
+                                  {(() => {
+                                    const assigner =
+                                      post.assignedBy && typeof post.assignedBy === 'object'
+                                        ? post.assignedBy
+                                        : post.createdBy && typeof post.createdBy === 'object'
+                                          ? post.createdBy
+                                          : null;
+                                    return (
+                                      <div>
+                                        <span className="text-slate-400">
+                                          Assigned By:
+                                        </span>{' '}
+                                        <span className="font-semibold text-slate-800">
+                                          {assigner?.name || '—'}
+                                        </span>
+                                      </div>
+                                    );
+                                  })()}
                                   {(post.platforms ?? []).length > 0 && (
                                     <div className="flex flex-wrap items-center gap-1">
                                       <span className="text-slate-400">Platforms:</span>

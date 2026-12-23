@@ -175,13 +175,11 @@ export default function ClientsPage() {
     industryFilter !== 'all';
 
   const handleOpenCreate = () => {
-    setEditingClient(null);
-    setFormOpen(true);
+    router.push('/clients/new');
   };
 
   const handleOpenEdit = (client: ClientWithPopulatedMembers) => {
-    setEditingClient(client);
-    setFormOpen(true);
+    router.push(`/clients/${client.publicId || client._id}/edit`);
   };
 
   const handleOpenInvite = (client: ClientWithPopulatedMembers) => {
