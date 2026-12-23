@@ -44,6 +44,7 @@ export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
 export interface User {
   _id: string;
   publicId?: string;
+  employeeNumber?: number | null;
   name: string;
   email: string;
   role: UserRole;
@@ -72,8 +73,41 @@ export interface User {
   lastWorkActivityAt?: string | null;
   assignedWork?: string;
   assignedWorkAt?: string;
+  lastLogin?: string;
+  dateOfBirth?: string | null;
+  joiningDate?: string | null;
+  reportingTo?:
+    | Pick<User, '_id' | 'publicId' | 'name' | 'email' | 'avatar' | 'profession' | 'department' | 'role'>
+    | string
+    | null;
   status: UserStatus;
   createdAt: string;
+}
+
+export interface EmployeeTaskSummary {
+  total: number;
+  openTasks: number;
+  pending: number;
+  inProgress: number;
+  submitted: number;
+  approved: number;
+  changesRequested: number;
+  rejected: number;
+  overdue: number;
+}
+
+export interface EmployeeDetail extends User {
+  assignedClients?: Array<Pick<Client, '_id' | 'publicId' | 'name' | 'companyName' | 'logo' | 'status'>>;
+  reportingTeam?: Array<Pick<User, '_id' | 'publicId' | 'name' | 'email' | 'avatar' | 'profession' | 'department' | 'role'>>;
+  taskSummary?: EmployeeTaskSummary;
+  workSessions?: Array<{
+    _id?: string;
+    startedAt: string;
+    endedAt?: string | null;
+    durationSeconds?: number;
+    status?: 'active' | 'paused' | 'stopped';
+    currentWork?: string;
+  }>;
 }
 
 export interface Agency {

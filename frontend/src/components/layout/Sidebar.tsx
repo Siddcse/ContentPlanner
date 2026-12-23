@@ -117,7 +117,7 @@ const DEFAULT_NAV_ITEMS: SidebarNavItem[] = [
     label: 'Team',
     href: '/team',
     icon: UserPlus,
-    roles: ['super_admin', 'agency_admin'],
+    roles: ['super_admin', 'agency_admin', 'manager'],
   },
   { label: 'Settings', href: '/settings', icon: Settings },
 ];

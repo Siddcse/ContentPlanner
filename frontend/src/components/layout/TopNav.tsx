@@ -49,6 +49,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   calendar: 'Content Calendar',
   posts: 'Content Plans',
   team: 'Team',
+  profile: 'My Profile',
   reports: 'Reports & Analytics',
   settings: 'Settings',
   new: 'New Content Plan',
@@ -461,7 +462,13 @@ export function TopNav({
             <DropdownMenuSeparator className="my-1 bg-slate-100" />
 
             <DropdownMenuItem
-              onClick={() => router.push(settingsHref)}
+              onClick={() => {
+                if (user && user.role !== 'client') {
+                  router.push('/profile');
+                } else {
+                  router.push(settingsHref);
+                }
+              }}
               className="cursor-pointer rounded-lg px-2.5 py-2 text-sm text-slate-700 focus:bg-slate-100/80"
             >
               <UserIcon className="h-4 w-4 text-[#546359]" />

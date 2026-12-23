@@ -304,6 +304,10 @@ export const teamApi = {
     const res = await api.get('/team');
     return res.data;
   },
+  getMember: async (id: string) => {
+    const res = await api.get(`/team/${id}`);
+    return res.data;
+  },
   updateMember: async (id: string, data: Record<string, unknown>) => {
     const res = await api.patch(`/team/${id}`, data);
     return res.data;
@@ -618,6 +622,6 @@ export const { getComments, createComment } = commentsApi;
 export const { getNotifications, markAsRead, markAllAsRead } = notificationsApi;
 export const { getOverview, getClientReport, getPlatformReport } = reportsApi;
 export const { getPublishingLogs, simulatePublish, schedulePost, retryPublish } = publishingApi;
-export const { getTeam, updateMember, deactivateMember } = teamApi;
+export const { getTeam, getMember, updateMember, deactivateMember } = teamApi;
 export const { getAccounts, createAccount, updateAccount, deleteAccount } = socialAccountsApi;
 export const { getAgency, updateAgency } = agencyApi;

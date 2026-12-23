@@ -11,7 +11,6 @@ import {
   Save,
   Search,
   ShieldCheck,
-  UserCheck,
   UserPlus,
   Users,
   XCircle,
@@ -49,6 +48,8 @@ export default function TeamPage() {
   const isSuperAdmin = currentUser?.role === 'super_admin';
   const isAgencyAdmin =
     isSuperAdmin || currentUser?.role === 'agency_admin';
+  const isManager = currentUser?.role === 'manager';
+  const canAccessTeam = isAgencyAdmin || isManager;
   const queryClient = useQueryClient();
 
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -76,6 +77,7 @@ export default function TeamPage() {
       const payload = res.data?.data ?? res.data;
       return Array.isArray(payload) ? payload : [];
     },
+    enabled: canAccessTeam,
   });
 
   const toggleStatusMutation = useMutation({
@@ -246,15 +248,14 @@ export default function TeamPage() {
     },
   });
 
-  const members = useMemo(
-    () =>
-      (teamQuery.data ?? []).filter((m) =>
-        currentUser?.role === 'super_admin'
-          ? m.role !== 'super_admin'
-          : m.role !== 'super_admin' && m.role !== 'agency_admin'
-      ),
-    [teamQuery.data, currentUser?.role]
-  );
+  const members = useMemo(() => {
+    const raw = Array.isArray(teamQuery.data) ? teamQuery.data : [];
+    return raw.filter((m) =>
+      currentUser?.role === 'super_admin'
+        ? m.role !== 'super_admin'
+        : m.role !== 'super_admin' && m.role !== 'agency_admin'
+    );
+  }, [teamQuery.data, currentUser?.role]);
 
   const selfMember = useMemo(
     () => members.find((m) => m._id === currentUser?._id) ?? null,
@@ -292,6 +293,24 @@ export default function TeamPage() {
     setStatusFilter('all');
   };
 
+  if (!canAccessTeam) {
+    return (
+      <Card className="border-[#e1e6dc] bg-[#fefffb] shadow-none">
+        <CardContent className="flex flex-col items-center justify-center py-16 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#e7f0e3] text-[#244530]">
+            <ShieldCheck className="h-6 w-6" />
+          </div>
+          <h2 className="mt-3 text-lg font-semibold text-[#1d2d22]">
+            Access Restricted
+          </h2>
+          <p className="mt-1 max-w-sm text-sm text-[#546359]">
+            Team directory is only accessible to agency admins and managers.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -309,7 +328,9 @@ export default function TeamPage() {
             </Badge>
           </div>
           <p className="text-sm text-[#546359]">
-            Manage agency collaborators, roles, client assignments, and account access.
+            {isManager
+              ? 'View team members assigned to you, their workload, and profiles.'
+              : 'Manage agency collaborators, roles, client assignments, and account access.'}
           </p>
         </div>
 
@@ -323,7 +344,7 @@ export default function TeamPage() {
               }}
               className="border-[#d5ded1] bg-[#fefffb] font-semibold text-[#1d2d22] hover:bg-[#f7f9f3]"
             >
-              <UserCheck className="mr-1.5 h-4 w-4 text-[#244530]" />
+              <UserPlus className="mr-1.5 h-4 w-4 text-[#244530]" />
               Add Employee
             </Button>
             <Button
@@ -569,7 +590,9 @@ export default function TeamPage() {
             <p className="mt-1 max-w-sm text-sm text-[#546359]">
               {hasActiveFilters
                 ? 'Try adjusting your search query or role and status filters.'
-                : 'Invite your first team member to start collaborating on client campaigns.'}
+                : isManager
+                  ? 'No team members are assigned to report to you yet.'
+                  : 'Invite your first team member to start collaborating on client campaigns.'}
             </p>
             {hasActiveFilters ? (
               <Button
@@ -590,7 +613,7 @@ export default function TeamPage() {
                     }}
                     className="border-[#d5ded1] bg-[#fefffb] font-semibold text-[#1d2d22] hover:bg-[#f7f9f3]"
                   >
-                    <UserCheck className="mr-1.5 h-4 w-4 text-[#244530]" />
+                    <UserPlus className="mr-1.5 h-4 w-4 text-[#244530]" />
                     Add Employee
                   </Button>
                   <Button

@@ -137,6 +137,7 @@ const AGENCY_STATUS_CONFIG: Record<
 };
 
 const profileSchema = z.object({
+  salutation: z.string().trim().max(20).optional().or(z.literal('')),
   name: z.string().trim().min(2, 'Full name must be at least 2 characters'),
   email: z.string().trim().email(),
   phone: z.string().trim().max(30, 'Phone number is too long').optional().or(z.literal('')),
@@ -147,6 +148,9 @@ const profileSchema = z.object({
     .or(z.literal('')),
   profession: z.string().trim().max(80).optional().or(z.literal('')),
   department: z.string().trim().max(80).optional().or(z.literal('')),
+  gender: z.string().trim().max(30).optional().or(z.literal('')),
+  dateOfBirth: z.string().trim().optional().or(z.literal('')),
+  country: z.string().trim().max(60).optional().or(z.literal('')),
   location: z.string().trim().max(100).optional().or(z.literal('')),
   skills: z.string().trim().max(200).optional().or(z.literal('')),
   portfolioUrl: z
@@ -305,12 +309,16 @@ export default function SettingsPage() {
   const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
+      salutation: 'Mr',
       name: '',
       email: '',
       phone: '',
       avatar: '',
       profession: '',
       department: '',
+      gender: '',
+      dateOfBirth: '',
+      country: 'India',
       location: '',
       skills: '',
       portfolioUrl: '',
@@ -320,13 +328,20 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (user) {
+      const dobStr = user.dateOfBirth
+        ? new Date(user.dateOfBirth).toISOString().slice(0, 10)
+        : '';
       profileForm.reset({
+        salutation: user.salutation ?? 'Mr',
         name: user.name ?? '',
         email: user.email ?? '',
         phone: user.phone ?? '',
         avatar: user.avatar ?? '',
         profession: user.profession ?? '',
         department: user.department ?? '',
+        gender: user.gender ?? '',
+        dateOfBirth: dobStr,
+        country: user.country ?? 'India',
         location: user.location ?? '',
         skills: user.skills ?? '',
         portfolioUrl: user.portfolioUrl ?? '',
@@ -389,11 +404,15 @@ export default function SettingsPage() {
   const updateProfileMutation = useMutation({
     mutationFn: async (values: ProfileFormValues) => {
       const payload = {
+        salutation: values.salutation || 'Mr',
         name: values.name,
         phone: values.phone || '',
         avatar: values.avatar || '',
         profession: values.profession || '',
         department: values.department || '',
+        gender: values.gender || '',
+        dateOfBirth: values.dateOfBirth || null,
+        country: values.country || 'India',
         location: values.location || '',
         skills: values.skills || '',
         portfolioUrl: values.portfolioUrl || '',
@@ -862,6 +881,52 @@ export default function SettingsPage() {
                             id="profile-department"
                             placeholder="e.g. Creative, Content Strategy"
                             {...profileForm.register('department')}
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="profile-salutation">Salutation</Label>
+                          <select
+                            id="profile-salutation"
+                            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            {...profileForm.register('salutation')}
+                          >
+                            <option value="Mr">Mr</option>
+                            <option value="Ms">Ms</option>
+                            <option value="Mrs">Mrs</option>
+                            <option value="Dr">Dr</option>
+                          </select>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="profile-gender">Gender</Label>
+                          <select
+                            id="profile-gender"
+                            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            {...profileForm.register('gender')}
+                          >
+                            <option value="">Not specified</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                          </select>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="profile-dob">Date of Birth</Label>
+                          <Input
+                            id="profile-dob"
+                            type="date"
+                            {...profileForm.register('dateOfBirth')}
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="profile-country">Country</Label>
+                          <Input
+                            id="profile-country"
+                            placeholder="e.g. India"
+                            {...profileForm.register('country')}
                           />
                         </div>
 

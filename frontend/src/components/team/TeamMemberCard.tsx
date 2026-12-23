@@ -1,7 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import {
   ClipboardList,
+  Eye,
   Loader2,
   Pencil,
   Plus,
@@ -9,6 +11,7 @@ import {
   UserCheck,
   UserMinus,
 } from 'lucide-react';
+import { resolveAvatarUrl } from '@/lib/avatar';
 import type { UserRole } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -83,20 +86,30 @@ export function TeamMemberCard({
         className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-[#f7f9f3] sm:px-5"
       >
         <div className="flex min-w-0 flex-1 items-center gap-3.5">
-          <Avatar className="h-10 w-10 shrink-0 border border-[#e1e6dc]">
-            {member.avatar && (
-              <AvatarImage src={member.avatar} alt={member.name} />
-            )}
-            <AvatarFallback className="bg-[#e7f0e3] text-xs font-semibold text-[#244530]">
-              {getInitials(member.name)}
-            </AvatarFallback>
-          </Avatar>
+          <Link
+            href={`/team/${member.publicId || member._id}`}
+            onClick={(e) => e.stopPropagation()}
+            className="shrink-0"
+          >
+            <Avatar className="h-10 w-10 border border-[#e1e6dc] transition-transform hover:scale-105">
+              {member.avatar && (
+                <AvatarImage src={resolveAvatarUrl(member.avatar)} alt={member.name} />
+              )}
+              <AvatarFallback className="bg-[#e7f0e3] text-xs font-semibold text-[#244530]">
+                {getInitials(member.name)}
+              </AvatarFallback>
+            </Avatar>
+          </Link>
 
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="truncate text-sm font-semibold text-[#1d2d22]">
+              <Link
+                href={`/team/${member.publicId || member._id}`}
+                onClick={(e) => e.stopPropagation()}
+                className="truncate text-sm font-semibold text-[#1d2d22] hover:text-[#244530] hover:underline"
+              >
                 {member.name}
-              </p>
+              </Link>
               {isSelf && (
                 <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-[#546359]">
                   You
@@ -296,77 +309,90 @@ export function TeamMemberCard({
                 )}
               </div>
 
-              {canManageMember && (
-                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#e1e6dc] pt-2.5">
-                  <Select
-                    value={normalizedRole}
-                    disabled={isRoleBusy}
-                    onValueChange={(val) => {
-                      if (val && val !== member.role) {
-                        onChangeRole(val as UserRole);
-                      }
-                    }}
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#e1e6dc] pt-2.5">
+                <Link href={`/team/${member.publicId || member._id}`}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 border-[#d5ded1] bg-[#fefffb] text-xs font-medium text-[#244530] hover:bg-[#e7f0e3]"
                   >
-                    <SelectTrigger className="h-8 w-[180px] border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-slate-700">
-                      <SelectValue placeholder="Change role" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="editor_designer">
-                        Editor / Designer
-                      </SelectItem>
-                      <SelectItem value="manager">
-                        Manager (SMM / SME)
-                      </SelectItem>
-                      {isSuperAdmin && (
-                        <SelectItem value="agency_admin">Admin</SelectItem>
+                    <Eye className="mr-1.5 h-3.5 w-3.5" />
+                    View Profile
+                  </Button>
+                </Link>
+                {canManageMember && (
+                  <>
+                    <Select
+                      value={normalizedRole}
+                      disabled={isRoleBusy}
+                      onValueChange={(val) => {
+                        if (val && val !== member.role) {
+                          onChangeRole(val as UserRole);
+                        }
+                      }}
+                    >
+                      <SelectTrigger className="h-8 w-[180px] border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-slate-700">
+                        <SelectValue placeholder="Change role" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="editor_designer">
+                          Editor / Designer
+                        </SelectItem>
+                        <SelectItem value="manager">
+                          Manager (SMM / SME)
+                        </SelectItem>
+                        {isSuperAdmin && (
+                          <SelectItem value="agency_admin">Admin</SelectItem>
+                        )}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={onAssignWork}
+                      className="h-8 border-[#d5ded1] text-xs font-medium text-[#244530] hover:bg-[#e7f0e3]"
+                    >
+                      <ClipboardList className="mr-1.5 h-3.5 w-3.5" />
+                      Assign Work
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isBusy}
+                      onClick={() => onToggleStatus(nextStatus)}
+                      className={cn(
+                        'h-8 text-xs font-medium',
+                        nextStatus === 'active'
+                          ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+                          : 'border-[#e1e6dc] text-slate-700 hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700'
                       )}
-                    </SelectContent>
-                  </Select>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={onAssignWork}
-                    className="h-8 border-[#d5ded1] text-xs font-medium text-[#244530] hover:bg-[#e7f0e3]"
-                  >
-                    <ClipboardList className="mr-1.5 h-3.5 w-3.5" />
-                    Assign Work
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={isBusy}
-                    onClick={() => onToggleStatus(nextStatus)}
-                    className={cn(
-                      'h-8 text-xs font-medium',
-                      nextStatus === 'active'
-                        ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
-                        : 'border-[#e1e6dc] text-slate-700 hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700'
-                    )}
-                  >
-                    {isBusy ? (
-                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                    ) : nextStatus === 'active' ? (
-                      <UserCheck className="mr-1.5 h-3.5 w-3.5" />
-                    ) : (
-                      <UserMinus className="mr-1.5 h-3.5 w-3.5" />
-                    )}
-                    {nextStatus === 'active' ? 'Activate' : 'Deactivate'}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={isRemoving}
-                    onClick={onRequestRemove}
-                    className="h-8 border-rose-200 text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                  >
-                    <Trash2 className="mr-1 h-3.5 w-3.5" />
-                    Remove
-                  </Button>
-                </div>
-              )}
+                    >
+                      {isBusy ? (
+                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                      ) : nextStatus === 'active' ? (
+                        <UserCheck className="mr-1.5 h-3.5 w-3.5" />
+                      ) : (
+                        <UserMinus className="mr-1.5 h-3.5 w-3.5" />
+                      )}
+                      {nextStatus === 'active' ? 'Activate' : 'Deactivate'}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isRemoving}
+                      onClick={onRequestRemove}
+                      className="h-8 border-rose-200 text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      <Trash2 className="mr-1 h-3.5 w-3.5" />
+                      Remove
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </div>
