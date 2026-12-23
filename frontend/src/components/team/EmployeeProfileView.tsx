@@ -453,7 +453,8 @@ export function EmployeeProfileView({
                       </div>
 
                       <p className="text-xs font-medium text-[#546359] sm:text-sm">
-                        {member.profession || 'Team Member'}
+                        {member.profession ||
+                          (member.role === 'super_admin' ? 'CEO' : 'Team Member')}
                         {member.department ? ` • ${member.department}` : ''}
                         {' | '}
                         User Role: {ROLE_LABELS[member.role] ?? member.role}
