@@ -89,6 +89,19 @@ export function EditEmployeeDialog({
 
   const managerOptions = teamMembers.filter((u) => u._id !== member?._id);
 
+  const selectedManager = managerOptions.find((u) => u._id === reportingTo);
+  const selectedManagerLabel =
+    reportingTo === 'none'
+      ? 'No Manager Assigned'
+      : selectedManager
+        ? `${selectedManager.name} (${selectedManager.profession || ROLE_LABELS[selectedManager.role] || selectedManager.role})`
+        : member?.reportingTo && typeof member.reportingTo === 'object' && member.reportingTo._id === reportingTo
+          ? `${member.reportingTo.name} (${member.reportingTo.profession || ROLE_LABELS[member.reportingTo.role] || member.reportingTo.role})`
+          : 'No Manager Assigned';
+
+  const genderLabel =
+    !gender || gender === 'unspecified' ? 'Not specified' : gender;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSubmit({
@@ -125,8 +138,8 @@ export function EditEmployeeDialog({
             <div className="space-y-1.5 sm:col-span-3">
               <Label htmlFor="emp-salutation">Salutation</Label>
               <Select value={salutation} onValueChange={(v) => setSalutation(v || 'Mr')}>
-                <SelectTrigger id="emp-salutation" className="border-[#e1e6dc]">
-                  <SelectValue />
+                <SelectTrigger id="emp-salutation" className="w-full border-[#e1e6dc]">
+                  <SelectValue>{salutation || 'Mr'}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="Mr">Mr</SelectItem>
@@ -178,8 +191,8 @@ export function EditEmployeeDialog({
                 value={gender || 'unspecified'}
                 onValueChange={(v) => setGender(v || 'unspecified')}
               >
-                <SelectTrigger id="emp-gender" className="border-[#e1e6dc]">
-                  <SelectValue placeholder="Select gender" />
+                <SelectTrigger id="emp-gender" className="w-full border-[#e1e6dc]">
+                  <SelectValue>{genderLabel}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="unspecified">Not specified</SelectItem>
@@ -251,14 +264,16 @@ export function EditEmployeeDialog({
                 value={reportingTo}
                 onValueChange={(v) => setReportingTo(v || 'none')}
               >
-                <SelectTrigger id="emp-reporting" className="border-[#e1e6dc]">
-                  <SelectValue placeholder="Select manager" />
+                <SelectTrigger id="emp-reporting" className="w-full border-[#e1e6dc]">
+                  <SelectValue className="truncate">{selectedManagerLabel}</SelectValue>
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="max-h-64 w-[var(--anchor-width)] max-w-[90vw]">
                   <SelectItem value="none">No Manager Assigned</SelectItem>
                   {managerOptions.map((u) => (
-                    <SelectItem key={u._id} value={u._id}>
-                      {u.name} ({u.profession || ROLE_LABELS[u.role] || u.role})
+                    <SelectItem key={u._id} value={u._id} className="truncate">
+                      <span className="truncate">
+                        {u.name} ({u.profession || ROLE_LABELS[u.role] || u.role})
+                      </span>
                     </SelectItem>
                   ))}
                 </SelectContent>
