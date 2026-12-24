@@ -9,6 +9,7 @@ import {
   AlertCircle,
   ArrowLeft,
   CalendarClock,
+  CalendarDays,
   ExternalLink,
   FileText,
   Globe,
@@ -356,19 +357,6 @@ export default function ClientWorkspacePage({
                   <span className="font-medium text-slate-700">
                     Contact: {client.name}
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-md border border-[#e1e6dc] bg-[#f7f9f3] px-2 py-0.5 text-[11px] font-medium text-[#546359]">
-                    Added by{' '}
-                    <strong className="font-semibold text-[#1d2d22]">
-                      {client.addedBy && typeof client.addedBy === 'object' && client.addedBy.name
-                        ? client.addedBy.name
-                        : 'System'}
-                    </strong>
-                    {client.createdAt && (
-                      <span className="text-slate-400">
-                        • {format(parseISO(client.createdAt), 'dd MMM yyyy')}
-                      </span>
-                    )}
-                  </span>
                   {client.website && (
                     <a
                       href={client.website}
@@ -566,6 +554,78 @@ export default function ClientWorkspacePage({
                       )}
                     </div>
                   </div>
+
+                  {(() => {
+                    const addedByObj =
+                      client.addedBy && typeof client.addedBy === 'object'
+                        ? client.addedBy
+                        : null;
+                    const addedByName = addedByObj?.name || 'System';
+                    const isSelfAdded = Boolean(addedByObj?._id && user?._id && addedByObj._id === user._id);
+                    const subtitle =
+                      addedByObj?.profession ||
+                      (addedByObj?.role
+                        ? addedByObj.role === 'super_admin'
+                          ? 'Super Admin'
+                          : addedByObj.role === 'agency_admin'
+                            ? 'Agency Admin'
+                            : addedByObj.role === 'manager'
+                              ? 'Manager'
+                              : addedByObj.role
+                        : '');
+                    const initials = addedByName
+                      .split(' ')
+                      .filter(Boolean)
+                      .map((p) => p[0])
+                      .join('')
+                      .toUpperCase()
+                      .slice(0, 2);
+
+                    return (
+                      <div className="border-t border-[#e1e6dc] pt-5">
+                        <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                          <UserPlus className="h-3.5 w-3.5" />
+                          Added By
+                        </h4>
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e1e6dc] bg-[#f7f9f3] px-4 py-3">
+                          <div className="flex items-center gap-3">
+                            <Avatar className="h-9 w-9 border border-[#d5ded1] shadow-2xs">
+                              {addedByObj?.avatar && (
+                                <AvatarImage
+                                  src={resolveAvatarUrl(addedByObj.avatar)}
+                                  alt={addedByName}
+                                />
+                              )}
+                              <AvatarFallback className="bg-[#e7f0e3] text-xs font-semibold text-[#244530]">
+                                {initials}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <p className="truncate text-sm font-semibold text-[#1d2d22]">
+                                  {addedByName}
+                                </p>
+                                {isSelfAdded && (
+                                  <span className="rounded-full border border-[#c8dec0] bg-[#e7f0e3] px-2 py-0.5 text-[10px] font-semibold text-[#244530]">
+                                    You
+                                  </span>
+                                )}
+                              </div>
+                              {subtitle && (
+                                <p className="text-xs text-[#546359]">{subtitle}</p>
+                              )}
+                            </div>
+                          </div>
+                          {client.createdAt && (
+                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#e1e6dc] bg-[#fefffb] px-2.5 py-1 text-[11px] font-medium text-[#546359] tabular-nums">
+                              <CalendarDays className="h-3 w-3 text-[#244530]" />
+                              {format(parseISO(client.createdAt), 'dd MMM yyyy')}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </CardContent>
               </Card>
 
