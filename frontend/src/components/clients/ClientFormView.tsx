@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -96,6 +96,7 @@ interface TeamMemberSearchInputProps {
   placeholder: string;
   teamMembers: User[];
   isLoading?: boolean;
+  dropdownPlacement?: 'top' | 'bottom';
 }
 
 function TeamMemberSearchInput({
@@ -106,6 +107,7 @@ function TeamMemberSearchInput({
   placeholder,
   teamMembers,
   isLoading = false,
+  dropdownPlacement = 'bottom',
 }: TeamMemberSearchInputProps) {
   const [openDropdown, setOpenDropdown] = useState(false);
   const [searchText, setSearchText] = useState('');
@@ -195,62 +197,67 @@ function TeamMemberSearchInput({
           autoComplete="off"
           className="h-10 border-[#e1e6dc] bg-[#fefffb] pl-8 text-sm focus-visible:border-[#244530] focus-visible:ring-[#244530]/15"
         />
-      </div>
 
-      {openDropdown && (
-        <div className="absolute z-50 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-1 shadow-lg">
-          {isLoading ? (
-            <div className="flex items-center justify-center py-4 text-xs text-[#546359]">
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-              Loading team...
-            </div>
-          ) : filteredMembers.length === 0 ? (
-            <p className="px-3 py-2.5 text-xs text-slate-400">
-              No matching team members
-            </p>
-          ) : (
-            filteredMembers.map((member) => {
-              const isSelected = selectedNames.some(
-                (n) => n.toLowerCase() === member.name.toLowerCase()
-              );
-              return (
-                <button
-                  key={member._id}
-                  type="button"
-                  onClick={() => toggleMember(member)}
-                  className={cn(
-                    'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors',
-                    isSelected
-                      ? 'bg-[#e7f0e3] text-[#1d2d22]'
-                      : 'text-slate-700 hover:bg-[#f7f9f3]'
-                  )}
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Avatar className="h-6 w-6 shrink-0 border border-[#e1e6dc]">
-                      {member.avatar && (
-                        <AvatarImage
-                          src={resolveAvatarUrl(member.avatar)}
-                          alt={member.name}
-                        />
-                      )}
-                      <AvatarFallback className="bg-[#e7f0e3] text-[10px] font-semibold text-[#244530]">
-                        {getInitials(member.name)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">{member.name}</p>
-                      <p className="truncate text-[10px] text-[#546359]">
-                        {member.profession || member.role}
-                      </p>
+        {openDropdown && (
+          <div
+            className={cn(
+              'absolute z-50 max-h-52 w-full overflow-y-auto rounded-lg border border-[#e1e6dc] bg-[#fefffb] p-1 shadow-lg',
+              dropdownPlacement === 'top' ? 'bottom-full mb-1' : 'top-full mt-1'
+            )}
+          >
+            {isLoading ? (
+              <div className="flex items-center justify-center py-4 text-xs text-[#546359]">
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                Loading team...
+              </div>
+            ) : filteredMembers.length === 0 ? (
+              <p className="px-3 py-2.5 text-xs text-slate-400">
+                No matching team members
+              </p>
+            ) : (
+              filteredMembers.map((member) => {
+                const isSelected = selectedNames.some(
+                  (n) => n.toLowerCase() === member.name.toLowerCase()
+                );
+                return (
+                  <button
+                    key={member._id}
+                    type="button"
+                    onClick={() => toggleMember(member)}
+                    className={cn(
+                      'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors',
+                      isSelected
+                        ? 'bg-[#e7f0e3] text-[#1d2d22]'
+                        : 'text-slate-700 hover:bg-[#f7f9f3]'
+                    )}
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Avatar className="h-6 w-6 shrink-0 border border-[#e1e6dc]">
+                        {member.avatar && (
+                          <AvatarImage
+                            src={resolveAvatarUrl(member.avatar)}
+                            alt={member.name}
+                          />
+                        )}
+                        <AvatarFallback className="bg-[#e7f0e3] text-[10px] font-semibold text-[#244530]">
+                          {getInitials(member.name)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{member.name}</p>
+                        <p className="truncate text-[10px] text-[#546359]">
+                          {member.profession || member.role}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-[#244530]" />}
-                </button>
-              );
-            })
-          )}
-        </div>
-      )}
+                    {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-[#244530]" />}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -293,7 +300,7 @@ export function ClientFormView({
   }, []);
 
   const { data: teamResponse, isLoading: isTeamLoading } = useQuery({
-    queryKey: ['team'],
+    queryKey: ['team', 'client-form-members'],
     queryFn: async () => {
       const res = await teamApi.getTeam();
       const payload = res?.data ?? res;
@@ -301,7 +308,45 @@ export function ClientFormView({
     },
   });
 
-  const teamMembers: User[] = Array.isArray(teamResponse) ? teamResponse : [];
+  const teamMembers: User[] = (
+    Array.isArray(teamResponse) ? teamResponse : []
+  ).filter((m) => m.status !== 'inactive');
+
+  const smmMembers = useMemo(
+    () =>
+      teamMembers.filter((m) => {
+        const prof = (m.profession || '').toLowerCase();
+        if (prof) {
+          return /smm|sme|social|lead|manager|marketing|strategist|content/.test(prof);
+        }
+        return m.role === 'manager' || m.role === 'agency_admin' || m.role === 'super_admin';
+      }),
+    [teamMembers]
+  );
+
+  const designerMembers = useMemo(
+    () =>
+      teamMembers.filter((m) => {
+        const prof = (m.profession || '').toLowerCase();
+        if (prof) {
+          return /design|graphic|creative|ui|ux|art|illustrator/.test(prof);
+        }
+        return m.role === 'editor_designer';
+      }),
+    [teamMembers]
+  );
+
+  const videoEditorMembers = useMemo(
+    () =>
+      teamMembers.filter((m) => {
+        const prof = (m.profession || '').toLowerCase();
+        if (prof) {
+          return /video|editor|reel|motion|animation|film/.test(prof);
+        }
+        return m.role === 'editor_designer';
+      }),
+    [teamMembers]
+  );
 
   const {
     register,
@@ -808,7 +853,7 @@ export function ClientFormView({
           </Card>
 
           {/* Card 2: Team Assignments & Deliverables */}
-          <Card className="border-[#e1e6dc] bg-[#fefffb] shadow-none">
+          <Card className="overflow-visible border-[#e1e6dc] bg-[#fefffb] shadow-none">
             <CardHeader className="border-b border-[#f0f3ec] pb-4">
               <CardTitle className="flex items-center gap-2 text-base font-bold text-[#1d2d22]">
                 <Users className="h-4 w-4 text-[#244530]" />
@@ -852,8 +897,9 @@ export function ClientFormView({
                           }
                         }}
                         placeholder="Search SMM / SME lead..."
-                        teamMembers={teamMembers}
+                        teamMembers={smmMembers}
                         isLoading={isTeamLoading}
+                        dropdownPlacement="top"
                       />
                     )}
                   />
@@ -879,8 +925,9 @@ export function ClientFormView({
                           }
                         }}
                         placeholder="Search designer..."
-                        teamMembers={teamMembers}
+                        teamMembers={designerMembers}
                         isLoading={isTeamLoading}
+                        dropdownPlacement="top"
                       />
                     )}
                   />
@@ -906,8 +953,9 @@ export function ClientFormView({
                           }
                         }}
                         placeholder="Search video editor..."
-                        teamMembers={teamMembers}
+                        teamMembers={videoEditorMembers}
                         isLoading={isTeamLoading}
+                        dropdownPlacement="top"
                       />
                     )}
                   />
