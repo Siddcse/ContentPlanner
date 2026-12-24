@@ -109,7 +109,10 @@ export default function ClientsPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
-  const isAdmin = user?.role === 'super_admin' || user?.role === 'agency_admin';
+  const isAdmin =
+    user?.role === 'super_admin' ||
+    user?.role === 'agency_admin' ||
+    user?.role === 'manager';
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<string>(String(DEFAULT_CLIENT_LIMIT));
