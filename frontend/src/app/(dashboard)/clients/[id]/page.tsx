@@ -356,6 +356,19 @@ export default function ClientWorkspacePage({
                   <span className="font-medium text-slate-700">
                     Contact: {client.name}
                   </span>
+                  <span className="inline-flex items-center gap-1 rounded-md border border-[#e1e6dc] bg-[#f7f9f3] px-2 py-0.5 text-[11px] font-medium text-[#546359]">
+                    Added by{' '}
+                    <strong className="font-semibold text-[#1d2d22]">
+                      {client.addedBy && typeof client.addedBy === 'object' && client.addedBy.name
+                        ? client.addedBy.name
+                        : 'System'}
+                    </strong>
+                    {client.createdAt && (
+                      <span className="text-slate-400">
+                        • {format(parseISO(client.createdAt), 'dd MMM yyyy')}
+                      </span>
+                    )}
+                  </span>
                   {client.website && (
                     <a
                       href={client.website}

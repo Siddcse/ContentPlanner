@@ -149,6 +149,7 @@ export interface Client {
   logo?: string;
   brandColors?: string[];
   assignedMembers?: string[];
+  addedBy?: Pick<User, '_id' | 'name' | 'email' | 'role'> | string | null;
   socialPlatforms?: Platform[];
   status: 'active' | 'inactive' | 'archived';
   createdAt: string;
