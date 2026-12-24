@@ -67,6 +67,12 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
   Table,
   TableBody,
   TableCell,
@@ -509,32 +515,41 @@ export default function ClientsPage() {
                     className="border-[#e1e6dc] transition-colors hover:bg-[#f7f9f3]/80"
                   >
                     <TableCell className="max-w-[220px] py-3.5 pl-5 pr-3">
-                      <Link
-                        href={`/clients/${client._id}`}
-                        className="group flex items-center gap-3"
-                      >
-                        <ClientLogo
-                          logo={client.logo}
-                          name={client.companyName || client.name}
-                          color={primaryColor}
-                          sizeClassName="h-9 w-9 shrink-0 rounded-lg"
-                          textClassName="text-xs"
-                        />
-                        <div className="min-w-0">
-                          <p
-                            title={client.name}
-                            className="truncate font-semibold text-[#1d2d22] group-hover:text-[#244530]"
+                      <TooltipProvider delay={200}>
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <Link
+                                href={`/clients/${client._id}`}
+                                className="group flex items-center gap-3"
+                              >
+                                <ClientLogo
+                                  logo={client.logo}
+                                  name={client.companyName || client.name}
+                                  color={primaryColor}
+                                  sizeClassName="h-9 w-9 shrink-0 rounded-lg"
+                                  textClassName="text-xs"
+                                />
+                                <div className="min-w-0">
+                                  <p className="truncate font-semibold text-[#1d2d22] group-hover:text-[#244530]">
+                                    {client.name}
+                                  </p>
+                                  <p className="truncate text-xs text-[#546359]">
+                                    {client.companyName || 'null'}
+                                  </p>
+                                </div>
+                              </Link>
+                            }
+                          />
+                          <TooltipContent
+                            side="top"
+                            sideOffset={4}
+                            className="rounded-md bg-[#1d2d22] px-2.5 py-1 text-[11px] font-medium text-white shadow-md"
                           >
                             {client.name}
-                          </p>
-                          <p
-                            title={client.companyName || 'null'}
-                            className="truncate text-xs text-[#546359]"
-                          >
-                            {client.companyName || 'null'}
-                          </p>
-                        </div>
-                      </Link>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
                     </TableCell>
 
                     <TableCell className="px-3 py-3.5">
@@ -552,7 +567,7 @@ export default function ClientsPage() {
 
                     <TableCell className="max-w-[220px] px-3 py-3.5 text-xs text-slate-700">
                       {client.email ? (
-                        <span title={client.email} className="block truncate font-medium">
+                        <span className="block truncate font-medium">
                           {client.email}
                         </span>
                       ) : (
