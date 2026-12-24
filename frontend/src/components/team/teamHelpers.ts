@@ -35,7 +35,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   agency_admin: 'Admin',
   manager: 'Manager (SMM / SME)',
   editor_designer: 'Editor / Designer',
-  team_member: 'Editor / Designer',
+  team_member: 'Employee',
   client: 'Client',
 };
 

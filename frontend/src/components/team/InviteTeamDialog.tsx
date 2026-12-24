@@ -42,7 +42,7 @@ const inviteTeamSchema = z.object({
     .string()
     .trim()
     .email('Please enter a valid email address'),
-  role: z.enum(['agency_admin', 'manager', 'editor_designer']),
+  role: z.enum(['agency_admin', 'manager', 'editor_designer', 'team_member']),
   profession: z
     .string()
     .trim()
@@ -197,6 +197,7 @@ export function InviteTeamDialog({
               className="h-9 w-full rounded-md border border-[#e1e6dc] bg-[#fefffb] px-3 text-sm text-slate-800 outline-none focus:border-[#244530]"
             >
               <option value="editor_designer">Editor / Designer (Tasks & Workspace)</option>
+              <option value="team_member">Employee (Tasks & Workspace)</option>
               <option value="manager">Manager — SMM / SME (Assigned Clients & Team)</option>
               {canInviteAdmin && (
                 <option value="agency_admin">Admin (Operations Head)</option>

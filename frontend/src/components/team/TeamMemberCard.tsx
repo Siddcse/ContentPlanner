@@ -67,8 +67,7 @@ export function TeamMemberCard({
 }: TeamMemberCardProps) {
   const statusInfo = STATUS_CONFIG[member.status] ?? STATUS_CONFIG.active;
   const assignedClients = member.assignedClients ?? [];
-  const normalizedRole: UserRole =
-    member.role === 'team_member' ? 'editor_designer' : member.role;
+  const normalizedRole: UserRole = member.role;
   const nextStatus = member.status === 'inactive' ? 'active' : 'inactive';
 
   return (
@@ -341,6 +340,9 @@ export function TeamMemberCard({
                       <SelectContent>
                         <SelectItem value="editor_designer">
                           Editor / Designer
+                        </SelectItem>
+                        <SelectItem value="team_member">
+                          Employee
                         </SelectItem>
                         <SelectItem value="manager">
                           Manager (SMM / SME)

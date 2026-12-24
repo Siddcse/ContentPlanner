@@ -1,21 +1,29 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
   Briefcase,
   CheckCircle2,
   Clock,
+  Eye,
+  LayoutGrid,
+  List,
   Loader2,
+  MoreVertical,
   Save,
   Search,
   ShieldCheck,
+  Trash2,
   UserPlus,
   Users,
   XCircle,
 } from 'lucide-react';
 import api from '@/lib/axios';
+import { resolveAvatarUrl } from '@/lib/avatar';
+import { cn } from '@/utils/cn';
 import { useAuthStore } from '@/store/authStore';
 import type { UserRole } from '@/types';
 import { InviteTeamDialog } from '@/components/team/InviteTeamDialog';
@@ -27,12 +35,22 @@ import {
 import { TeamMemberCard } from '@/components/team/TeamMemberCard';
 import {
   ROLE_LABELS,
+  STATUS_CONFIG,
   type TeamMember,
   formatJoinedDate,
+  getInitials,
 } from '@/components/team/teamHelpers';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -42,6 +60,14 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
 export default function TeamPage() {
   const currentUser = useAuthStore((state) => state.user);
@@ -52,6 +78,7 @@ export default function TeamPage() {
   const canAccessTeam = isAgencyAdmin || isManager;
   const queryClient = useQueryClient();
 
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteMode, setInviteMode] = useState<'invite' | 'manual'>('invite');
   const [searchQuery, setSearchQuery] = useState('');
@@ -535,6 +562,37 @@ export default function TeamPage() {
                   Clear
                 </Button>
               )}
+
+              <div className="inline-flex rounded-lg border border-[#e1e6dc] bg-[#f7f9f3] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('table')}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                    viewMode === 'table'
+                      ? 'bg-[#fefffb] text-[#1d2d22] shadow-2xs'
+                      : 'text-[#546359] hover:text-[#1d2d22]'
+                  )}
+                  aria-label="Table view"
+                >
+                  <List className="h-3.5 w-3.5" />
+                  Table
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('cards')}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                    viewMode === 'cards'
+                      ? 'bg-[#fefffb] text-[#1d2d22] shadow-2xs'
+                      : 'text-[#546359] hover:text-[#1d2d22]'
+                  )}
+                  aria-label="Cards view"
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  Cards
+                </button>
+              </div>
             </div>
           </div>
         </CardContent>
@@ -630,6 +688,238 @@ export default function TeamPage() {
               )
             )}
           </div>
+        ) : viewMode === 'table' ? (
+          <Table>
+            <TableHeader className="border-b border-[#e1e6dc] bg-[#f7f9f3]">
+              <TableRow className="border-[#e1e6dc] hover:bg-transparent">
+                <TableHead className="py-3 pl-5 pr-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
+                  Employee ID
+                </TableHead>
+                <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
+                  Name
+                </TableHead>
+                <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
+                  Email
+                </TableHead>
+                <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
+                  User Role
+                </TableHead>
+                <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
+                  Department
+                </TableHead>
+                <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
+                  Status
+                </TableHead>
+                <TableHead className="py-3 pl-3 pr-5 text-right text-xs font-semibold uppercase tracking-wider text-[#546359]">
+                  Action
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredMembers.map((member) => {
+                const isSelf = currentUser?._id === member._id;
+                const canManageMember =
+                  !isSelf &&
+                  member.role !== 'super_admin' &&
+                  (isSuperAdmin ||
+                    (currentUser?.role === 'agency_admin' &&
+                      member.role !== 'agency_admin'));
+                const statusInfo = STATUS_CONFIG[member.status] ?? STATUS_CONFIG.active;
+                const isRoleBusy = changingRoleId === member._id;
+                const isBusy = togglingId === member._id;
+
+                return (
+                  <TableRow
+                    key={member._id}
+                    className="border-[#e1e6dc] transition-colors hover:bg-[#f7f9f3]/80"
+                  >
+                    <TableCell className="whitespace-nowrap py-3.5 pl-5 pr-3 text-xs font-medium text-[#546359] tabular-nums">
+                      {member.employeeNumber ?? '—'}
+                    </TableCell>
+                    <TableCell className="max-w-[240px] px-3 py-3.5">
+                      <Link
+                        href={`/team/${member.publicId || member._id}`}
+                        className="group flex items-center gap-3"
+                      >
+                        <Avatar className="h-9 w-9 shrink-0 border border-[#e1e6dc]">
+                          {member.avatar && (
+                            <AvatarImage
+                              src={resolveAvatarUrl(member.avatar)}
+                              alt={member.name}
+                            />
+                          )}
+                          <AvatarFallback className="bg-[#e7f0e3] text-xs font-semibold text-[#244530]">
+                            {getInitials(member.name)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate font-semibold text-[#1d2d22] group-hover:text-[#244530]">
+                              {member.name}
+                            </p>
+                            {isSelf && (
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-[#546359]">
+                                You
+                              </span>
+                            )}
+                          </div>
+                          <p className="truncate text-xs text-[#546359]">
+                            {member.profession || ROLE_LABELS[member.role] || member.role}
+                          </p>
+                        </div>
+                      </Link>
+                    </TableCell>
+                    <TableCell className="max-w-[220px] px-3 py-3.5 text-xs text-slate-700">
+                      <span className="block truncate">{member.email}</span>
+                    </TableCell>
+                    <TableCell className="px-3 py-3.5">
+                      {canManageMember ? (
+                        <Select
+                          value={member.role}
+                          disabled={isRoleBusy}
+                          onValueChange={(val) => {
+                            if (val && val !== member.role) {
+                              updateRoleMutation.mutate({
+                                member,
+                                role: val as UserRole,
+                              });
+                            }
+                          }}
+                        >
+                          <SelectTrigger className="h-8 w-[165px] border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-slate-700">
+                            <SelectValue>
+                              {ROLE_LABELS[member.role] ?? member.role}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {isSuperAdmin && (
+                              <SelectItem value="agency_admin">Admin</SelectItem>
+                            )}
+                            <SelectItem value="manager">Manager (SMM / SME)</SelectItem>
+                            <SelectItem value="editor_designer">
+                              Editor / Designer
+                            </SelectItem>
+                            <SelectItem value="team_member">
+                              Employee
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <span className="text-xs font-medium text-[#546359]">
+                          {ROLE_LABELS[member.role] ?? member.role}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap px-3 py-3.5 text-xs text-[#546359]">
+                      {member.department || '—'}
+                    </TableCell>
+                    <TableCell className="px-3 py-3.5">
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'whitespace-nowrap px-2.5 py-0.5 text-[11px] font-medium',
+                          statusInfo.badgeClass
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'mr-1.5 h-1.5 w-1.5 rounded-full',
+                            statusInfo.dotClass
+                          )}
+                        />
+                        {statusInfo.label}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="py-3.5 pl-3 pr-5 text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              className="text-[#546359] hover:bg-slate-100 hover:text-[#1d2d22]"
+                              aria-label={`Actions for ${member.name}`}
+                            />
+                          }
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48">
+                          <DropdownMenuItem
+                            onClick={() =>
+                              (window.location.href = `/team/${member.publicId || member._id}`)
+                            }
+                          >
+                            <Eye className="h-4 w-4 text-[#546359]" />
+                            View Profile
+                          </DropdownMenuItem>
+                          {isAgencyAdmin && (
+                            <DropdownMenuItem
+                              onClick={() => {
+                                setAssigningWorkMember(member);
+                                setAssignWorkInput(member.assignedWork ?? '');
+                              }}
+                            >
+                              <Briefcase className="h-4 w-4 text-[#244530]" />
+                              Assign Work
+                            </DropdownMenuItem>
+                          )}
+                          {(isSelf || isAgencyAdmin) && (
+                            <DropdownMenuItem
+                              onClick={() => {
+                                setEditingWorkMember(member);
+                                setDialogWorkInput(member.currentWork ?? '');
+                              }}
+                            >
+                              <Clock className="h-4 w-4 text-[#546359]" />
+                              Edit Current Work
+                            </DropdownMenuItem>
+                          )}
+                          {canManageMember && (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                disabled={isBusy}
+                                onClick={() =>
+                                  toggleStatusMutation.mutate({
+                                    member,
+                                    nextStatus:
+                                      member.status === 'active'
+                                        ? 'inactive'
+                                        : 'active',
+                                  })
+                                }
+                              >
+                                {member.status === 'active' ? (
+                                  <>
+                                    <XCircle className="h-4 w-4 text-amber-600" />
+                                    Deactivate
+                                  </>
+                                ) : (
+                                  <>
+                                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                                    Activate
+                                  </>
+                                )}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                variant="destructive"
+                                disabled={removeMutation.isPending}
+                                onClick={() => setMemberToRemove(member)}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                                Remove Member
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         ) : (
           <div className="divide-y divide-[#e1e6dc]">
             {filteredMembers.map((member) => {
