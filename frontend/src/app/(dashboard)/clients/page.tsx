@@ -472,16 +472,10 @@ export default function ClientsPage() {
                   Category
                 </TableHead>
                 <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
-                  TG
+                  Email
                 </TableHead>
                 <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
-                  Designer
-                </TableHead>
-                <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
-                  Video Editor
-                </TableHead>
-                <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
-                  SMM/SME
+                  Phone
                 </TableHead>
                 <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   Status
@@ -545,39 +539,19 @@ export default function ClientsPage() {
                       )}
                     </TableCell>
 
+                    <TableCell className="max-w-[220px] px-3 py-3.5 text-xs text-slate-700">
+                      {client.email ? (
+                        <span title={client.email} className="block truncate font-medium">
+                          {client.email}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </TableCell>
+
                     <TableCell className="whitespace-nowrap px-3 py-3.5 text-xs font-medium text-slate-700 tabular-nums">
-                      {client.tg ? (
-                        <span>{client.tg}</span>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </TableCell>
-
-                    <TableCell className="max-w-[140px] px-3 py-3.5 text-xs text-slate-700">
-                      {client.designer ? (
-                        <span title={client.designer} className="block truncate font-medium">
-                          {client.designer}
-                        </span>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </TableCell>
-
-                    <TableCell className="max-w-[140px] px-3 py-3.5 text-xs text-slate-700">
-                      {client.videoEditor ? (
-                        <span title={client.videoEditor} className="block truncate font-medium">
-                          {client.videoEditor}
-                        </span>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </TableCell>
-
-                    <TableCell className="max-w-[150px] px-3 py-3.5 text-xs text-slate-700">
-                      {client.smmLead ? (
-                        <span title={client.smmLead} className="block truncate font-medium">
-                          {client.smmLead}
-                        </span>
+                      {client.phone ? (
+                        <span>{client.phone}</span>
                       ) : (
                         <span className="text-slate-400">—</span>
                       )}

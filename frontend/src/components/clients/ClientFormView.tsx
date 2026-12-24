@@ -967,6 +967,38 @@ export function ClientFormView({
                     )}
                   />
                 </div>
+
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="client-other-members" className="text-xs font-medium text-slate-700">
+                    Other Assigned Members (Tech, SEO, Photo, Print, Leads)
+                  </Label>
+                  <TeamMemberSearchInput
+                    id="client-other-members"
+                    value={selectedMembers
+                      .map((id) => teamMembers.find((m) => m._id === id)?.name)
+                      .filter(Boolean)
+                      .join(', ')}
+                    onChange={(namesStr) => {
+                      const nameSet = new Set(
+                        namesStr
+                          .split(',')
+                          .map((s) => s.trim().toLowerCase())
+                          .filter(Boolean)
+                      );
+                      const nextIds = teamMembers
+                        .filter((m) => nameSet.has((m.name || '').trim().toLowerCase()))
+                        .map((m) => m._id);
+                      setValue('assignedMembers', nextIds, { shouldDirty: true });
+                    }}
+                    placeholder="Search developers, SEO, photographer, printers, leads..."
+                    teamMembers={teamMembers}
+                    isLoading={isTeamLoading}
+                    dropdownPlacement="top"
+                  />
+                  <p className="text-[11px] text-[#546359]">
+                    Grants client workspace access to additional team members beyond default roles.
+                  </p>
+                </div>
               </div>
             </CardContent>
           </Card>
