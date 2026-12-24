@@ -21,7 +21,9 @@ import {
   Pencil,
   Phone,
   Plus,
+  RotateCcw,
   Search,
+  Trash2,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -114,7 +116,7 @@ export default function ClientsPage() {
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>(
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive' | 'archived'>(
     'all'
   );
   const [industryFilter, setIndustryFilter] = useState<string>('all');
@@ -128,6 +130,8 @@ export default function ClientsPage() {
     useState<ClientWithPopulatedMembers | null>(null);
 
   const [archiveTarget, setArchiveTarget] =
+    useState<ClientWithPopulatedMembers | null>(null);
+  const [permanentDeleteTarget, setPermanentDeleteTarget] =
     useState<ClientWithPopulatedMembers | null>(null);
 
   useEffect(() => {
@@ -184,6 +188,29 @@ export default function ClientsPage() {
     },
   });
 
+  const restoreMutation = useMutation({
+    mutationFn: (id: string) => clientsApi.updateClient(id, { status: 'active' }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['clients'] });
+      toast.success('Client restored to Active');
+    },
+    onError: (err) => {
+      toast.error(extractErrorMessage(err, 'Failed to restore client'));
+    },
+  });
+
+  const permanentDeleteMutation = useMutation({
+    mutationFn: (id: string) => clientsApi.deleteClient(id, true),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['clients'] });
+      toast.success('Client deleted permanently');
+      setPermanentDeleteTarget(null);
+    },
+    onError: (err) => {
+      toast.error(extractErrorMessage(err, 'Failed to delete client'));
+    },
+  });
+
   const hasActiveFilters =
     Boolean(debouncedSearch) ||
     statusFilter !== 'all' ||
@@ -230,22 +257,51 @@ export default function ClientsPage() {
         </DropdownMenuItem>
         {isAdmin && (
           <>
-            <DropdownMenuItem onClick={() => handleOpenEdit(client)}>
-              <Pencil className="h-4 w-4 text-[#546359]" />
-              Edit Client
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleOpenInvite(client)}>
-              <UserPlus className="h-4 w-4 text-[#244530]" />
-              Invite to Portal
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={() => setArchiveTarget(client)}
-            >
-              <Archive className="h-4 w-4" />
-              Deactivate / Archive
-            </DropdownMenuItem>
+            {client.status === 'archived' ? (
+              <>
+                <DropdownMenuItem
+                  onClick={() => restoreMutation.mutate(client._id)}
+                  disabled={restoreMutation.isPending}
+                >
+                  <RotateCcw className="h-4 w-4 text-[#244530]" />
+                  Restore Client
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => setPermanentDeleteTarget(client)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete Permanently
+                </DropdownMenuItem>
+              </>
+            ) : (
+              <>
+                <DropdownMenuItem onClick={() => handleOpenEdit(client)}>
+                  <Pencil className="h-4 w-4 text-[#546359]" />
+                  Edit Client
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleOpenInvite(client)}>
+                  <UserPlus className="h-4 w-4 text-[#244530]" />
+                  Invite to Portal
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => setArchiveTarget(client)}
+                >
+                  <Archive className="h-4 w-4" />
+                  Deactivate / Archive
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => setPermanentDeleteTarget(client)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete Permanently
+                </DropdownMenuItem>
+              </>
+            )}
           </>
         )}
       </DropdownMenuContent>
@@ -337,7 +393,7 @@ export default function ClientsPage() {
               value={statusFilter}
               onValueChange={(val) => {
                 setStatusFilter(
-                  (val as 'all' | 'active' | 'inactive') ?? 'all'
+                  (val as 'all' | 'active' | 'inactive' | 'archived') ?? 'all'
                 );
                 setPage(1);
               }}
@@ -349,6 +405,7 @@ export default function ClientsPage() {
                 <SelectItem value="all">All Statuses</SelectItem>
                 <SelectItem value="active">Active</SelectItem>
                 <SelectItem value="inactive">Inactive</SelectItem>
+                <SelectItem value="archived">Archived</SelectItem>
               </SelectContent>
             </Select>
 
@@ -839,6 +896,45 @@ export default function ClientsPage() {
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
               Archive Client
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={Boolean(permanentDeleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setPermanentDeleteTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Client Permanently?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete{' '}
+              <strong className="font-semibold text-[#1d2d22]">
+                {permanentDeleteTarget?.companyName || permanentDeleteTarget?.name}
+              </strong>{' '}
+              along with its posts, approvals, and social accounts. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={permanentDeleteMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={permanentDeleteMutation.isPending}
+              onClick={() => {
+                if (permanentDeleteTarget) {
+                  permanentDeleteMutation.mutate(permanentDeleteTarget._id);
+                }
+              }}
+            >
+              {permanentDeleteMutation.isPending && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
+              Delete Permanently
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

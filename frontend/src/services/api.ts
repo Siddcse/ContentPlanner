@@ -101,8 +101,10 @@ export const clientsApi = {
     const res = await api.put(`/clients/${id}`, data);
     return res.data;
   },
-  deleteClient: async (id: string) => {
-    const res = await api.delete(`/clients/${id}`);
+  deleteClient: async (id: string, permanent = false) => {
+    const res = await api.delete(`/clients/${id}`, {
+      params: permanent ? { permanent: 'true' } : undefined,
+    });
     return res.data;
   },
   uploadLogo: async (id: string, file: File) => {
