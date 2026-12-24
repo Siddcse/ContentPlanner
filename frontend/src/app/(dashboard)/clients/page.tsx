@@ -86,7 +86,7 @@ import {
   resolveAssignedMembers,
 } from '@/components/clients/clientHelpers';
 
-const CLIENT_LIMIT = 500;
+const DEFAULT_CLIENT_LIMIT = 20;
 
 function formatDateSafe(dateStr?: string): string {
   if (!dateStr) return '—';
@@ -103,6 +103,8 @@ export default function ClientsPage() {
   const user = useAuthStore((state) => state.user);
   const isAdmin = user?.role === 'super_admin' || user?.role === 'agency_admin';
 
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<string>(String(DEFAULT_CLIENT_LIMIT));
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -125,13 +127,16 @@ export default function ClientsPage() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchInput.trim());
+      setPage(1);
     }, 250);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
+  const numericLimit = pageSize === 'all' ? 500 : Number(pageSize) || DEFAULT_CLIENT_LIMIT;
+
   const queryParams: Record<string, unknown> = {
-    page: 1,
-    limit: CLIENT_LIMIT,
+    page: pageSize === 'all' ? 1 : page,
+    limit: numericLimit,
   };
   if (debouncedSearch) queryParams.search = debouncedSearch;
   if (statusFilter !== 'all') queryParams.status = statusFilter;
@@ -156,6 +161,10 @@ export default function ClientsPage() {
   const clients: ClientWithPopulatedMembers[] = clientsResponse?.data ?? [];
   const totalCount: number =
     clientsResponse?.pagination?.total ?? clients.length;
+  const totalPages: number =
+    pageSize === 'all'
+      ? 1
+      : clientsResponse?.pagination?.pages ?? Math.max(1, Math.ceil(totalCount / numericLimit));
 
   const archiveMutation = useMutation({
     mutationFn: (id: string) => clientsApi.deleteClient(id),
@@ -324,6 +333,7 @@ export default function ClientsPage() {
                 setStatusFilter(
                   (val as 'all' | 'active' | 'inactive') ?? 'all'
                 );
+                setPage(1);
               }}
             >
               <SelectTrigger className="h-9 w-36 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-slate-700">
@@ -340,6 +350,7 @@ export default function ClientsPage() {
               value={industryFilter}
               onValueChange={(val) => {
                 setIndustryFilter(val ?? 'all');
+                setPage(1);
               }}
             >
               <SelectTrigger className="h-9 w-44 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-slate-700">
@@ -698,12 +709,66 @@ export default function ClientsPage() {
         </div>
       )}
 
-      {/* Total Count Summary */}
+      {/* Pagination Summary */}
       {!isLoading && clients.length > 0 && (
-        <div className="flex items-center justify-between rounded-xl border border-[#e1e6dc] bg-[#fefffb] px-4 py-2.5">
-          <p className="text-xs text-[#546359] tabular-nums">
-            Showing all <span className="font-semibold text-[#1d2d22]">{clients.length}</span> clients
-          </p>
+        <div className="flex flex-col gap-3 rounded-xl border border-[#e1e6dc] bg-[#fefffb] px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-xs text-[#546359] tabular-nums">
+              Showing{' '}
+              <span className="font-semibold text-[#1d2d22]">
+                {(page - 1) * numericLimit + 1}–{(page - 1) * numericLimit + clients.length}
+              </span>{' '}
+              of <span className="font-semibold text-[#1d2d22]">{totalCount}</span> clients
+            </p>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-[#546359]">Show</span>
+              <Select
+                value={pageSize}
+                onValueChange={(val) => {
+                  setPageSize(val ?? String(DEFAULT_CLIENT_LIMIT));
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger className="h-7 w-[76px] border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-slate-700">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="20">20</SelectItem>
+                  <SelectItem value="50">50</SelectItem>
+                  <SelectItem value="100">100</SelectItem>
+                  <SelectItem value="all">All</SelectItem>
+                </SelectContent>
+              </Select>
+              <span className="text-xs text-[#546359]">entries</span>
+            </div>
+          </div>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="h-8 gap-1 border-[#e1e6dc] text-xs"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                Prev
+              </Button>
+              <span className="text-xs font-medium text-[#546359] tabular-nums">
+                Page {page} of {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="h-8 gap-1 border-[#e1e6dc] text-xs"
+              >
+                Next
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
