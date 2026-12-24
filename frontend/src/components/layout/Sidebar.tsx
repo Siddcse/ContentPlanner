@@ -108,10 +108,20 @@ const DEFAULT_NAV_ITEMS: SidebarNavItem[] = [
     roles: ['super_admin', 'agency_admin'],
   },
   {
-    label: 'Reports & Analytics',
+    label: 'Reports',
     href: '/reports',
     icon: BarChart3,
-    roles: ['super_admin', 'agency_admin', 'manager'],
+    roles: ['super_admin', 'agency_admin', 'manager', 'editor_designer', 'team_member'],
+    children: [
+      {
+        label: 'Reports & Analytics',
+        href: '/reports',
+        icon: BarChart3,
+        roles: ['super_admin', 'agency_admin', 'manager'],
+      },
+      { label: 'Task Report', href: '/reports/tasks', icon: CheckSquare },
+      { label: 'Timelog Report', href: '/reports/timelogs', icon: Clock },
+    ],
   },
   {
     label: 'Team',
@@ -204,20 +214,36 @@ export function Sidebar({
 
   const visibleItems = useMemo(
     () =>
-      items.filter((item) => {
-        if (item.href === '/task-approvals' && !taskApprovalEnabled) {
-          return false;
-        }
-        if (
-          item.href === '/live-timeline' &&
-          userRole === 'manager' &&
-          !managerLiveTimelineEnabled
-        ) {
-          return false;
-        }
-        if (!item.roles) return true;
-        return item.roles.includes(userRole);
-      }),
+      items
+        .filter((item) => {
+          if (item.href === '/task-approvals' && !taskApprovalEnabled) {
+            return false;
+          }
+          if (
+            item.href === '/live-timeline' &&
+            userRole === 'manager' &&
+            !managerLiveTimelineEnabled
+          ) {
+            return false;
+          }
+          if (!item.roles) return true;
+          return item.roles.includes(userRole);
+        })
+        .map((item) => {
+          if (!item.children) return item;
+          const filteredChildren = item.children.filter(
+            (child) => !child.roles || child.roles.includes(userRole)
+          );
+          return {
+            ...item,
+            href:
+              filteredChildren.length > 0 &&
+              !filteredChildren.some((c) => c.href === item.href)
+                ? filteredChildren[0].href
+                : item.href,
+            children: filteredChildren,
+          };
+        }),
     [items, userRole, taskApprovalEnabled, managerLiveTimelineEnabled]
   );
 
@@ -249,6 +275,7 @@ export function Sidebar({
   const isActiveRoute = (href: string) => {
     if (pathname === href) return true;
     if (href === '/client-posts' && pathname === '/client-posts/new') return false;
+    if (href === '/reports') return false;
     if (href !== '/dashboard' && href !== '/client-dashboard') {
       return pathname.startsWith(`${href}/`);
     }

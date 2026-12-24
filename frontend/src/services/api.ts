@@ -273,6 +273,14 @@ export const reportsApi = {
     const res = await api.get('/reports/platforms', { params });
     return res.data;
   },
+  getTasks: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/reports/tasks', { params });
+    return res.data;
+  },
+  getTimelogs: async (params?: Record<string, unknown>) => {
+    const res = await api.get('/reports/timelogs', { params });
+    return res.data;
+  },
 };
 
 // Publishing
