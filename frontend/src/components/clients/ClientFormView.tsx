@@ -554,7 +554,7 @@ export function ClientFormView({
       email: isEditing
         ? values.email.trim().toLowerCase()
         : values.email.trim().toLowerCase() || undefined,
-      phone: values.phone?.trim() || undefined,
+      phone: isEditing ? (values.phone?.trim() ?? '') : values.phone?.trim() || undefined,
       industry: values.industry || undefined,
       tg: values.tg?.trim() || undefined,
       designer: values.designer?.trim() || undefined,
