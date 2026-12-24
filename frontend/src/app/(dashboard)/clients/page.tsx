@@ -523,10 +523,10 @@ export default function ClientsPage() {
                             {client.name}
                           </p>
                           <p
-                            title={client.companyName || 'Independent Brand'}
+                            title={client.companyName || 'null'}
                             className="truncate text-xs text-[#546359]"
                           >
-                            {client.companyName || 'Independent Brand'}
+                            {client.companyName || 'null'}
                           </p>
                         </div>
                       </Link>
@@ -646,7 +646,7 @@ export default function ClientsPage() {
                             {client.name}
                           </h3>
                           <p className="truncate text-xs text-[#546359]">
-                            {client.companyName || 'Independent Brand'}
+                            {client.companyName || 'null'}
                           </p>
                         </div>
                       </Link>

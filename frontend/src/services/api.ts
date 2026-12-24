@@ -93,6 +93,10 @@ export const clientsApi = {
     const res = await api.post('/clients', data);
     return res.data;
   },
+  bulkImport: async (clients: Array<Record<string, unknown>>) => {
+    const res = await api.post('/clients/bulk', { clients });
+    return res.data;
+  },
   updateClient: async (id: string, data: Record<string, unknown>) => {
     const res = await api.put(`/clients/${id}`, data);
     return res.data;

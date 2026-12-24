@@ -118,35 +118,21 @@ export function TeamMemberCard({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              {member.profession && (
+              {member.profession ? (
                 <Badge
                   variant="outline"
                   className="border-[#d5ded1] bg-[#e7f0e3] px-2 py-0 text-[11px] font-medium text-[#244530]"
                 >
                   {member.profession}
                 </Badge>
+              ) : (
+                <Badge
+                  variant="outline"
+                  className="border-[#e1e6dc] bg-[#f7f9f3] px-2 py-0 text-[11px] font-medium text-slate-700"
+                >
+                  {ROLE_LABELS[member.role] ?? member.role}
+                </Badge>
               )}
-              <Badge
-                variant="outline"
-                className="border-[#e1e6dc] bg-[#f7f9f3] px-2 py-0 text-[11px] font-medium text-slate-700"
-              >
-                {ROLE_LABELS[member.role] ?? member.role}
-              </Badge>
-              <Badge
-                variant="outline"
-                className={cn(
-                  'px-2 py-0 text-[11px] font-medium',
-                  statusInfo.badgeClass
-                )}
-              >
-                <span
-                  className={cn(
-                    'mr-1.5 h-1.5 w-1.5 rounded-full',
-                    statusInfo.dotClass
-                  )}
-                />
-                {statusInfo.label}
-              </Badge>
               {member.currentWork && (
                 <span className="max-w-[260px] truncate text-xs font-medium text-emerald-700">
                   • Working on: {member.currentWork}
@@ -156,14 +142,31 @@ export function TeamMemberCard({
           </div>
         </div>
 
-        <span
-          className={cn(
-            'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#244530] transition-transform duration-200 hover:bg-[#e7f0e3]',
-            isExpanded && 'rotate-45 text-[#546359]'
-          )}
-        >
+        <div className="flex shrink-0 items-center gap-2.5">
+          <Badge
+            variant="outline"
+            className={cn(
+              'px-2 py-0 text-[11px] font-medium',
+              statusInfo.badgeClass
+            )}
+          >
+            <span
+              className={cn(
+                'mr-1.5 h-1.5 w-1.5 rounded-full',
+                statusInfo.dotClass
+              )}
+            />
+            {statusInfo.label}
+          </Badge>
+          <span
+            className={cn(
+              'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#244530] transition-transform duration-200 hover:bg-[#e7f0e3]',
+              isExpanded && 'rotate-45 text-[#546359]'
+            )}
+          >
           <Plus className="h-5 w-5" />
-        </span>
+          </span>
+        </div>
       </div>
 
       {isExpanded && (

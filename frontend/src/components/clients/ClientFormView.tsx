@@ -54,7 +54,12 @@ import {
 const clientFormSchema = z.object({
   name: z.string().trim().min(2, 'Client name must be at least 2 characters'),
   companyName: z.string().trim().optional(),
-  email: z.string().trim().email('Please enter a valid email address'),
+  email: z
+    .string()
+    .trim()
+    .refine((val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val), {
+      message: 'Please enter a valid email address',
+    }),
   phone: z.string().trim().optional(),
   industry: z.string().optional(),
   tg: z.string().trim().optional(),
@@ -546,7 +551,9 @@ export function ClientFormView({
       companyName: isEditing
         ? (values.companyName?.trim() ?? '')
         : values.companyName?.trim() || undefined,
-      email: values.email.trim().toLowerCase(),
+      email: isEditing
+        ? values.email.trim().toLowerCase()
+        : values.email.trim().toLowerCase() || undefined,
       phone: values.phone?.trim() || undefined,
       industry: values.industry || undefined,
       tg: values.tg?.trim() || undefined,
@@ -768,7 +775,7 @@ export function ClientFormView({
 
                 <div className="space-y-1.5">
                   <Label htmlFor="client-email" className="text-xs font-medium text-slate-700">
-                    Email Address <span className="text-rose-500">*</span>
+                    Email Address <span className="font-normal text-slate-400">(optional)</span>
                   </Label>
                   <Input
                     id="client-email"
