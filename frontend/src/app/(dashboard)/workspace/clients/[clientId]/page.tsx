@@ -13,6 +13,7 @@ import {
   CalendarClock,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   ExternalLink,
   FileText,
@@ -66,6 +67,13 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 
@@ -181,6 +189,8 @@ export default function ManagerClientWorkDetailPage({
   const { getValidUrl, markFailed } = useFailedMediaUrls();
 
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [standalonePage, setStandalonePage] = useState(1);
+  const [standalonePageSize, setStandalonePageSize] = useState(15);
   const [expandedPlans, setExpandedPlans] = useState<Record<string, boolean>>({});
   const [selectedTask, setSelectedTask] = useState<ClientTask | null>(null);
   const [reviewActionIntent, setReviewActionIntent] = useState<
@@ -310,10 +320,26 @@ export default function ManagerClientWorkDetailPage({
   }, [allClientPlans]);
 
   const filteredTasks = useMemo(() => {
-    if (statusFilter === 'all') return allClientTasks;
-    if (statusFilter === 'overdue') return allClientTasks.filter((t) => t.isOverdue);
-    return allClientTasks.filter((t) => (t.workStatus || 'pending') === statusFilter);
+    const base =
+      statusFilter === 'all'
+        ? allClientTasks
+        : statusFilter === 'overdue'
+          ? allClientTasks.filter((t) => t.isOverdue)
+          : allClientTasks.filter((t) => (t.workStatus || 'pending') === statusFilter);
+
+    const getTaskTime = (t: ClientTask) => {
+      const raw = t.deadline || t.scheduledDate || t.createdAt;
+      if (!raw) return 0;
+      const ms = new Date(raw).getTime();
+      return Number.isNaN(ms) ? 0 : ms;
+    };
+
+    return [...base].sort((a, b) => getTaskTime(b) - getTaskTime(a));
   }, [allClientTasks, statusFilter]);
+
+  useEffect(() => {
+    setStandalonePage(1);
+  }, [statusFilter, standalonePageSize]);
 
   const tasksByPlan = useMemo(() => {
     const map = new Map<string, ClientTask[]>();
@@ -331,6 +357,28 @@ export default function ManagerClientWorkDetailPage({
     }
     return { map, standalone };
   }, [filteredTasks]);
+
+  const standaloneTotalPages = Math.max(
+    1,
+    Math.ceil(tasksByPlan.standalone.length / standalonePageSize)
+  );
+  const standaloneCurrentPage = Math.min(standalonePage, standaloneTotalPages);
+  const standaloneStart =
+    tasksByPlan.standalone.length === 0
+      ? 0
+      : (standaloneCurrentPage - 1) * standalonePageSize + 1;
+  const standaloneEnd = Math.min(
+    standaloneCurrentPage * standalonePageSize,
+    tasksByPlan.standalone.length
+  );
+  const paginatedStandaloneTasks = useMemo(
+    () =>
+      tasksByPlan.standalone.slice(
+        (standaloneCurrentPage - 1) * standalonePageSize,
+        standaloneCurrentPage * standalonePageSize
+      ),
+    [tasksByPlan.standalone, standaloneCurrentPage, standalonePageSize]
+  );
 
   const openTaskModal = (
     task: ClientTask,
@@ -711,24 +759,112 @@ export default function ManagerClientWorkDetailPage({
                   </div>
                 </button>
                 {(expandedPlans.__standalone ?? true) && (
-                  <CardContent className="divide-y divide-[#e1e6dc] p-0">
-                    {tasksByPlan.standalone.map((task) => (
-                      <TaskRow
-                        key={task._id}
-                        task={task}
-                        isMutating={
-                          statusMutation.isPending ||
-                          reviewMutation.isPending ||
-                          stageMutation.isPending
-                        }
-                        onOpenDetails={(intent) => openTaskModal(task, intent)}
-                        onChangeStage={(stage) =>
-                          stageMutation.mutate({ postId: task._id, stage })
-                        }
-                        onApprove={() => submitDecision(task._id, 'approve', '')}
-                      />
-                    ))}
-                  </CardContent>
+                  <>
+                    <CardContent className="divide-y divide-[#e1e6dc] p-0">
+                      {paginatedStandaloneTasks.map((task) => (
+                        <TaskRow
+                          key={task._id}
+                          task={task}
+                          isMutating={
+                            statusMutation.isPending ||
+                            reviewMutation.isPending ||
+                            stageMutation.isPending
+                          }
+                          onOpenDetails={(intent) => openTaskModal(task, intent)}
+                          onChangeStage={(stage) =>
+                            stageMutation.mutate({ postId: task._id, stage })
+                          }
+                          onApprove={() => submitDecision(task._id, 'approve', '')}
+                        />
+                      ))}
+                    </CardContent>
+
+                    {/* Table Footer Pagination */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e1e6dc] bg-[#f7f9f3]/50 px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-[#546359]">
+                        <span>
+                          Showing{' '}
+                          <span className="font-semibold text-[#1d2d22]">
+                            {standaloneStart}–{standaloneEnd}
+                          </span>{' '}
+                          of{' '}
+                          <span className="font-semibold text-[#1d2d22]">
+                            {tasksByPlan.standalone.length}
+                          </span>{' '}
+                          entries
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span>Show</span>
+                          <Select
+                            value={String(standalonePageSize)}
+                            onValueChange={(v) => v && setStandalonePageSize(Number(v))}
+                          >
+                            <SelectTrigger className="h-7 w-[68px] rounded-md border-[#e1e6dc] bg-[#fefffb] px-2 text-xs text-[#1d2d22]">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent
+                              align="start"
+                              className="border-[#e1e6dc] bg-[#fefffb]"
+                            >
+                              {[15, 25, 50, 100].map((size) => (
+                                <SelectItem
+                                  key={size}
+                                  value={String(size)}
+                                  className="text-xs"
+                                >
+                                  {size}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <span>entries</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-[#546359]">
+                          Page{' '}
+                          <span className="font-semibold text-[#1d2d22]">
+                            {standaloneCurrentPage}
+                          </span>{' '}
+                          of{' '}
+                          <span className="font-semibold text-[#1d2d22]">
+                            {standaloneTotalPages}
+                          </span>
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={standaloneCurrentPage <= 1}
+                            onClick={() =>
+                              setStandalonePage((p) => Math.max(1, p - 1))
+                            }
+                            className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs text-[#1d2d22]"
+                          >
+                            <ChevronLeft className="mr-0.5 h-3.5 w-3.5" />
+                            Prev
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={standaloneCurrentPage >= standaloneTotalPages}
+                            onClick={() =>
+                              setStandalonePage((p) =>
+                                Math.min(standaloneTotalPages, p + 1)
+                              )
+                            }
+                            className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs text-[#1d2d22]"
+                          >
+                            Next
+                            <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </>
                 )}
               </Card>
             )}
