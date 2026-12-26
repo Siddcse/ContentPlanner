@@ -1,12 +1,14 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { endOfMonth, format, parseISO, startOfMonth } from 'date-fns';
 import toast from 'react-hot-toast';
 import {
   AlertCircle,
+  ChevronLeft,
+  ChevronRight,
   Download,
   ExternalLink,
   FolderKanban,
@@ -15,9 +17,11 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { workApi } from '@/services/api';
+import { CsvImportDialog } from '@/components/common/CsvImportDialog';
 import { useAuthStore } from '@/store/authStore';
 import { useDebounce } from '@/hooks/useDebounce';
 import { isAdmin, isManagement } from '@/utils/permissions';
@@ -146,8 +150,11 @@ export default function WorksProjectsPage() {
   const debouncedSearch = useDebounce(search, 300);
   const [clientId, setClientId] = useState('all');
   const [status, setStatus] = useState('all');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [deleteTarget, setDeleteTarget] = useState<ProjectRow | null>(null);
   const [permanentDelete, setPermanentDelete] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const queryParams = useMemo(
     () => ({
@@ -179,6 +186,19 @@ export default function WorksProjectsPage() {
 
   const hasFilters =
     Boolean(search.trim()) || (canManage && clientId !== 'all') || status !== 'all';
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, clientId, status, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(projects.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const startIndex = projects.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const endIndex = Math.min(currentPage * pageSize, projects.length);
+  const paginatedProjects = useMemo(
+    () => projects.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [projects, currentPage, pageSize]
+  );
 
   const deleteMutation = useMutation({
     mutationFn: async (proj: ProjectRow) => {
@@ -308,16 +328,30 @@ export default function WorksProjectsPage() {
           </p>
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={handleExportCsv}
-          className="h-9 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-[#1d2d22]"
-        >
-          <Download className="mr-1.5 h-3.5 w-3.5" />
-          Export CSV
-        </Button>
+        <div className="flex items-center gap-2">
+          {canManage && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setImportOpen(true)}
+              className="h-9 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-[#1d2d22]"
+            >
+              <Upload className="mr-1.5 h-3.5 w-3.5" />
+              Import CSV
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleExportCsv}
+            className="h-9 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-[#1d2d22]"
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            Export CSV
+          </Button>
+        </div>
       </div>
 
       {/* Clickable KPI Strip */}
@@ -462,7 +496,8 @@ export default function WorksProjectsPage() {
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+              <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-y border-[#e1e6dc] bg-[#f7f9f3] text-[11px] font-semibold uppercase tracking-wider text-[#546359]">
                   <tr>
@@ -477,7 +512,7 @@ export default function WorksProjectsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#eef2ea]">
-                  {projects.map((proj) => {
+                  {paginatedProjects.map((proj) => {
                     const statusMeta = STATUS_META[proj.projectStatus];
                     const visibleMembers = proj.members.slice(0, 3);
                     const overflowCount = Math.max(0, proj.members.length - 3);
@@ -660,6 +695,74 @@ export default function WorksProjectsPage() {
                 </tbody>
               </table>
             </div>
+            {/* Table Footer Pagination */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e1e6dc] bg-[#f7f9f3]/50 px-4 py-3">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-[#546359]">
+                <span>
+                  Showing{' '}
+                  <span className="font-semibold text-[#1d2d22]">
+                    {startIndex}–{endIndex}
+                  </span>{' '}
+                  of{' '}
+                  <span className="font-semibold text-[#1d2d22]">
+                    {projects.length}
+                  </span>{' '}
+                  projects
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <span>Rows:</span>
+                  <Select
+                    value={String(pageSize)}
+                    onValueChange={(v) => v && setPageSize(Number(v))}
+                  >
+                    <SelectTrigger className="h-7 w-[68px] rounded-md border-[#e1e6dc] bg-[#fefffb] px-2 text-xs text-[#1d2d22]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent align="start" className="border-[#e1e6dc] bg-[#fefffb]">
+                      {[10, 20, 50, 100].map((size) => (
+                        <SelectItem key={size} value={String(size)} className="text-xs">
+                          {size}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-[#546359]">
+                  Page{' '}
+                  <span className="font-semibold text-[#1d2d22]">{currentPage}</span>{' '}
+                  of{' '}
+                  <span className="font-semibold text-[#1d2d22]">{totalPages}</span>
+                </span>
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={currentPage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs text-[#1d2d22]"
+                  >
+                    <ChevronLeft className="mr-0.5 h-3.5 w-3.5" />
+                    Prev
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs text-[#1d2d22]"
+                  >
+                    Next
+                    <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+            </>
           )}
         </CardContent>
       </Card>
@@ -720,6 +823,26 @@ export default function WorksProjectsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <CsvImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="Import Projects from CSV"
+        description="Upload a CSV with Code, Project Name, Client, Start Date, Deadline, and Status columns."
+        sampleFileName="projects-sample.csv"
+        sampleHeaders={['Code', 'Project Name', 'Client', 'Start Date', 'Deadline', 'Status']}
+        sampleRows={[
+          ['PRJ-001', 'RSB Wellness | Mumbai', 'RSB Wellness', '01-12-2026', '31-12-2026', 'Work in progress'],
+          ['PRJ-002', 'Hari Vilas Festive Campaign', 'Hari Vilas', '01-11-2026', '30-11-2026', 'Completed'],
+        ]}
+        onImport={async (rows) => {
+          const res = await workApi.bulkImportProjects(rows);
+          return res?.data || res;
+        }}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ['work', 'projects'] });
+        }}
+      />
     </div>
   );
 }

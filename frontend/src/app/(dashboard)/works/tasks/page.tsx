@@ -16,9 +16,11 @@ import {
   Play,
   Plus,
   Search,
+  Upload,
   X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { CsvImportDialog } from '@/components/common/CsvImportDialog';
 import { workApi } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -121,6 +123,7 @@ export default function WorksTasksPage() {
   const currentUser = useAuthStore((s) => s.user);
   const canManage = isManagement(currentUser?.role);
 
+  const [importOpen, setImportOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
@@ -270,6 +273,18 @@ export default function WorksTasksPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {canManage && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setImportOpen(true)}
+              className="h-9 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-[#1d2d22]"
+            >
+              <Upload className="mr-1.5 h-3.5 w-3.5 text-[#244530]" />
+              Import CSV
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -723,6 +738,26 @@ export default function WorksTasksPage() {
           )}
         </CardContent>
       </Card>
+
+      <CsvImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="Import Tasks from CSV"
+        description="Upload a CSV file with tasks. Matching client and assignee names/emails are linked automatically."
+        sampleFileName="tasks-sample.csv"
+        sampleHeaders={['Title', 'Client', 'Assignee', 'Priority', 'Status', 'Due Date', 'Description']}
+        sampleRows={[
+          ['Instagram Reel Edit', 'RSB WELLNESS', 'Mridul Vishwakarma', 'high', 'pending', '2026-12-30', 'Edit 30s reel'],
+          ['Monthly Carousel Design', 'Heritage Hospital', 'Swarup Paul', 'medium', 'in_progress', '2026-12-31', ''],
+        ]}
+        onImport={async (rows) => {
+          const res = await workApi.bulkImportTasks(rows);
+          return res?.data ?? res;
+        }}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ['work'] });
+        }}
+      />
     </div>
   );
 }

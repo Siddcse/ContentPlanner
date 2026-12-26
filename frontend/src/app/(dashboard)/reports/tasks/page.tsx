@@ -881,10 +881,17 @@ export default function TaskReportPage() {
                 }}
               >
                 <SelectTrigger className="h-9 w-[170px] border-[#e1e6dc] bg-[#fefffb] text-xs">
-                  <SelectValue placeholder="All Assignees" />
+                  <SelectValue>
+                    {assigneeFilter === 'all'
+                      ? 'All Employees'
+                      : assigneeFilter === 'unassigned'
+                        ? 'Unassigned'
+                        : (members.find((m) => m._id === assigneeFilter)?.name ??
+                          'All Employees')}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Assignees</SelectItem>
+                  <SelectItem value="all">All Employees</SelectItem>
                   <SelectItem value="unassigned">Unassigned</SelectItem>
                   {members.map((m) => (
                     <SelectItem key={m._id} value={m._id}>
@@ -903,7 +910,10 @@ export default function TaskReportPage() {
               }}
             >
               <SelectTrigger className="h-9 w-[160px] border-[#e1e6dc] bg-[#fefffb] text-xs">
-                <SelectValue placeholder="All Statuses" />
+                <SelectValue>
+                  {TASK_STATUS_OPTIONS.find((opt) => opt.value === statusFilter)?.label ??
+                    'All Statuses'}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {TASK_STATUS_OPTIONS.map((opt) => (
@@ -982,12 +992,13 @@ export default function TaskReportPage() {
                       'border-slate-200 bg-slate-50 text-slate-700';
                     return (
                       <TableRow key={task._id} className="border-[#e1e6dc]">
-                        <TableCell className="max-w-[260px] px-6 py-3.5">
+                        <TableCell className="w-[260px] max-w-[260px] overflow-hidden px-6 py-3.5">
                           <Link
                             href={`/posts/${task._id}`}
-                            className="group inline-flex items-center gap-1.5 font-medium text-[#1d2d22] hover:text-[#244530]"
+                            title={task.title}
+                            className="group flex w-full min-w-0 items-center gap-1.5 font-medium text-[#1d2d22] hover:text-[#244530]"
                           >
-                            <span className="truncate">{task.title}</span>
+                            <span className="min-w-0 flex-1 truncate">{task.title}</span>
                             <ExternalLink className="h-3 w-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
                           </Link>
                         </TableCell>

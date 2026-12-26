@@ -886,7 +886,12 @@ export default function TimelogReportPage() {
                 }}
               >
                 <SelectTrigger className="h-9 w-[170px] border-[#e1e6dc] bg-[#fefffb] text-xs">
-                  <SelectValue placeholder="All Employees" />
+                  <SelectValue>
+                    {employeeFilter === 'all'
+                      ? 'All Employees'
+                      : (members.find((m) => m._id === employeeFilter)?.name ??
+                        'All Employees')}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Employees</SelectItem>
@@ -907,7 +912,10 @@ export default function TimelogReportPage() {
               }}
             >
               <SelectTrigger className="h-9 w-[150px] border-[#e1e6dc] bg-[#fefffb] text-xs">
-                <SelectValue placeholder="All Sessions" />
+                <SelectValue>
+                  {SESSION_STATUS_OPTIONS.find((opt) => opt.value === statusFilter)?.label ??
+                    'All Sessions'}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {SESSION_STATUS_OPTIONS.map((opt) => (

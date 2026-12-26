@@ -330,6 +330,10 @@ export const teamApi = {
     const res = await api.delete(`/team/${id}`);
     return res.data;
   },
+  bulkImport: async (employees: Array<Record<string, unknown>>) => {
+    const res = await api.post('/team/bulk', { employees });
+    return res.data;
+  },
 };
 
 // Social Accounts
@@ -513,6 +517,18 @@ export const importsApi = {
 export const workApi = {
   getMyTasks: async (params?: Record<string, unknown>) => {
     const res = await api.get('/work/my-tasks', { params });
+    return res.data;
+  },
+  bulkImportTasks: async (tasks: Array<Record<string, unknown>>) => {
+    const res = await api.post('/work/tasks/bulk', { tasks });
+    return res.data;
+  },
+  bulkImportTimesheet: async (logs: Array<Record<string, unknown>>) => {
+    const res = await api.post('/work/timesheet/bulk', { logs });
+    return res.data;
+  },
+  bulkImportProjects: async (projects: Array<Record<string, unknown>>) => {
+    const res = await api.post('/work/projects/bulk', { projects });
     return res.data;
   },
   updateTaskStatus: async (postId: string, data: Record<string, unknown>) => {

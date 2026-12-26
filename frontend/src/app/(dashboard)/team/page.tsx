@@ -17,6 +17,7 @@ import {
   Search,
   ShieldCheck,
   Trash2,
+  Upload,
   UserPlus,
   Users,
   XCircle,
@@ -26,6 +27,8 @@ import { resolveAvatarUrl } from '@/lib/avatar';
 import { cn } from '@/utils/cn';
 import { useAuthStore } from '@/store/authStore';
 import type { UserRole } from '@/types';
+import { teamApi } from '@/services/api';
+import { CsvImportDialog } from '@/components/common/CsvImportDialog';
 import { InviteTeamDialog } from '@/components/team/InviteTeamDialog';
 import {
   AssignWorkDialog,
@@ -79,6 +82,7 @@ export default function TeamPage() {
   const queryClient = useQueryClient();
 
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+  const [importOpen, setImportOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteMode, setInviteMode] = useState<'invite' | 'manual'>('invite');
   const [searchQuery, setSearchQuery] = useState('');
@@ -363,6 +367,14 @@ export default function TeamPage() {
 
         {isAgencyAdmin && (
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setImportOpen(true)}
+              className="border-[#d5ded1] bg-[#fefffb] font-semibold text-[#1d2d22] hover:bg-[#f7f9f3]"
+            >
+              <Upload className="mr-1.5 h-4 w-4 text-[#244530]" />
+              Import CSV
+            </Button>
             <Button
               variant="outline"
               onClick={() => {
@@ -964,6 +976,26 @@ export default function TeamPage() {
           </div>
         )}
       </Card>
+
+      <CsvImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="Import Employees from CSV"
+        description="Upload a CSV file with your team members. Existing members (by email or name) are skipped automatically."
+        sampleFileName="employees-sample.csv"
+        sampleHeaders={['Employee', 'Email', 'Role', 'Designation', 'Department', 'Mobile', 'Employee ID']}
+        sampleRows={[
+          ['Priya Verma', 'priya@company.com', 'Employee', 'Graphic Designer', 'Design', '+91 9876543210', '55'],
+          ['Rahul Sharma', 'rahul@company.com', 'Manager', 'Social Media Manager', 'Social Media', '', '56'],
+        ]}
+        onImport={async (rows) => {
+          const res = await teamApi.bulkImport(rows);
+          return res?.data ?? res;
+        }}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ['team'] });
+        }}
+      />
 
       <InviteTeamDialog
         open={inviteOpen}

@@ -24,6 +24,7 @@ import {
   RotateCcw,
   Search,
   Trash2,
+  Upload,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -82,6 +83,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { CsvImportDialog } from '@/components/common/CsvImportDialog';
 import { ClientFormDialog } from '@/components/clients/ClientFormDialog';
 import { ClientLogo } from '@/components/clients/ClientLogo';
 import { InviteClientDialog } from '@/components/clients/InviteClientDialog';
@@ -124,6 +126,7 @@ export default function ClientsPage() {
   );
   const [industryFilter, setIndustryFilter] = useState<string>('all');
 
+  const [importOpen, setImportOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editingClient, setEditingClient] =
     useState<ClientWithPopulatedMembers | null>(null);
@@ -366,14 +369,24 @@ export default function ClientsPage() {
           </div>
 
           {isAdmin && (
-            <Button
-              onClick={handleOpenCreate}
-              variant="lime"
-              className="h-9 gap-1.5 rounded-[9px] px-3.5 text-sm shadow-2xs"
-            >
-              <Plus className="h-4 w-4" />
-              Add Client
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                onClick={() => setImportOpen(true)}
+                className="h-9 gap-1.5 rounded-[9px] border-[#d5ded1] bg-[#fefffb] px-3.5 text-sm font-semibold text-[#1d2d22] hover:bg-[#f7f9f3]"
+              >
+                <Upload className="h-4 w-4 text-[#244530]" />
+                Import CSV
+              </Button>
+              <Button
+                onClick={handleOpenCreate}
+                variant="lime"
+                className="h-9 gap-1.5 rounded-[9px] px-3.5 text-sm shadow-2xs"
+              >
+                <Plus className="h-4 w-4" />
+                Add Client
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -848,6 +861,26 @@ export default function ClientsPage() {
       )}
 
       {/* Dialogs */}
+      <CsvImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="Import Clients from CSV"
+        description="Upload a CSV file with your clients. Existing clients (by email or name/company) are automatically skipped or merged without duplicates."
+        sampleFileName="clients-sample.csv"
+        sampleHeaders={['Customers', 'Company Name', 'Email', 'Mobile']}
+        sampleRows={[
+          ['Mr Yogesh Gupta', 'RSB WELLNESS', 'yogesh@example.com', '+91 9876543210'],
+          ['Ms. Ananya Sharma', 'Lumina Studio', '', ''],
+        ]}
+        onImport={async (rows) => {
+          const res = await clientsApi.bulkImport(rows);
+          return res?.data ?? res;
+        }}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ['clients'] });
+        }}
+      />
+
       <ClientFormDialog
         open={formOpen}
         onOpenChange={setFormOpen}

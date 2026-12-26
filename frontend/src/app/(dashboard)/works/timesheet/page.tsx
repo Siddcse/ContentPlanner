@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, parseISO } from 'date-fns';
 import {
   ChevronLeft,
@@ -10,9 +10,11 @@ import {
   Download,
   Search,
   Timer,
+  Upload,
   X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { CsvImportDialog } from '@/components/common/CsvImportDialog';
 import { workApi } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -83,7 +85,9 @@ function formatDateTimeSafe(dateStr?: string | null) {
 export default function WorksTimesheetPage() {
   const currentUser = useAuthStore((s) => s.user);
   const canManage = isManagement(currentUser?.role);
+  const queryClient = useQueryClient();
 
+  const [importOpen, setImportOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
@@ -198,16 +202,30 @@ export default function WorksTimesheetPage() {
           </p>
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={handleExportCsv}
-          className="h-9 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-[#1d2d22]"
-        >
-          <Download className="mr-1.5 h-3.5 w-3.5" />
-          Export CSV
-        </Button>
+        <div className="flex items-center gap-2">
+          {canManage && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setImportOpen(true)}
+              className="h-9 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-[#1d2d22]"
+            >
+              <Upload className="mr-1.5 h-3.5 w-3.5 text-[#244530]" />
+              Import CSV
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleExportCsv}
+            className="h-9 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-[#1d2d22]"
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            Export CSV
+          </Button>
+        </div>
       </div>
 
       {/* Clickable KPI Summary */}
@@ -624,6 +642,26 @@ export default function WorksTimesheetPage() {
           )}
         </CardContent>
       </Card>
+
+      <CsvImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="Import Timelogs from CSV"
+        description="Upload a CSV file with work sessions. Sessions are linked to matching tasks/employees and deduplicated automatically."
+        sampleFileName="timesheet-sample.csv"
+        sampleHeaders={['Task Title', 'Employee', 'Started At', 'Ended At', 'Duration']}
+        sampleRows={[
+          ['Instagram Reel Edit', 'Mridul Vishwakarma', '2026-12-24 10:00', '2026-12-24 11:30', '01:30:00'],
+          ['Personal Design Work', 'Swarup Paul', '2026-12-24 14:00', '2026-12-24 15:00', '01:00:00'],
+        ]}
+        onImport={async (rows) => {
+          const res = await workApi.bulkImportTimesheet(rows);
+          return res?.data ?? res;
+        }}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ['work'] });
+        }}
+      />
     </div>
   );
 }
