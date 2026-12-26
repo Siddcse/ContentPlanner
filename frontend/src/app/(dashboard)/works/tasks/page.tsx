@@ -125,6 +125,7 @@ export default function WorksTasksPage() {
 
   const [importOpen, setImportOpen] = useState(false);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
   const [importBatchId, setImportBatchId] = useState(initialBatchId);
@@ -138,7 +139,7 @@ export default function WorksTasksPage() {
   const queryParams = useMemo(
     () => ({
       page,
-      limit: 15,
+      limit: pageSize,
       ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
       ...(importBatchId ? { importBatchId } : {}),
       ...(clientId !== 'all' ? { clientId } : {}),
@@ -150,6 +151,7 @@ export default function WorksTasksPage() {
     }),
     [
       page,
+      pageSize,
       debouncedSearch,
       importBatchId,
       clientId,
@@ -201,7 +203,9 @@ export default function WorksTasksPage() {
   };
   const clients = payload?.clients ?? [];
   const members = payload?.members ?? [];
-  const pagination = payload?.pagination ?? { page: 1, limit: 15, total: 0, pages: 1 };
+  const pagination = payload?.pagination ?? { page: 1, limit: pageSize, total: 0, pages: 1 };
+  const startEntry = pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1;
+  const endEntry = Math.min(pagination.page * pagination.limit, pagination.total);
 
   const hasFilters =
     Boolean(search.trim()) ||
@@ -692,47 +696,85 @@ export default function WorksTasksPage() {
               </div>
 
               {/* Pagination */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <p className="text-[11px] text-[#546359]">
-                  Page{' '}
-                  <span className="font-semibold text-[#1d2d22]">
-                    {pagination.page}
-                  </span>{' '}
-                  of{' '}
-                  <span className="font-semibold text-[#1d2d22]">
-                    {pagination.pages}
-                  </span>{' '}
-                  ({pagination.total} tasks)
-                </p>
-
-                {pagination.pages > 1 && (
-                  <div className="flex items-center gap-1">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={page <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs"
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e1e6dc] pt-3">
+                <div className="flex flex-wrap items-center gap-3 text-xs text-[#546359]">
+                  <span>
+                    Showing{' '}
+                    <span className="font-semibold text-[#1d2d22]">
+                      {startEntry}–{endEntry}
+                    </span>{' '}
+                    of{' '}
+                    <span className="font-semibold text-[#1d2d22]">
+                      {pagination.total}
+                    </span>{' '}
+                    entries
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span>Show</span>
+                    <Select
+                      value={String(pageSize)}
+                      onValueChange={(v) => {
+                        if (!v) return;
+                        setPageSize(Number(v));
+                        setPage(1);
+                      }}
                     >
-                      <ChevronLeft className="mr-0.5 h-3.5 w-3.5" />
-                      Prev
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={page >= pagination.pages}
-                      onClick={() =>
-                        setPage((p) => Math.min(pagination.pages, p + 1))
-                      }
-                      className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs"
-                    >
-                      Next
-                      <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
-                    </Button>
+                      <SelectTrigger className="h-7 w-[68px] rounded-md border-[#e1e6dc] bg-[#fefffb] px-2 text-xs text-[#1d2d22]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent align="start" className="border-[#e1e6dc] bg-[#fefffb]">
+                        {[15, 25, 50, 100].map((size) => (
+                          <SelectItem key={size} value={String(size)} className="text-xs">
+                            {size}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <span>entries</span>
                   </div>
-                )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-[#546359]">
+                    Page{' '}
+                    <span className="font-semibold text-[#1d2d22]">
+                      {pagination.page}
+                    </span>{' '}
+                    of{' '}
+                    <span className="font-semibold text-[#1d2d22]">
+                      {pagination.pages}
+                    </span>
+                  </span>
+
+                  {pagination.pages > 1 && (
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={page <= 1}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs"
+                      >
+                        <ChevronLeft className="mr-0.5 h-3.5 w-3.5" />
+                        Prev
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={page >= pagination.pages}
+                        onClick={() =>
+                          setPage((p) => Math.min(pagination.pages, p + 1))
+                        }
+                        className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs"
+                      >
+                        Next
+                        <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
               </div>
             </>
           )}
