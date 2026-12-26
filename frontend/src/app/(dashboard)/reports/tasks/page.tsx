@@ -262,7 +262,7 @@ export default function TaskReportPage() {
   }>({});
   const [clientFilter, setClientFilter] = useState<string>('all');
   const [assigneeFilter, setAssigneeFilter] = useState<string>('all');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('completed');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
   const [page, setPage] = useState(1);
@@ -484,14 +484,14 @@ export default function TaskReportPage() {
   const hasActiveFilters =
     clientFilter !== 'all' ||
     assigneeFilter !== 'all' ||
-    statusFilter !== 'all' ||
+    statusFilter !== 'completed' ||
     Boolean(search.trim()) ||
     Boolean(dateParams.startDate || dateParams.endDate);
 
   const resetFilters = () => {
     setClientFilter('all');
     setAssigneeFilter('all');
-    setStatusFilter('all');
+    setStatusFilter('completed');
     setSearch('');
     setDateFilter('');
     setMonthFilter('all');

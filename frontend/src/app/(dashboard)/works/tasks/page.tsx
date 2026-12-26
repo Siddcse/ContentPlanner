@@ -131,7 +131,7 @@ export default function WorksTasksPage() {
   const [clientId, setClientId] = useState(initialClientId);
   const [assigneeId, setAssigneeId] = useState('all');
   const [workStatus, setWorkStatus] = useState('all');
-  const [hideCompleted, setHideCompleted] = useState(false);
+  const [hideCompleted, setHideCompleted] = useState(true);
   const [startDate, setStartDate] = useState(initialStartDate);
   const [endDate, setEndDate] = useState(initialEndDate);
 
@@ -208,7 +208,7 @@ export default function WorksTasksPage() {
     clientId !== 'all' ||
     assigneeId !== 'all' ||
     workStatus !== 'all' ||
-    hideCompleted ||
+    !hideCompleted ||
     Boolean(startDate) ||
     Boolean(endDate);
 
@@ -217,7 +217,7 @@ export default function WorksTasksPage() {
     setClientId('all');
     setAssigneeId('all');
     setWorkStatus('all');
-    setHideCompleted(false);
+    setHideCompleted(true);
     setStartDate('');
     setEndDate('');
     setPage(1);
