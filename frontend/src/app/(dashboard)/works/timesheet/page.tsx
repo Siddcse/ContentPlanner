@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, parseISO } from 'date-fns';
 import {
   ChevronLeft,
@@ -148,6 +148,8 @@ export default function WorksTimesheetPage() {
   const timesheetQuery = useQuery({
     queryKey: ['work', 'timesheet', queryParams],
     queryFn: () => workApi.getTimesheet(queryParams),
+    placeholderData: keepPreviousData,
+    staleTime: 15000,
     refetchInterval: 30000,
   });
 
