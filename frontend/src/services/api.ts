@@ -574,6 +574,10 @@ export const workApi = {
     const res = await api.get('/work/timesheet', { params });
     return res.data;
   },
+  getTimesheetFilters: async () => {
+    const res = await api.get('/work/timesheet/filters');
+    return res.data;
+  },
   getProjects: async (params?: Record<string, unknown>) => {
     const res = await api.get('/work/projects', { params });
     return res.data;

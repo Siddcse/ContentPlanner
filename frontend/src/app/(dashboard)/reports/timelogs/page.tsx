@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   addDays,
@@ -375,17 +375,57 @@ export default function TimelogReportPage() {
     return Array.isArray(raw) ? raw : [];
   }, [clientListQuery.data]);
 
+  const filterKey = useMemo(
+    () =>
+      JSON.stringify({
+        dateParams,
+        clientFilter,
+        employeeFilter: canManage ? employeeFilter : 'self',
+        statusFilter,
+        search: debouncedSearch.trim(),
+      }),
+    [dateParams, clientFilter, canManage, employeeFilter, statusFilter, debouncedSearch]
+  );
+
+  const cachedAnalyticsRef = useRef<{
+    key: string;
+    summary: TimelogSummary;
+    dailyTrend: TimelogReportResponse['dailyTrend'];
+    byEmployee: TimelogReportResponse['byEmployee'];
+    byClient: TimelogReportResponse['byClient'];
+    members: TimelogReportResponse['members'];
+  } | null>(null);
+
+  const canSkipAnalytics =
+    page > 1 && cachedAnalyticsRef.current?.key === filterKey;
+
   const queryParams = useMemo(
     () => ({
       ...dateParams,
       page,
       limit: 20,
+      ...(canSkipAnalytics
+        ? {
+            skipSummary: 'true',
+            skipFilters: 'true',
+            cachedTotal: cachedAnalyticsRef.current?.summary.totalSessions ?? 0,
+          }
+        : {}),
       ...(clientFilter !== 'all' ? { clientId: clientFilter } : {}),
       ...(canManage && employeeFilter !== 'all' ? { employeeId: employeeFilter } : {}),
       ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
       ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
     }),
-    [dateParams, page, clientFilter, canManage, employeeFilter, statusFilter, debouncedSearch]
+    [
+      dateParams,
+      page,
+      canSkipAnalytics,
+      clientFilter,
+      canManage,
+      employeeFilter,
+      statusFilter,
+      debouncedSearch,
+    ]
   );
 
   const timelogQuery = useQuery({
@@ -396,18 +436,44 @@ export default function TimelogReportPage() {
   });
 
   const reportData: TimelogReportResponse | undefined = timelogQuery.data?.data;
-  const summary: TimelogSummary = reportData?.summary ?? {
-    totalSessions: 0,
-    totalSeconds: 0,
-    activeSessions: 0,
-    uniqueEmployees: 0,
-    avgSessionSeconds: 0,
-  };
-  const dailyTrend = useMemo(() => reportData?.dailyTrend ?? [], [reportData?.dailyTrend]);
-  const byEmployee = useMemo(() => reportData?.byEmployee ?? [], [reportData?.byEmployee]);
-  const byClient = reportData?.byClient ?? [];
+  useEffect(() => {
+    if (reportData?.summary) {
+      cachedAnalyticsRef.current = {
+        key: filterKey,
+        summary: reportData.summary,
+        dailyTrend: reportData.dailyTrend ?? [],
+        byEmployee: reportData.byEmployee ?? [],
+        byClient: reportData.byClient ?? [],
+        members: reportData.members ?? [],
+      };
+    }
+  }, [reportData, filterKey]);
+
+  const cachedForKey =
+    cachedAnalyticsRef.current?.key === filterKey ? cachedAnalyticsRef.current : null;
+  const summary: TimelogSummary = reportData?.summary ??
+    cachedForKey?.summary ?? {
+      totalSessions: 0,
+      totalSeconds: 0,
+      activeSessions: 0,
+      uniqueEmployees: 0,
+      avgSessionSeconds: 0,
+    };
+  const dailyTrend = useMemo(
+    () => (reportData?.summary ? reportData.dailyTrend : cachedForKey?.dailyTrend) ?? [],
+    [reportData?.summary, reportData?.dailyTrend, cachedForKey]
+  );
+  const byEmployee = useMemo(
+    () => (reportData?.summary ? reportData.byEmployee : cachedForKey?.byEmployee) ?? [],
+    [reportData?.summary, reportData?.byEmployee, cachedForKey]
+  );
+  const byClient =
+    (reportData?.summary ? reportData.byClient : cachedForKey?.byClient) ?? [];
   const logs = reportData?.logs ?? [];
-  const members = reportData?.members ?? [];
+  const members =
+    (reportData?.members && reportData.members.length > 0
+      ? reportData.members
+      : cachedForKey?.members) ?? [];
   const pagination = reportData?.pagination ?? { page: 1, limit: 20, total: 0, pages: 1 };
 
   const dailyChartData = useMemo(

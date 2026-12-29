@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, parseISO } from 'date-fns';
 import {
@@ -121,10 +121,38 @@ export default function WorksTimesheetPage() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
+  const filterKey = useMemo(
+    () =>
+      JSON.stringify({
+        search: debouncedSearch.trim(),
+        clientId,
+        employeeId: isAdmin ? employeeId : 'self',
+        status,
+        startDate,
+        endDate,
+      }),
+    [debouncedSearch, clientId, isAdmin, employeeId, status, startDate, endDate]
+  );
+
+  const cachedSummaryRef = useRef<{
+    key: string;
+    summary: TimesheetResponse['summary'];
+  } | null>(null);
+
+  const canSkipSummary =
+    page > 1 && cachedSummaryRef.current?.key === filterKey;
+
   const queryParams = useMemo(
     () => ({
       page,
       limit,
+      skipFilters: 'true',
+      ...(canSkipSummary
+        ? {
+            skipSummary: 'true',
+            cachedTotal: cachedSummaryRef.current?.summary.totalSessions ?? 0,
+          }
+        : {}),
       ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
       ...(clientId !== 'all' ? { clientId } : {}),
       ...(isAdmin && employeeId !== 'all' ? { employeeId } : {}),
@@ -135,6 +163,7 @@ export default function WorksTimesheetPage() {
     [
       page,
       limit,
+      canSkipSummary,
       debouncedSearch,
       clientId,
       isAdmin,
@@ -145,6 +174,12 @@ export default function WorksTimesheetPage() {
     ]
   );
 
+  const filtersQuery = useQuery({
+    queryKey: ['work', 'timesheet', 'filters'],
+    queryFn: () => workApi.getTimesheetFilters(),
+    staleTime: 10 * 60 * 1000,
+  });
+
   const timesheetQuery = useQuery({
     queryKey: ['work', 'timesheet', queryParams],
     queryFn: () => workApi.getTimesheet(queryParams),
@@ -154,14 +189,27 @@ export default function WorksTimesheetPage() {
   });
 
   const payload = timesheetQuery.data?.data as TimesheetResponse | undefined;
+  useEffect(() => {
+    if (payload?.summary) {
+      cachedSummaryRef.current = { key: filterKey, summary: payload.summary };
+    }
+  }, [payload?.summary, filterKey]);
+
   const logs = payload?.logs ?? [];
-  const summary = payload?.summary ?? {
-    totalSessions: 0,
-    totalSeconds: 0,
-    activeCount: 0,
-  };
-  const clients = payload?.clients ?? [];
-  const members = payload?.members ?? [];
+  const summary =
+    payload?.summary ??
+    (cachedSummaryRef.current?.key === filterKey
+      ? cachedSummaryRef.current.summary
+      : {
+          totalSessions: 0,
+          totalSeconds: 0,
+          activeCount: 0,
+        });
+  const filterPayload = filtersQuery.data?.data as
+    | Pick<TimesheetResponse, 'clients' | 'members'>
+    | undefined;
+  const clients = filterPayload?.clients ?? payload?.clients ?? [];
+  const members = filterPayload?.members ?? payload?.members ?? [];
   const pagination = payload?.pagination ?? { page: 1, limit, total: 0, pages: 1 };
 
   const pageNumbers = useMemo(() => {
