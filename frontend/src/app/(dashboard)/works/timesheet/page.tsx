@@ -112,6 +112,7 @@ export default function WorksTimesheetPage() {
 
   const [importOpen, setImportOpen] = useState(false);
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(50);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
   const [clientId, setClientId] = useState('all');
@@ -123,7 +124,7 @@ export default function WorksTimesheetPage() {
   const queryParams = useMemo(
     () => ({
       page,
-      limit: 20,
+      limit,
       ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
       ...(clientId !== 'all' ? { clientId } : {}),
       ...(canManage && employeeId !== 'all' ? { employeeId } : {}),
@@ -133,6 +134,7 @@ export default function WorksTimesheetPage() {
     }),
     [
       page,
+      limit,
       debouncedSearch,
       clientId,
       canManage,
@@ -158,7 +160,40 @@ export default function WorksTimesheetPage() {
   };
   const clients = payload?.clients ?? [];
   const members = payload?.members ?? [];
-  const pagination = payload?.pagination ?? { page: 1, limit: 20, total: 0, pages: 1 };
+  const pagination = payload?.pagination ?? { page: 1, limit, total: 0, pages: 1 };
+
+  const pageNumbers = useMemo(() => {
+    const totalPages = Math.max(1, pagination.pages);
+    const current = Math.min(Math.max(1, pagination.page), totalPages);
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const items: Array<number | 'ellipsis-left' | 'ellipsis-right'> = [];
+    if (current <= 4) {
+      items.push(1, 2, 3, 4, 5, 'ellipsis-right', totalPages);
+    } else if (current >= totalPages - 3) {
+      items.push(
+        1,
+        'ellipsis-left',
+        totalPages - 4,
+        totalPages - 3,
+        totalPages - 2,
+        totalPages - 1,
+        totalPages
+      );
+    } else {
+      items.push(
+        1,
+        'ellipsis-left',
+        current - 1,
+        current,
+        current + 1,
+        'ellipsis-right',
+        totalPages
+      );
+    }
+    return items;
+  }, [pagination.page, pagination.pages]);
 
   const hasFilters =
     Boolean(search.trim()) ||
@@ -672,47 +707,102 @@ export default function WorksTimesheetPage() {
               </div>
 
               {/* Pagination */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <p className="text-[11px] text-[#546359]">
-                  Page{' '}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <div className="flex items-center gap-2 text-xs text-[#546359]">
+                  <span>Show</span>
+                  <Select
+                    value={String(limit)}
+                    onValueChange={(val) => {
+                      const nextLimit = Number(val) || 50;
+                      setLimit(nextLimit);
+                      setPage(1);
+                    }}
+                  >
+                    <SelectTrigger className="h-8 w-[72px] border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-[#1d2d22]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="10">10</SelectItem>
+                      <SelectItem value="25">25</SelectItem>
+                      <SelectItem value="50">50</SelectItem>
+                      <SelectItem value="100">100</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <span>entries</span>
+                </div>
+
+                <p className="text-xs text-[#546359]">
+                  Showing{' '}
                   <span className="font-semibold text-[#1d2d22]">
-                    {pagination.page}
+                    {pagination.total === 0
+                      ? 0
+                      : ((pagination.page - 1) * pagination.limit + 1).toLocaleString()}
+                  </span>{' '}
+                  to{' '}
+                  <span className="font-semibold text-[#1d2d22]">
+                    {Math.min(
+                      pagination.page * pagination.limit,
+                      pagination.total
+                    ).toLocaleString()}
                   </span>{' '}
                   of{' '}
                   <span className="font-semibold text-[#1d2d22]">
-                    {pagination.pages}
+                    {pagination.total.toLocaleString()}
                   </span>{' '}
-                  ({pagination.total} sessions)
+                  entries
                 </p>
 
-                {pagination.pages > 1 && (
-                  <div className="flex items-center gap-1">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={page <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs"
-                    >
-                      <ChevronLeft className="mr-0.5 h-3.5 w-3.5" />
-                      Prev
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={page >= pagination.pages}
-                      onClick={() =>
-                        setPage((p) => Math.min(pagination.pages, p + 1))
-                      }
-                      className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs"
-                    >
-                      Next
-                      <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                )}
+                <div className="flex flex-wrap items-center gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="h-8 border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#546359]"
+                  >
+                    Previous
+                  </Button>
+
+                  {pageNumbers.map((item) =>
+                    typeof item === 'number' ? (
+                      <Button
+                        key={item}
+                        type="button"
+                        size="sm"
+                        variant={item === pagination.page ? 'default' : 'outline'}
+                        onClick={() => setPage(item)}
+                        className={
+                          item === pagination.page
+                            ? 'h-8 min-w-[32px] bg-[#244530] px-2.5 text-xs font-semibold text-white hover:bg-[#1d2d22]'
+                            : 'h-8 min-w-[32px] border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#546359] hover:bg-[#f7f9f3]'
+                        }
+                      >
+                        {item}
+                      </Button>
+                    ) : (
+                      <span
+                        key={item}
+                        className="px-1.5 text-xs text-[#546359] select-none"
+                      >
+                        ...
+                      </span>
+                    )
+                  )}
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={page >= pagination.pages}
+                    onClick={() =>
+                      setPage((p) => Math.min(pagination.pages, p + 1))
+                    }
+                    className="h-8 border-[#e1e6dc] bg-[#fefffb] px-2.5 text-xs text-[#546359]"
+                  >
+                    Next
+                  </Button>
+                </div>
               </div>
             </>
           )}
