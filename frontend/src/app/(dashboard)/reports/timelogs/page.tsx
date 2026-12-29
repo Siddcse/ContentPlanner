@@ -713,7 +713,7 @@ export default function TimelogReportPage() {
       </div>
 
       {/* Employee & Client Time Breakdown */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <Card className="gap-0 border border-[#e1e6dc] bg-[#fefffb] py-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-0">
           <CardHeader className="flex flex-row items-center justify-between border-b border-[#e1e6dc] px-6 py-4">
             <div>
