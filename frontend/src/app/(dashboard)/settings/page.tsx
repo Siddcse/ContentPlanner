@@ -150,6 +150,7 @@ const profileSchema = z.object({
   department: z.string().trim().max(80).optional().or(z.literal('')),
   gender: z.string().trim().max(30).optional().or(z.literal('')),
   dateOfBirth: z.string().trim().optional().or(z.literal('')),
+  joiningDate: z.string().trim().optional().or(z.literal('')),
   country: z.string().trim().max(60).optional().or(z.literal('')),
   location: z.string().trim().max(100).optional().or(z.literal('')),
   skills: z.string().trim().max(200).optional().or(z.literal('')),
@@ -318,6 +319,7 @@ export default function SettingsPage() {
       department: '',
       gender: '',
       dateOfBirth: '',
+      joiningDate: '',
       country: 'India',
       location: '',
       skills: '',
@@ -331,6 +333,10 @@ export default function SettingsPage() {
       const dobStr = user.dateOfBirth
         ? new Date(user.dateOfBirth).toISOString().slice(0, 10)
         : '';
+      const joiningSource = user.joiningDate || user.createdAt;
+      const joiningStr = joiningSource
+        ? new Date(joiningSource).toISOString().slice(0, 10)
+        : '';
       profileForm.reset({
         salutation: user.salutation ?? 'Mr',
         name: user.name ?? '',
@@ -341,6 +347,7 @@ export default function SettingsPage() {
         department: user.department ?? '',
         gender: user.gender ?? '',
         dateOfBirth: dobStr,
+        joiningDate: joiningStr,
         country: user.country ?? 'India',
         location: user.location ?? '',
         skills: user.skills ?? '',
@@ -412,6 +419,7 @@ export default function SettingsPage() {
         department: values.department || '',
         gender: values.gender || '',
         dateOfBirth: values.dateOfBirth || null,
+        ...(isAgencyAdmin ? { joiningDate: values.joiningDate || null } : {}),
         country: values.country || 'India',
         location: values.location || '',
         skills: values.skills || '',
@@ -919,6 +927,21 @@ export default function SettingsPage() {
                             type="date"
                             {...profileForm.register('dateOfBirth')}
                           />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="profile-joining-date">Joining Date</Label>
+                          <Input
+                            id="profile-joining-date"
+                            type="date"
+                            disabled={!isAgencyAdmin}
+                            {...profileForm.register('joiningDate')}
+                          />
+                          {!isAgencyAdmin && (
+                            <p className="text-xs text-[#64746a]">
+                              Managed by your agency admin.
+                            </p>
+                          )}
                         </div>
 
                         <div className="space-y-2">

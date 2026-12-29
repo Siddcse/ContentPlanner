@@ -66,6 +66,8 @@ export const authApi = {
     googleCalendarEnabled?: boolean;
     password?: string;
     avatar?: string;
+    dateOfBirth?: string | null;
+    joiningDate?: string | null;
   }) => {
     const res = await api.put('/auth/profile', data);
     return res.data;
