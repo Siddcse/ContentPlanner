@@ -28,6 +28,8 @@ import {
   ArrowLeft,
   BarChart3,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   FolderKanban,
   Radio,
@@ -159,6 +161,8 @@ export default function ClientProgressDetailPage({
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
 
   const [dateFilterOpen, setDateFilterOpen] = useState(false);
+  const [taskPage, setTaskPage] = useState(1);
+  const TASKS_PAGE_SIZE = 20;
   const [dateFilter, setDateFilter] = useState('');
   const [monthFilter, setMonthFilter] = useState('all');
   const [customMonth, setCustomMonth] = useState(() => new Date().getMonth());
@@ -887,51 +891,109 @@ export default function ClientProgressDetailPage({
                 No tasks recorded for this company yet.
               </CardContent>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#e1e6dc] bg-[#f7f9f3] text-[#546359]">
-                    <tr>
-                      <th className="px-4 py-3 font-semibold uppercase tracking-wider">Task</th>
-                      <th className="px-3 py-3 font-semibold uppercase tracking-wider">Assigned Employee</th>
-                      <th className="px-3 py-3 font-semibold uppercase tracking-wider">Due Date</th>
-                      <th className="px-3 py-3 font-semibold uppercase tracking-wider">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#e1e6dc]">
-                    {companyTasks.map((task) => {
-                      const ws = task.workStatus || 'pending';
-                      return (
-                        <tr key={task._id} className="hover:bg-[#f7f9f3]/60">
-                          <td className="px-4 py-3 font-semibold text-[#1d2d22]">
-                            {task.title}
-                          </td>
-                          <td className="px-3 py-3 text-[#546359]">
-                            {task.assignedTo?.name || 'Unassigned'}
-                          </td>
-                          <td className="px-3 py-3 text-[#546359]">
-                            {formatDateSafe(task.deadline || task.scheduledDate)}
-                          </td>
-                          <td className="px-3 py-3">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <Badge
-                                variant="outline"
-                                className={WORK_STATUS_BADGE[ws] || ''}
-                              >
-                                {ws.replace('_', ' ')}
-                              </Badge>
-                              {task.isOverdue && (
-                                <Badge className="bg-rose-100 text-rose-700">
-                                  Overdue
-                                </Badge>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[#e1e6dc] bg-[#f7f9f3] text-[#546359]">
+                      <tr>
+                        <th className="px-4 py-3 font-semibold uppercase tracking-wider">Task</th>
+                        <th className="px-3 py-3 font-semibold uppercase tracking-wider">Assigned Employee</th>
+                        <th className="px-3 py-3 font-semibold uppercase tracking-wider">Due Date</th>
+                        <th className="px-3 py-3 font-semibold uppercase tracking-wider">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#e1e6dc]">
+                      {(() => {
+                        const totalPages = Math.max(1, Math.ceil(companyTasks.length / TASKS_PAGE_SIZE));
+                        const currentPage = Math.min(taskPage, totalPages);
+                        const startIdx = (currentPage - 1) * TASKS_PAGE_SIZE;
+                        return companyTasks.slice(startIdx, startIdx + TASKS_PAGE_SIZE).map((task) => {
+                          const ws = task.workStatus || 'pending';
+                          return (
+                            <tr key={task._id} className="hover:bg-[#f7f9f3]/60">
+                              <td className="px-4 py-3 font-semibold text-[#1d2d22]">
+                                {task.title}
+                              </td>
+                              <td className="px-3 py-3 text-[#546359]">
+                                {task.assignedTo?.name || 'Unassigned'}
+                              </td>
+                              <td className="px-3 py-3 text-[#546359]">
+                                {formatDateSafe(task.deadline || task.scheduledDate)}
+                              </td>
+                              <td className="px-3 py-3">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <Badge
+                                    variant="outline"
+                                    className={WORK_STATUS_BADGE[ws] || ''}
+                                  >
+                                    {ws.replace('_', ' ')}
+                                  </Badge>
+                                  {task.isOverdue && (
+                                    <Badge className="bg-rose-100 text-rose-700">
+                                      Overdue
+                                    </Badge>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        });
+                      })()}
+                    </tbody>
+                  </table>
+                </div>
+
+                {(() => {
+                  const totalPages = Math.max(1, Math.ceil(companyTasks.length / TASKS_PAGE_SIZE));
+                  const currentPage = Math.min(taskPage, totalPages);
+                  const startNum = (currentPage - 1) * TASKS_PAGE_SIZE + 1;
+                  const endNum = Math.min(currentPage * TASKS_PAGE_SIZE, companyTasks.length);
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e1e6dc] bg-[#f7f9f3]/60 px-4 py-3">
+                      <span className="text-xs text-[#546359]">
+                        Showing{' '}
+                        <span className="font-semibold text-[#1d2d22]">{startNum}</span>
+                        {' – '}
+                        <span className="font-semibold text-[#1d2d22]">{endNum}</span> of{' '}
+                        <span className="font-semibold text-[#1d2d22]">{companyTasks.length}</span> tasks
+                      </span>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-[#546359]">
+                          Page <span className="font-semibold text-[#1d2d22]">{currentPage}</span> of{' '}
+                          <span className="font-semibold text-[#1d2d22]">{totalPages}</span>
+                        </span>
+                        {totalPages > 1 && (
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={currentPage <= 1}
+                              onClick={() => setTaskPage((p) => Math.max(1, p - 1))}
+                              className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs"
+                            >
+                              <ChevronLeft className="mr-0.5 h-3.5 w-3.5" />
+                              Prev
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={currentPage >= totalPages}
+                              onClick={() => setTaskPage((p) => Math.min(totalPages, p + 1))}
+                              className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs"
+                            >
+                              Next
+                              <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </>
             )}
           </Card>
         </>
