@@ -413,13 +413,14 @@ export default function SettingsPage() {
       const payload = {
         salutation: values.salutation || 'Mr',
         name: values.name,
+        email: values.email,
         phone: values.phone || '',
         avatar: values.avatar || '',
         profession: values.profession || '',
         department: values.department || '',
         gender: values.gender || '',
         dateOfBirth: values.dateOfBirth || null,
-        ...(isAgencyAdmin ? { joiningDate: values.joiningDate || null } : {}),
+        joiningDate: values.joiningDate || null,
         country: values.country || 'India',
         location: values.location || '',
         skills: values.skills || '',
@@ -816,15 +817,16 @@ export default function SettingsPage() {
                           <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                           <Input
                             id="profile-email"
-                            readOnly
-                            disabled
-                            className="bg-[#f7f9f3] pl-9 text-[#546359]"
+                            type="email"
+                            className="pl-9"
                             {...profileForm.register('email')}
                           />
                         </div>
-                        <p className="text-xs text-slate-400">
-                          Email address cannot be changed.
-                        </p>
+                        {profileForm.formState.errors.email && (
+                          <p className="text-xs text-red-500">
+                            {profileForm.formState.errors.email.message}
+                          </p>
+                        )}
                       </div>
 
                       <div className="space-y-2">
@@ -934,14 +936,8 @@ export default function SettingsPage() {
                           <Input
                             id="profile-joining-date"
                             type="date"
-                            disabled={!isAgencyAdmin}
                             {...profileForm.register('joiningDate')}
                           />
-                          {!isAgencyAdmin && (
-                            <p className="text-xs text-[#64746a]">
-                              Managed by your agency admin.
-                            </p>
-                          )}
                         </div>
 
                         <div className="space-y-2">

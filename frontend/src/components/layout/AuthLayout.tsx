@@ -77,9 +77,9 @@ export function AuthLayout({ children }: AuthLayoutProps) {
 
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-[9px] border border-[#e1e6dc] bg-[#fefffb] px-3.5 py-2 text-sm font-semibold text-[#244530] transition-colors hover:bg-[#eef2e8]"
+            className="group inline-flex items-center gap-2 rounded-full border border-[#d6ded1] bg-[#fefffb] px-4 py-2 text-[13px] font-medium text-[#1d2d22] shadow-xs transition-all duration-200 hover:border-[#244530]/35 hover:bg-white hover:text-[#244530] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#244530]/20"
           >
-            <ArrowLeft className="size-3.5" />
+            <ArrowLeft className="size-3.5 text-[#546359] transition-transform duration-200 group-hover:-translate-x-0.5 group-hover:text-[#244530]" />
             <span>Back to home</span>
           </Link>
         </div>
