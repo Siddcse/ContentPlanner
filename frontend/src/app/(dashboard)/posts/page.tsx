@@ -93,7 +93,7 @@ import {
   getStatusLabel,
 } from '@/components/posts/postHelpers';
 
-const PAGE_LIMIT = 50;
+const PAGE_LIMIT = 250;
 
 interface WeekGroup {
   key: string;
