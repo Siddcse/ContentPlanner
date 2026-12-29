@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
@@ -31,7 +32,6 @@ import { teamApi } from '@/services/api';
 import { CsvImportDialog } from '@/components/common/CsvImportDialog';
 import { InviteTeamDialog } from '@/components/team/InviteTeamDialog';
 import {
-  AssignWorkDialog,
   EditCurrentWorkDialog,
   RemoveMemberDialog,
 } from '@/components/team/TeamDialogs';
@@ -73,6 +73,7 @@ import {
 } from '@/components/ui/table';
 
 export default function TeamPage() {
+  const router = useRouter();
   const currentUser = useAuthStore((state) => state.user);
   const isSuperAdmin = currentUser?.role === 'super_admin';
   const isAgencyAdmin =
@@ -93,8 +94,6 @@ export default function TeamPage() {
   const [myWorkDraft, setMyWorkDraft] = useState<string | null>(null);
   const [editingWorkMember, setEditingWorkMember] = useState<TeamMember | null>(null);
   const [dialogWorkInput, setDialogWorkInput] = useState('');
-  const [assigningWorkMember, setAssigningWorkMember] = useState<TeamMember | null>(null);
-  const [assignWorkInput, setAssignWorkInput] = useState('');
   const [expandedMembers, setExpandedMembers] = useState<Record<string, boolean>>({});
 
   const toggleExpandMember = (id: string) => {
@@ -241,40 +240,6 @@ export default function TeamPage() {
           err?.response?.data?.message ||
           err?.message ||
           'Failed to update current work'
-      );
-    },
-  });
-
-  const assignWorkMutation = useMutation({
-    mutationFn: async ({
-      memberId,
-      assignedWork,
-    }: {
-      memberId: string;
-      assignedWork: string;
-    }) => {
-      const res = await api.patch(`/team/${memberId}`, { assignedWork });
-      return res.data;
-    },
-    onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['team'] });
-      toast.success(
-        variables.assignedWork.trim()
-          ? 'Work assigned to team member'
-          : 'Assigned work cleared'
-      );
-      setAssigningWorkMember(null);
-    },
-    onError: (error: unknown) => {
-      const err = error as {
-        response?: { data?: { error?: string; message?: string } };
-        message?: string;
-      };
-      toast.error(
-        err?.response?.data?.error ||
-          err?.response?.data?.message ||
-          err?.message ||
-          'Failed to assign work'
       );
     },
   });
@@ -879,10 +844,11 @@ export default function TeamPage() {
                           </DropdownMenuItem>
                           {isAgencyAdmin && (
                             <DropdownMenuItem
-                              onClick={() => {
-                                setAssigningWorkMember(member);
-                                setAssignWorkInput(member.assignedWork ?? '');
-                              }}
+                              onClick={() =>
+                                router.push(
+                                  `/team/${member.publicId || member._id}/assign-work`
+                                )
+                              }
                             >
                               <Briefcase className="h-4 w-4 text-[#244530]" />
                               Assign Work
@@ -971,10 +937,9 @@ export default function TeamPage() {
                     setEditingWorkMember(member);
                     setDialogWorkInput(member.currentWork ?? '');
                   }}
-                  onAssignWork={() => {
-                    setAssigningWorkMember(member);
-                    setAssignWorkInput(member.assignedWork ?? '');
-                  }}
+                  onAssignWork={() =>
+                    router.push(`/team/${member.publicId || member._id}/assign-work`)
+                  }
                   onChangeRole={(role) =>
                     updateRoleMutation.mutate({ member, role })
                   }
@@ -1013,17 +978,6 @@ export default function TeamPage() {
         open={inviteOpen}
         onOpenChange={setInviteOpen}
         initialMode={inviteMode}
-      />
-
-      <AssignWorkDialog
-        member={assigningWorkMember}
-        value={assignWorkInput}
-        isPending={assignWorkMutation.isPending}
-        onChange={setAssignWorkInput}
-        onClose={() => setAssigningWorkMember(null)}
-        onSubmit={(memberId, assignedWork) =>
-          assignWorkMutation.mutate({ memberId, assignedWork })
-        }
       />
 
       <EditCurrentWorkDialog

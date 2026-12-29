@@ -127,7 +127,7 @@ export default function WorksTimesheetPage() {
       limit,
       ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
       ...(clientId !== 'all' ? { clientId } : {}),
-      ...(canManage && employeeId !== 'all' ? { employeeId } : {}),
+      ...(isAdmin && employeeId !== 'all' ? { employeeId } : {}),
       ...(status !== 'all' ? { status } : {}),
       ...(startDate ? { startDate } : {}),
       ...(endDate ? { endDate } : {}),
@@ -137,7 +137,7 @@ export default function WorksTimesheetPage() {
       limit,
       debouncedSearch,
       clientId,
-      canManage,
+      isAdmin,
       employeeId,
       status,
       startDate,
@@ -463,7 +463,7 @@ export default function WorksTimesheetPage() {
               />
             </div>
 
-            {canManage && (
+            {isAdmin && (
               <Select
                 value={employeeId}
                 onValueChange={(val) => {

@@ -35,7 +35,6 @@ import {
   getInitials,
 } from '@/components/team/teamHelpers';
 import { EditEmployeeDialog } from '@/components/team/EditEmployeeDialog';
-import { AssignWorkDialog } from '@/components/team/TeamDialogs';
 import { ClientLogo } from '@/components/clients/ClientLogo';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -134,8 +133,6 @@ export function EmployeeProfileView({
     isSuperAdmin || currentUser?.role === 'agency_admin';
 
   const [editOpen, setEditOpen] = useState(false);
-  const [assignWorkOpen, setAssignWorkOpen] = useState(false);
-  const [assignWorkInput, setAssignWorkInput] = useState('');
 
   const memberQuery = useQuery<{ data: EmployeeDetail }>({
     queryKey: ['team', 'member', id],
@@ -166,7 +163,6 @@ export function EmployeeProfileView({
       queryClient.invalidateQueries({ queryKey: ['team'] });
       toast.success('Employee profile updated');
       setEditOpen(false);
-      setAssignWorkOpen(false);
     },
     onError: (err: unknown) => {
       const e = err as {
@@ -479,10 +475,11 @@ export function EmployeeProfileView({
                         {isAdmin && (
                           <>
                             <DropdownMenuItem
-                              onClick={() => {
-                                setAssignWorkInput(member.assignedWork || '');
-                                setAssignWorkOpen(true);
-                              }}
+                              render={
+                                <Link
+                                  href={`/team/${member.publicId || member._id}/assign-work`}
+                                />
+                              }
                             >
                               <ClipboardList className="mr-2 h-3.5 w-3.5" />
                               Assign Work
@@ -958,17 +955,6 @@ export function EmployeeProfileView({
           teamMembers={teamMembers}
           isPending={updateMemberMutation.isPending}
           onSubmit={(payload) => updateMemberMutation.mutate(payload)}
-        />
-
-        <AssignWorkDialog
-          member={assignWorkOpen ? member : null}
-          value={assignWorkInput}
-          isPending={updateMemberMutation.isPending}
-          onChange={setAssignWorkInput}
-          onClose={() => setAssignWorkOpen(false)}
-          onSubmit={(_memberId, assignedWork) =>
-            updateMemberMutation.mutate({ assignedWork })
-          }
         />
       </div>
     </TooltipProvider>
