@@ -160,7 +160,6 @@ export default function EmployeeProgressPage() {
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Pending</th>
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Total Tasks</th>
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">In Progress</th>
-                  <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Pending Review</th>
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Completed</th>
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Rejected</th>
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Overdue</th>
@@ -184,9 +183,6 @@ export default function EmployeeProgressPage() {
                     </td>
                     <td className="px-3 py-3.5">
                       <Skeleton className="h-4 w-10 bg-[#e3e9de]" />
-                    </td>
-                    <td className="px-3 py-3.5">
-                      <Skeleton className="h-6 w-10 rounded-full bg-[#e3e9de]" />
                     </td>
                     <td className="px-3 py-3.5">
                       <Skeleton className="h-6 w-10 rounded-full bg-[#e3e9de]" />
@@ -225,7 +221,6 @@ export default function EmployeeProgressPage() {
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Pending</th>
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Total Tasks</th>
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">In Progress</th>
-                  <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Pending Review</th>
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Completed</th>
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Rejected</th>
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Overdue</th>
@@ -279,11 +274,6 @@ export default function EmployeeProgressPage() {
                     <td className="px-3 py-3.5">
                       <span className="rounded-full bg-[#e7f0e3] px-3 py-1 text-sm font-semibold text-[#244530] tabular-nums">
                         {row.inProgress}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3.5">
-                      <span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-800 tabular-nums">
-                        {row.submitted}
                       </span>
                     </td>
                     <td className="px-3 py-3.5">
