@@ -312,6 +312,25 @@ export default function PostsPage() {
   });
   const teamMembers = teamQuery.data?.data ?? [];
 
+  const hasExplicitDateOrSearch =
+    Boolean(dateFilter) ||
+    Boolean(dateRangeFilter.startDate) ||
+    Boolean(dateRangeFilter.endDate) ||
+    Boolean(debouncedSearch) ||
+    statusFilter !== 'all' ||
+    viewMode === 'trash';
+
+  let effectiveStartDate = !dateFilter ? dateRangeFilter.startDate : undefined;
+  let effectiveEndDate = !dateFilter ? dateRangeFilter.endDate : undefined;
+  if (!hasExplicitDateOrSearch && monthFilter !== 'all') {
+    if (monthFilter === 'current_upcoming') {
+      effectiveStartDate = format(startOfMonth(new Date()), 'yyyy-MM-dd');
+    } else if (/^\d{4}-\d{2}$/.test(monthFilter)) {
+      effectiveStartDate = `${monthFilter}-01`;
+      effectiveEndDate = format(endOfMonth(parseISO(`${monthFilter}-01`)), 'yyyy-MM-dd');
+    }
+  }
+
   const postsQuery = useQuery<ApiResponse<PostListItem[]>>({
     queryKey: [
       'posts',
@@ -322,9 +341,10 @@ export default function PostsPage() {
         platform: platformFilter,
         status: statusFilter,
         date: dateFilter,
-        startDate: dateRangeFilter.startDate,
-        endDate: dateRangeFilter.endDate,
+        startDate: effectiveStartDate,
+        endDate: effectiveEndDate,
         dateField: dateRangeFilter.dateField,
+        monthFilter,
         viewMode,
       },
     ],
@@ -338,8 +358,8 @@ export default function PostsPage() {
         platform: platformFilter !== 'all' ? platformFilter : undefined,
         status: statusFilter !== 'all' ? statusFilter : undefined,
         date: dateFilter || undefined,
-        startDate: !dateFilter ? dateRangeFilter.startDate : undefined,
-        endDate: !dateFilter ? dateRangeFilter.endDate : undefined,
+        startDate: effectiveStartDate,
+        endDate: effectiveEndDate,
         dateField: dateRangeFilter.dateField,
         onlyDeleted: viewMode === 'trash' ? true : undefined,
       }),
