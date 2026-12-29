@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   addDays,
   endOfMonth,
@@ -380,6 +380,7 @@ export default function TaskReportPage() {
   const clientListQuery = useQuery({
     queryKey: ['clients', 'task-report-filter'],
     queryFn: () => clientsApi.getClients({ limit: 100 }),
+    staleTime: 60000,
   });
 
   const clientOptions: Client[] = useMemo(() => {
@@ -403,6 +404,8 @@ export default function TaskReportPage() {
   const taskReportQuery = useQuery({
     queryKey: ['reports', 'tasks', queryParams],
     queryFn: () => reportsApi.getTasks(queryParams),
+    placeholderData: keepPreviousData,
+    staleTime: 20000,
   });
 
   const reportData: TaskReportResponse | undefined = taskReportQuery.data?.data;

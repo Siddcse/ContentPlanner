@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, parseISO } from 'date-fns';
 import {
   CheckSquare,
@@ -167,6 +167,8 @@ export default function WorksTasksPage() {
   const tasksQuery = useQuery({
     queryKey: ['work', 'tasks-directory', queryParams],
     queryFn: () => workApi.getTasksDirectory(queryParams),
+    placeholderData: keepPreviousData,
+    staleTime: 15000,
     refetchInterval: 30000,
   });
 

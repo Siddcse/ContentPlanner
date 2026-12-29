@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   endOfMonth,
   endOfWeek,
@@ -93,7 +93,7 @@ import {
   getStatusLabel,
 } from '@/components/posts/postHelpers';
 
-const PAGE_LIMIT = 250;
+const PAGE_LIMIT = 50;
 
 interface WeekGroup {
   key: string;
@@ -301,6 +301,7 @@ export default function PostsPage() {
   const clientsQuery = useQuery<ApiResponse<Client[]>>({
     queryKey: ['clients', 'filter-options'],
     queryFn: () => clientsApi.getClients({ limit: 100 }),
+    staleTime: 60000,
   });
 
   const clients = clientsQuery.data?.data ?? [];
@@ -309,6 +310,7 @@ export default function PostsPage() {
     queryKey: ['team', 'bulk-reassign-options'],
     queryFn: () => teamApi.getTeam(),
     enabled: canAssign,
+    staleTime: 60000,
   });
   const teamMembers = teamQuery.data?.data ?? [];
 
@@ -363,6 +365,8 @@ export default function PostsPage() {
         dateField: dateRangeFilter.dateField,
         onlyDeleted: viewMode === 'trash' ? true : undefined,
       }),
+    placeholderData: keepPreviousData,
+    staleTime: 15000,
   });
 
   const invalidateAllPlanQueries = () => {
@@ -1120,7 +1124,14 @@ export default function PostsPage() {
             const isOverdueCheck = (p: PostListItem) => {
               const due = p.deadline || p.scheduledDate;
               if (!due) return false;
-              if (p.status === 'published' || p.status === 'cancelled' || p.workStatus === 'approved') {
+              if (
+                p.status === 'published' ||
+                p.status === 'approved' ||
+                p.status === 'cancelled' ||
+                p.workStatus === 'approved' ||
+                p.workStatus === 'submitted' ||
+                p.executionStatus === 'completed'
+              ) {
                 return false;
               }
               return new Date(due).getTime() < new Date().setHours(0, 0, 0, 0);

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   addDays,
   endOfMonth,
@@ -367,6 +367,7 @@ export default function TimelogReportPage() {
   const clientListQuery = useQuery({
     queryKey: ['clients', 'timelog-report-filter'],
     queryFn: () => clientsApi.getClients({ limit: 100 }),
+    staleTime: 60000,
   });
 
   const clientOptions: Client[] = useMemo(() => {
@@ -390,6 +391,8 @@ export default function TimelogReportPage() {
   const timelogQuery = useQuery({
     queryKey: ['reports', 'timelogs', queryParams],
     queryFn: () => reportsApi.getTimelogs(queryParams),
+    placeholderData: keepPreviousData,
+    staleTime: 20000,
   });
 
   const reportData: TimelogReportResponse | undefined = timelogQuery.data?.data;

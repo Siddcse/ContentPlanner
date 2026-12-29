@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, parseISO } from 'date-fns';
 import {
   Activity,
@@ -166,6 +166,8 @@ function AdminLiveTimelinePage() {
   const monitoringQuery = useQuery({
     queryKey: ['work', 'monitoring', 'live-timeline'],
     queryFn: () => workApi.getMonitoring({}),
+    placeholderData: keepPreviousData,
+    staleTime: 10000,
     refetchInterval: 15000,
   });
 
@@ -185,6 +187,8 @@ function AdminLiveTimelinePage() {
         ...(feedClientId !== 'all' ? { clientId: feedClientId } : {}),
         ...(feedAction !== 'all' ? { action: feedAction } : {}),
       }),
+    placeholderData: keepPreviousData,
+    staleTime: 10000,
     refetchInterval: 15000,
   });
 
