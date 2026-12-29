@@ -57,7 +57,7 @@ function AdminMonitoringPage() {
 
   const monitoringQuery = useQuery({
     queryKey: ['work', 'monitoring'],
-    queryFn: () => workApi.getMonitoring({}),
+    queryFn: () => workApi.getMonitoring({ includeTasks: 'false' }),
   });
 
   const data = monitoringQuery.data?.data;

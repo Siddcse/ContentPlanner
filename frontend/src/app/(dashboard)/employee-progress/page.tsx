@@ -40,7 +40,7 @@ export default function EmployeeProgressPage() {
 
   const monitoringQuery = useQuery({
     queryKey: ['work', 'monitoring', 'employee-progress'],
-    queryFn: () => workApi.getMonitoring({}),
+    queryFn: () => workApi.getMonitoring({ includeTasks: 'false' }),
   });
 
   const data = monitoringQuery.data?.data;
@@ -151,11 +151,64 @@ export default function EmployeeProgressPage() {
       </Card>
 
       {monitoringQuery.isLoading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {Array.from({ length: 4 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-36 w-full rounded-xl" />
-          ))}
-        </div>
+        <Card className="gap-0 overflow-hidden border-[#e1e6dc] bg-[#fefffb] py-0 shadow-2xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#e1e6dc] bg-[#f7f9f3] text-xs text-[#546359]">
+                <tr>
+                  <th className="px-4 py-3.5 font-semibold uppercase tracking-wider">Employee</th>
+                  <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Pending</th>
+                  <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Total Tasks</th>
+                  <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">In Progress</th>
+                  <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Pending Review</th>
+                  <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Completed</th>
+                  <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Rejected</th>
+                  <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Overdue</th>
+                  <th className="w-10 px-3 py-3.5" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#e1e6dc]">
+                {Array.from({ length: 8 }).map((_, idx) => (
+                  <tr key={idx}>
+                    <td className="px-4 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <Skeleton className="h-10 w-10 shrink-0 rounded-full bg-[#e3e9de]" />
+                        <div className="space-y-1.5">
+                          <Skeleton className="h-4 w-36 bg-[#e3e9de]" />
+                          <Skeleton className="h-3 w-24 bg-[#eef2ea]" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <Skeleton className="h-4 w-8 bg-[#e3e9de]" />
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <Skeleton className="h-4 w-10 bg-[#e3e9de]" />
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <Skeleton className="h-6 w-10 rounded-full bg-[#e3e9de]" />
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <Skeleton className="h-6 w-10 rounded-full bg-[#e3e9de]" />
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <Skeleton className="h-6 w-10 rounded-full bg-[#e3e9de]" />
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <Skeleton className="h-6 w-10 rounded-full bg-[#e3e9de]" />
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <Skeleton className="h-6 w-10 rounded-full bg-[#e3e9de]" />
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <Skeleton className="h-4 w-4 bg-[#eef2ea]" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       ) : filteredEmployees.length === 0 ? (
         <Card className="border-[#e1e6dc] bg-[#fefffb]">
           <CardContent className="py-12 text-center text-sm text-[#546359]">
@@ -173,7 +226,7 @@ export default function EmployeeProgressPage() {
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Total Tasks</th>
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">In Progress</th>
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Pending Review</th>
-                  <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Approved</th>
+                  <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Completed</th>
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Rejected</th>
                   <th className="px-3 py-3.5 font-semibold uppercase tracking-wider">Overdue</th>
                   <th className="w-10 px-3 py-3.5" />
