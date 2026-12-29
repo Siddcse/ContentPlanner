@@ -1,15 +1,17 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, parseISO } from 'date-fns';
 import {
   ChevronLeft,
   ChevronRight,
   Clock,
   Download,
+  Loader2,
   Search,
   Timer,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -40,12 +42,17 @@ import type { Client, User } from '@/types';
 interface TimesheetLogRow {
   _id: string;
   postId: string;
+  externalId?: string;
+  rowOrder?: number | null;
+  projectCode?: string;
+  projectName?: string;
   taskTitle: string;
   client?: Pick<Client, '_id' | 'name' | 'companyName' | 'logo'>;
   employee?: Pick<User, '_id' | 'name' | 'email' | 'avatar' | 'role' | 'profession'>;
   startedAt: string;
   endedAt?: string | null;
   status: 'active' | 'paused' | 'stopped';
+  grossSeconds?: number;
   durationSeconds: number;
 }
 
@@ -54,6 +61,7 @@ interface TimesheetResponse {
   summary: {
     totalSessions: number;
     totalSeconds: number;
+    totalGrossSeconds?: number;
     activeCount: number;
   };
   clients: Array<Pick<Client, '_id' | 'name' | 'companyName'>>;
@@ -76,15 +84,30 @@ const SESSION_STATUS_OPTIONS = [
 function formatDateTimeSafe(dateStr?: string | null) {
   if (!dateStr) return '—';
   try {
-    return format(parseISO(dateStr), 'dd MMM yyyy, h:mm a');
+    return format(parseISO(dateStr), 'dd-MM-yyyy hh:mm a');
   } catch {
     return '—';
   }
 }
 
+function formatDurationCompact(seconds?: number): string {
+  const s = Math.max(0, Math.round(seconds || 0));
+  if (s === 0) return '0s';
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const remS = s % 60;
+  const parts: string[] = [];
+  if (h > 0) parts.push(`${h}h`);
+  if (m > 0) parts.push(`${m}m`);
+  if (parts.length === 0 && remS > 0) parts.push(`${remS}s`);
+  return parts.join(' ') || '0s';
+}
+
 export default function WorksTimesheetPage() {
   const currentUser = useAuthStore((s) => s.user);
   const canManage = isManagement(currentUser?.role);
+  const isAdmin =
+    currentUser?.role === 'super_admin' || currentUser?.role === 'agency_admin';
   const queryClient = useQueryClient();
 
   const [importOpen, setImportOpen] = useState(false);
@@ -155,28 +178,48 @@ export default function WorksTimesheetPage() {
     setPage(1);
   };
 
+  const clearMutation = useMutation({
+    mutationFn: () => workApi.clearTimesheet(),
+    onSuccess: () => {
+      toast.success('All timesheet logs cleared');
+      queryClient.invalidateQueries({ queryKey: ['work'] });
+      setPage(1);
+    },
+    onError: (err: { response?: { data?: { message?: string } } }) => {
+      toast.error(err?.response?.data?.message || 'Failed to clear timesheet');
+    },
+  });
+
   const handleExportCsv = () => {
     if (logs.length === 0) {
       toast.error('No timesheet logs to export');
       return;
     }
     const headers = [
-      'Task',
-      'Client',
-      'Member',
+      '#',
+      'Id',
+      'Code',
+      'Tasks',
+      'Project',
+      'Name',
       'Start Time',
       'End Time',
-      'Duration',
-      'Status',
+      'Total Logged',
+      'Total Work Hour',
     ];
-    const rows = logs.map((row) => [
+    const rows = logs.map((row, idx) => [
+      String(row.rowOrder ?? (pagination.page - 1) * pagination.limit + idx + 1),
+      `"${(row.externalId || '—').replace(/"/g, '""')}"`,
+      `"${(row.projectCode || '--').replace(/"/g, '""')}"`,
       `"${(row.taskTitle || '').replace(/"/g, '""')}"`,
-      `"${(row.client?.companyName || row.client?.name || 'General').replace(/"/g, '""')}"`,
+      `"${(row.client?.companyName || row.client?.name || row.projectName || '--').replace(/"/g, '""')}"`,
       `"${(row.employee?.name || 'Member').replace(/"/g, '""')}"`,
       `"${formatDateTimeSafe(row.startedAt)}"`,
-      row.status === 'active' ? 'Active' : `"${formatDateTimeSafe(row.endedAt)}"`,
-      formatDurationHMS(row.durationSeconds || 0),
-      row.status === 'stopped' ? 'Completed' : row.status,
+      row.status === 'active' || !row.endedAt
+        ? 'Active'
+        : `"${formatDateTimeSafe(row.endedAt)}"`,
+      formatDurationCompact(row.grossSeconds ?? row.durationSeconds),
+      formatDurationCompact(row.durationSeconds),
     ]);
     const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -203,17 +246,42 @@ export default function WorksTimesheetPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          {canManage && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setImportOpen(true)}
-              className="h-9 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-[#1d2d22]"
-            >
-              <Upload className="mr-1.5 h-3.5 w-3.5 text-[#244530]" />
-              Import CSV
-            </Button>
+          {isAdmin && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={clearMutation.isPending || pagination.total === 0}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      'Remove all existing timesheet logs? This cannot be undone.'
+                    )
+                  ) {
+                    clearMutation.mutate();
+                  }
+                }}
+                className="h-9 border-rose-200 bg-[#fefffb] text-xs font-medium text-rose-700 hover:bg-rose-50"
+              >
+                {clearMutation.isPending ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                )}
+                Clear Timesheet
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setImportOpen(true)}
+                className="h-9 border-[#e1e6dc] bg-[#fefffb] text-xs font-medium text-[#1d2d22]"
+              >
+                <Upload className="mr-1.5 h-3.5 w-3.5 text-[#244530]" />
+                Import CSV
+              </Button>
+            </>
           )}
           <Button
             type="button"
@@ -488,18 +556,27 @@ export default function WorksTimesheetPage() {
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-[#e1e6dc] bg-[#f7f9f3] text-[11px] font-semibold uppercase tracking-wide text-[#546359]">
-                      <th className="px-3 py-2.5">Task &amp; Client</th>
-                      <th className="px-3 py-2.5">Member</th>
+                      <th className="px-3 py-2.5">#</th>
+                      <th className="px-3 py-2.5">Id</th>
+                      <th className="px-3 py-2.5">Code</th>
+                      <th className="px-3 py-2.5">Tasks</th>
+                      <th className="px-3 py-2.5">Project</th>
+                      <th className="px-3 py-2.5">Name</th>
                       <th className="px-3 py-2.5">Start Time</th>
                       <th className="px-3 py-2.5">End Time</th>
-                      <th className="px-3 py-2.5">Duration</th>
-                      <th className="px-3 py-2.5 text-right">Status</th>
+                      <th className="px-3 py-2.5">Total Logged</th>
+                      <th className="px-3 py-2.5 text-right">Total Work Hour</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#e1e6dc] bg-[#fefffb]">
                     {logs.map((row, idx) => {
+                      const rowNum =
+                        row.rowOrder ?? (pagination.page - 1) * pagination.limit + idx + 1;
                       const clientLabel =
-                        row.client?.companyName || row.client?.name || 'General';
+                        row.client?.companyName ||
+                        row.client?.name ||
+                        row.projectName ||
+                        '--';
                       const empName = row.employee?.name || 'Team Member';
                       const initials = empName
                         .split(' ')
@@ -513,14 +590,29 @@ export default function WorksTimesheetPage() {
                           key={row._id || `${row.postId}-${idx}`}
                           className="transition-colors hover:bg-[#f7f9f3]/70"
                         >
-                          <td className="max-w-[280px] px-3 py-2.5 align-middle">
+                          <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-[#546359] tabular-nums">
+                            {rowNum}
+                          </td>
+
+                          <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] font-medium text-[#1d2d22] tabular-nums">
+                            {row.externalId || '—'}
+                          </td>
+
+                          <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-[#546359]">
+                            {row.projectCode || '--'}
+                          </td>
+
+                          <td className="max-w-[260px] px-3 py-2.5 align-middle">
                             <p
                               className="truncate font-semibold text-[#1d2d22]"
                               title={row.taskTitle}
                             >
                               {row.taskTitle}
                             </p>
-                            <p className="truncate text-[11px] text-[#546359]">
+                          </td>
+
+                          <td className="max-w-[180px] px-3 py-2.5 align-middle">
+                            <p className="truncate text-[#546359]" title={clientLabel}>
                               {clientLabel}
                             </p>
                           </td>
@@ -552,7 +644,7 @@ export default function WorksTimesheetPage() {
                           </td>
 
                           <td className="whitespace-nowrap px-3 py-2.5 text-[#546359]">
-                            {row.status === 'active' ? (
+                            {row.status === 'active' || !row.endedAt ? (
                               <Badge
                                 variant="outline"
                                 className="border-emerald-200 bg-emerald-50 text-emerald-700"
@@ -565,28 +657,17 @@ export default function WorksTimesheetPage() {
                           </td>
 
                           <td className="whitespace-nowrap px-3 py-2.5">
-                            <span className="inline-flex items-center gap-1 rounded bg-[#f7f9f3] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#244530] ring-1 ring-[#e1e6dc]">
-                              {formatElapsedMinutes(row.durationSeconds || 0)}
+                            <span className="inline-flex items-center rounded bg-[#f7f9f3] px-2 py-0.5 font-mono text-[11px] font-medium text-[#546359] ring-1 ring-[#e1e6dc]">
+                              {formatDurationCompact(
+                                row.grossSeconds ?? row.durationSeconds
+                              )}
                             </span>
                           </td>
 
                           <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                            <Badge
-                              variant="outline"
-                              className={
-                                row.status === 'active'
-                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                  : row.status === 'paused'
-                                    ? 'border-amber-200 bg-amber-50 text-amber-700'
-                                    : 'border-[#c8dec0] bg-[#e7f0e3] text-[#244530]'
-                              }
-                            >
-                              {row.status === 'stopped'
-                                ? 'Completed'
-                                : row.status === 'active'
-                                  ? 'Running'
-                                  : 'Paused'}
-                            </Badge>
+                            <span className="inline-flex items-center rounded bg-[#e7f0e3] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#244530] ring-1 ring-[#c8dec0]">
+                              {formatDurationCompact(row.durationSeconds)}
+                            </span>
                           </td>
                         </tr>
                       );
@@ -649,10 +730,43 @@ export default function WorksTimesheetPage() {
         title="Import Timelogs from CSV"
         description="Upload a CSV file with work sessions. Sessions are linked to matching tasks/employees and deduplicated automatically."
         sampleFileName="timesheet-sample.csv"
-        sampleHeaders={['Task Title', 'Employee', 'Started At', 'Ended At', 'Duration']}
+        sampleHeaders={[
+          '#',
+          'Id',
+          'Code',
+          'Tasks',
+          'Project',
+          'Name',
+          'Start Time',
+          'End Time',
+          'Total Logged',
+          'Total Work Hour',
+        ]}
         sampleRows={[
-          ['Instagram Reel Edit', 'Mridul Vishwakarma', '2026-12-24 10:00', '2026-12-24 11:30', '01:30:00'],
-          ['Personal Design Work', 'Swarup Paul', '2026-12-24 14:00', '2026-12-24 15:00', '01:00:00'],
+          [
+            '1',
+            '9591',
+            'HHL_SMM',
+            'Fear of Root Canals vs Single-Sitting Reality',
+            'Heritage Hospitals',
+            'Anil Yadav',
+            '29-12-2026 12:06 pm',
+            'Active',
+            '20m',
+            '20m',
+          ],
+          [
+            '2',
+            '9590',
+            'PCP_SMM',
+            'PCP Daily Creatives',
+            'Prayag Clay Products',
+            'Mani Handa',
+            '26-12-2026 01:55 pm',
+            '26-12-2026 07:00 pm',
+            '5h 4m',
+            '1h 04m',
+          ],
         ]}
         onImport={async (rows) => {
           const res = await workApi.bulkImportTimesheet(rows);

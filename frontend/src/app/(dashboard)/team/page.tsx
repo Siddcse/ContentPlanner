@@ -719,6 +719,11 @@ export default function TeamPage() {
                 <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   Department
                 </TableHead>
+                {isAgencyAdmin && (
+                  <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
+                    HR (₹/hr)
+                  </TableHead>
+                )}
                 <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
                   Status
                 </TableHead>
@@ -825,6 +830,13 @@ export default function TeamPage() {
                     <TableCell className="whitespace-nowrap px-3 py-3.5 text-xs text-[#546359]">
                       {member.department || '—'}
                     </TableCell>
+                    {isAgencyAdmin && (
+                      <TableCell className="whitespace-nowrap px-3 py-3.5 text-xs font-semibold text-[#1d2d22] tabular-nums">
+                        {member.hourlyRate && member.hourlyRate > 0
+                          ? `₹${member.hourlyRate}`
+                          : '—'}
+                      </TableCell>
+                    )}
                     <TableCell className="px-3 py-3.5">
                       <Badge
                         variant="outline"

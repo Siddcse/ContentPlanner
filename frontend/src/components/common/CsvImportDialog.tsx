@@ -66,6 +66,7 @@ function parseCsvLine(line: string): string[] {
 }
 
 function normalizeHeader(h: string, hasPluralTasks = false): string {
+  if (h.trim() === '#') return 'rowOrder';
   const clean = h.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
   if (clean === 'tasks') return 'title';
   if (clean === 'task') return hasPluralTasks ? 'workStatus' : 'title';
@@ -90,6 +91,9 @@ function normalizeHeader(h: string, hasPluralTasks = false): string {
     role: 'role',
     employeeid: 'employeeNumber',
     employeenumber: 'employeeNumber',
+    hourlyrate: 'hourlyRate',
+    hr: 'hourlyRate',
+    id: 'externalId',
     tasktitle: 'title',
     taskwork: 'taskTitle',
     title: 'title',
@@ -122,8 +126,8 @@ function normalizeHeader(h: string, hasPluralTasks = false): string {
     endedat: 'endedAt',
     endtime: 'endedAt',
     duration: 'duration',
-    totallogged: 'duration',
-    totalworkhour: 'duration',
+    totallogged: 'totalLogged',
+    totalworkhour: 'totalWorkHour',
     totalminutes: 'durationMinutes',
     durationseconds: 'durationSeconds',
     durationminutes: 'durationMinutes',

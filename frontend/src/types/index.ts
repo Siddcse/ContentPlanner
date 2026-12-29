@@ -66,6 +66,8 @@ export interface User {
   bio?: string;
   skills?: string;
   portfolioUrl?: string;
+  hourlyRate?: number | null;
+  hourlyRateCurrency?: string;
   currentWork?: string;
   currentWorkUpdatedAt?: string;
   activeWorkSessionStart?: string | null;

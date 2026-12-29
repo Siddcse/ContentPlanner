@@ -529,6 +529,10 @@ export const workApi = {
     const res = await api.post('/work/timesheet/bulk', { logs });
     return res.data;
   },
+  clearTimesheet: async () => {
+    const res = await api.delete('/work/timesheet');
+    return res.data;
+  },
   bulkImportProjects: async (projects: Array<Record<string, unknown>>) => {
     const res = await api.post('/work/projects/bulk', { projects });
     return res.data;

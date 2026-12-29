@@ -61,6 +61,7 @@ export function EditEmployeeDialog({
   const [reportingTo, setReportingTo] = useState('none');
   const [skills, setSkills] = useState('');
   const [portfolioUrl, setPortfolioUrl] = useState('');
+  const [hourlyRate, setHourlyRate] = useState('');
   const [bio, setBio] = useState('');
 
   useEffect(() => {
@@ -84,6 +85,11 @@ export function EditEmployeeDialog({
     setReportingTo(repId || 'none');
     setSkills(member.skills || '');
     setPortfolioUrl(member.portfolioUrl || '');
+    setHourlyRate(
+      member.hourlyRate !== undefined && member.hourlyRate !== null
+        ? String(member.hourlyRate)
+        : ''
+    );
     setBio(member.bio || '');
   }, [member, open]);
 
@@ -118,6 +124,7 @@ export function EditEmployeeDialog({
       reportingTo: reportingTo === 'none' ? null : reportingTo,
       skills: skills.trim(),
       portfolioUrl: portfolioUrl.trim(),
+      hourlyRate: hourlyRate.trim() === '' ? 0 : Math.max(0, Number(hourlyRate) || 0),
       bio: bio.trim(),
     });
   };
@@ -291,15 +298,30 @@ export function EditEmployeeDialog({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="emp-skills">Skills</Label>
-            <Input
-              id="emp-skills"
-              value={skills}
-              onChange={(e) => setSkills(e.target.value)}
-              placeholder="Premiere Pro, After Effects, Motion Graphics..."
-              className="border-[#e1e6dc]"
-            />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="emp-hourly-rate">Hourly Rate (₹ / hr)</Label>
+              <Input
+                id="emp-hourly-rate"
+                type="number"
+                min="0"
+                step="0.01"
+                value={hourlyRate}
+                onChange={(e) => setHourlyRate(e.target.value)}
+                placeholder="e.g. 150"
+                className="border-[#e1e6dc]"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="emp-skills">Skills</Label>
+              <Input
+                id="emp-skills"
+                value={skills}
+                onChange={(e) => setSkills(e.target.value)}
+                placeholder="Premiere Pro, After Effects, Motion Graphics..."
+                className="border-[#e1e6dc]"
+              />
+            </div>
           </div>
 
           <div className="space-y-1.5">
