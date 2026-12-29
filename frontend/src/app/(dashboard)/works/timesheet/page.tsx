@@ -555,20 +555,20 @@ export default function WorksTimesheetPage() {
               <div className="overflow-x-auto rounded-lg border border-[#e1e6dc]">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[#e1e6dc] bg-[#f7f9f3] text-[11px] font-semibold uppercase tracking-wide text-[#546359]">
-                      <th className="px-3 py-2.5">#</th>
-                      <th className="px-3 py-2.5">Id</th>
-                      <th className="px-3 py-2.5">Code</th>
-                      <th className="px-3 py-2.5">Tasks</th>
-                      <th className="px-3 py-2.5">Project</th>
-                      <th className="px-3 py-2.5">Name</th>
-                      <th className="px-3 py-2.5">Start Time</th>
-                      <th className="px-3 py-2.5">End Time</th>
-                      <th className="px-3 py-2.5">Total Logged</th>
-                      <th className="px-3 py-2.5 text-right">Total Work Hour</th>
+                    <tr className="border-b border-[#e1e6dc] bg-[#f7f9f3] text-[10px] font-semibold uppercase tracking-wide text-[#546359]">
+                      <th className="px-2 py-2">#</th>
+                      <th className="px-2 py-2">Id</th>
+                      <th className="px-2 py-2">Code</th>
+                      <th className="px-2 py-2">Tasks</th>
+                      <th className="px-2 py-2">Project</th>
+                      <th className="px-2 py-2">Name</th>
+                      <th className="px-2 py-2">Start Time</th>
+                      <th className="px-2 py-2">End Time</th>
+                      <th className="px-2 py-2">Total Logged</th>
+                      <th className="px-2 py-2 text-right">Total Work Hour</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e1e6dc] bg-[#fefffb]">
+                  <tbody className="divide-y divide-[#e1e6dc] bg-[#fefffb] text-[11px]">
                     {logs.map((row, idx) => {
                       const rowNum =
                         row.rowOrder ?? (pagination.page - 1) * pagination.limit + idx + 1;
@@ -590,19 +590,19 @@ export default function WorksTimesheetPage() {
                           key={row._id || `${row.postId}-${idx}`}
                           className="transition-colors hover:bg-[#f7f9f3]/70"
                         >
-                          <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-[#546359] tabular-nums">
+                          <td className="whitespace-nowrap px-2 py-2 font-mono text-[11px] text-[#546359] tabular-nums">
                             {rowNum}
                           </td>
 
-                          <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] font-medium text-[#1d2d22] tabular-nums">
+                          <td className="whitespace-nowrap px-2 py-2 font-mono text-[11px] font-medium text-[#1d2d22] tabular-nums">
                             {row.externalId || '—'}
                           </td>
 
-                          <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-[#546359]">
+                          <td className="max-w-[95px] truncate px-2 py-2 font-mono text-[11px] text-[#546359]" title={row.projectCode || '--'}>
                             {row.projectCode || '--'}
                           </td>
 
-                          <td className="max-w-[260px] px-3 py-2.5 align-middle">
+                          <td className="max-w-[180px] px-2 py-2 align-middle">
                             <p
                               className="truncate font-semibold text-[#1d2d22]"
                               title={row.taskTitle}
@@ -611,43 +611,38 @@ export default function WorksTimesheetPage() {
                             </p>
                           </td>
 
-                          <td className="max-w-[180px] px-3 py-2.5 align-middle">
+                          <td className="max-w-[130px] px-2 py-2 align-middle">
                             <p className="truncate text-[#546359]" title={clientLabel}>
                               {clientLabel}
                             </p>
                           </td>
 
-                          <td className="whitespace-nowrap px-3 py-2.5">
-                            <div className="flex items-center gap-2">
-                              <Avatar className="h-6 w-6">
+                          <td className="whitespace-nowrap px-2 py-2">
+                            <div className="flex items-center gap-1.5">
+                              <Avatar className="h-5 w-5">
                                 <AvatarImage
                                   src={resolveAvatarUrl(row.employee?.avatar)}
                                   alt={empName}
                                 />
-                                <AvatarFallback className="bg-[#e7f0e3] text-[10px] font-semibold text-[#244530]">
+                                <AvatarFallback className="bg-[#e7f0e3] text-[9px] font-semibold text-[#244530]">
                                   {initials}
                                 </AvatarFallback>
                               </Avatar>
-                              <div>
-                                <p className="font-medium text-[#1d2d22]">{empName}</p>
-                                {row.employee?.profession && (
-                                  <p className="text-[10px] text-[#546359]">
-                                    {row.employee.profession}
-                                  </p>
-                                )}
+                              <div className="max-w-[130px]">
+                                <p className="truncate font-medium text-[#1d2d22]" title={empName}>{empName}</p>
                               </div>
                             </div>
                           </td>
 
-                          <td className="whitespace-nowrap px-3 py-2.5 text-[#546359]">
+                          <td className="whitespace-nowrap px-2 py-2 text-[11px] text-[#546359] tabular-nums">
                             {formatDateTimeSafe(row.startedAt)}
                           </td>
 
-                          <td className="whitespace-nowrap px-3 py-2.5 text-[#546359]">
+                          <td className="whitespace-nowrap px-2 py-2 text-[11px] text-[#546359] tabular-nums">
                             {row.status === 'active' || !row.endedAt ? (
                               <Badge
                                 variant="outline"
-                                className="border-emerald-200 bg-emerald-50 text-emerald-700"
+                                className="border-emerald-200 bg-emerald-50 px-1.5 py-0 text-[10px] text-emerald-700"
                               >
                                 Active
                               </Badge>
@@ -656,16 +651,16 @@ export default function WorksTimesheetPage() {
                             )}
                           </td>
 
-                          <td className="whitespace-nowrap px-3 py-2.5">
-                            <span className="inline-flex items-center rounded bg-[#f7f9f3] px-2 py-0.5 font-mono text-[11px] font-medium text-[#546359] ring-1 ring-[#e1e6dc]">
+                          <td className="whitespace-nowrap px-2 py-2">
+                            <span className="inline-flex items-center rounded bg-[#f7f9f3] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#546359] ring-1 ring-[#e1e6dc]">
                               {formatDurationCompact(
                                 row.grossSeconds ?? row.durationSeconds
                               )}
                             </span>
                           </td>
 
-                          <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                            <span className="inline-flex items-center rounded bg-[#e7f0e3] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#244530] ring-1 ring-[#c8dec0]">
+                          <td className="whitespace-nowrap px-2 py-2 text-right">
+                            <span className="inline-flex items-center rounded bg-[#e7f0e3] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#244530] ring-1 ring-[#c8dec0]">
                               {formatDurationCompact(row.durationSeconds)}
                             </span>
                           </td>
