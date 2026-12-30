@@ -136,19 +136,22 @@ export function AdminDashboardView() {
 
   const monitoringQuery = useQuery({
     queryKey: ['work', 'monitoring', 'admin-dashboard'],
-    queryFn: () => workApi.getMonitoring({}),
-    refetchInterval: 20000,
+    queryFn: () => workApi.getMonitoring({ summaryOnly: 'true' }),
+    staleTime: 15_000,
+    refetchInterval: 60_000,
   });
 
   const liveFeedQuery = useQuery({
     queryKey: ['work', 'live-feed', 'admin-dashboard'],
     queryFn: () => workApi.getLiveFeed({ limit: 8 }),
-    refetchInterval: 20000,
+    staleTime: 15_000,
+    refetchInterval: 60_000,
   });
 
   const overviewQuery = useQuery({
     queryKey: ['reports', 'overview', 'admin-dashboard'],
     queryFn: () => reportsApi.getOverview(),
+    staleTime: 30_000,
   });
 
   const batchesQuery = useQuery({
@@ -186,11 +189,14 @@ export function AdminDashboardView() {
     [data?.companyStats]
   );
   const tasks: MonitoringTask[] = useMemo(
-    () => data?.tasks ?? [],
-    [data?.tasks]
+    () => data?.activeTasks ?? data?.tasks ?? [],
+    [data?.activeTasks, data?.tasks]
   );
 
   const totalProjects = useMemo(() => {
+    if (typeof data?.totalProjects === 'number') {
+      return data.totalProjects;
+    }
     const activeProjectKeys = new Set<string>();
     for (const t of tasks) {
       const bId =
@@ -215,7 +221,7 @@ export function AdminDashboardView() {
       }
     }
     return activeProjectKeys.size;
-  }, [tasks]);
+  }, [data?.totalProjects, tasks]);
 
   const totalProjectTasks = summary.total;
   const onlineUserIds = useMemo(
