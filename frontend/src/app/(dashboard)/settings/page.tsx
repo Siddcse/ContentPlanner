@@ -173,6 +173,14 @@ const profileSchema = z.object({
   dateOfBirth: z.string().trim().optional().or(z.literal('')),
   joiningDate: z.string().trim().optional().or(z.literal('')),
   country: z.string().trim().max(60).optional().or(z.literal('')),
+  phoneCode: z.string().trim().max(10).optional().or(z.literal('')),
+  language: z.string().trim().max(40).optional().or(z.literal('')),
+  slackMemberId: z.string().trim().max(60).optional().or(z.literal('')),
+  maritalStatus: z.string().trim().max(30).optional().or(z.literal('')),
+  anniversaryDate: z.string().trim().optional().or(z.literal('')),
+  address: z.string().trim().max(300).optional().or(z.literal('')),
+  emailNotifications: z.boolean().optional(),
+  googleCalendarEnabled: z.boolean().optional(),
   location: z.string().trim().max(100).optional().or(z.literal('')),
   skills: z.string().trim().max(200).optional().or(z.literal('')),
   portfolioUrl: z
@@ -351,6 +359,14 @@ export default function SettingsPage() {
       dateOfBirth: '',
       joiningDate: '',
       country: 'India',
+      phoneCode: '+91',
+      language: 'English',
+      slackMemberId: '',
+      maritalStatus: '',
+      anniversaryDate: '',
+      address: '',
+      emailNotifications: true,
+      googleCalendarEnabled: false,
       location: '',
       skills: '',
       portfolioUrl: '',
@@ -362,6 +378,9 @@ export default function SettingsPage() {
     if (user) {
       const dobStr = user.dateOfBirth
         ? new Date(user.dateOfBirth).toISOString().slice(0, 10)
+        : '';
+      const annivStr = user.anniversaryDate
+        ? new Date(user.anniversaryDate).toISOString().slice(0, 10)
         : '';
       const joiningSource = user.joiningDate || user.createdAt;
       const joiningStr = joiningSource
@@ -379,6 +398,14 @@ export default function SettingsPage() {
         dateOfBirth: dobStr,
         joiningDate: joiningStr,
         country: user.country ?? 'India',
+        phoneCode: user.phoneCode ?? '+91',
+        language: user.language ?? 'English',
+        slackMemberId: user.slackMemberId ?? '',
+        maritalStatus: user.maritalStatus ?? '',
+        anniversaryDate: annivStr,
+        address: user.address ?? '',
+        emailNotifications: user.emailNotifications ?? true,
+        googleCalendarEnabled: user.googleCalendarEnabled ?? false,
         location: user.location ?? '',
         skills: user.skills ?? '',
         portfolioUrl: user.portfolioUrl ?? '',
@@ -766,10 +793,10 @@ export default function SettingsPage() {
     navItems.find((item) => item.id === activeTab) || navItems[0];
 
   return (
-    <div className="mx-auto max-w-6xl pb-10">
-      <div className="flex flex-col overflow-hidden rounded-2xl border border-[#e1e6dc] bg-[#fefffb] shadow-xs lg:min-h-[720px] lg:flex-row">
+    <div className="-m-4 sm:-m-6">
+      <div className="flex min-h-[calc(100vh-64px)] flex-col bg-[#f8f9fa] lg:flex-row">
         {/* Left Settings Sub-Sidebar */}
-        <aside className="w-full shrink-0 border-b border-[#e1e6dc] bg-[#f7f9f3]/60 p-4 lg:w-[248px] lg:border-r lg:border-b-0">
+        <aside className="w-full shrink-0 border-b border-[#e5e7eb] bg-[#fefffb] p-4 lg:w-[240px] lg:border-r lg:border-b-0">
           <div className="space-y-3">
             <div className="flex items-center justify-between px-2">
               <h1 className="text-base font-bold tracking-tight text-[#1d2d22]">Settings</h1>
@@ -868,46 +895,7 @@ export default function SettingsPage() {
 
         {/* Tab 1: My Profile */}
         <TabsContent value="profile" className="space-y-6">
-          {user && (
-            <div className="flex flex-wrap gap-2 border-b border-[#e1e6dc] pb-3">
-              {(
-                [
-                  { key: 'profile', label: 'Profile' },
-                  { key: 'emergency', label: 'Emergency Contacts' },
-                  { key: 'documents', label: 'Documents' },
-                ] as const
-              ).map((sub) => (
-                <button
-                  key={sub.key}
-                  type="button"
-                  onClick={() => setProfileSubTab(sub.key)}
-                  className={cn(
-                    'rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
-                    profileSubTab === sub.key
-                      ? 'bg-[#244530] text-white'
-                      : 'bg-[#f7f9f3] text-[#546359] hover:text-[#1d2d22]'
-                  )}
-                >
-                  {sub.label}
-                </button>
-              ))}
-            </div>
-          )}
-          {user && profileSubTab === 'emergency' ? (
-            <EmergencyContactsPanel
-              contacts={user.emergencyContacts || []}
-              saving={updateProfileMutation.isPending}
-              onSave={(emergencyContacts) =>
-                updateProfileMutation.mutate({ emergencyContacts } as never)
-              }
-            />
-          ) : user && profileSubTab === 'documents' ? (
-            <DocumentsPanel
-              documents={user.documents || []}
-              saving={updateProfileMutation.isPending}
-              onSave={(documents) => updateProfileMutation.mutate({ documents } as never)}
-            />
-          ) : isAuthLoading && !user ? (
+          {isAuthLoading && !user ? (
             <ProfileSkeleton />
           ) : !user ? (
             <Card className="border-rose-200 bg-rose-50/40">
@@ -918,42 +906,96 @@ export default function SettingsPage() {
             </Card>
           ) : (
             <>
-              {/* Update Profile Card */}
-              <Card className="border-[#e1e6dc] shadow-xs">
-                <CardHeader>
-                  <CardTitle className="text-lg">Profile Information</CardTitle>
-                  <CardDescription>
-                    Update your personal details and public avatar.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
+              <div className="overflow-hidden rounded-[12px] border border-[#e5e7eb] bg-white">
+                {/* Underline Sub-Tabs (Profile | Emergency Contacts | Documents) */}
+                <div className="flex h-[52px] items-center gap-6 border-b border-[#e5e7eb] px-6">
+                  {(
+                    [
+                      { key: 'profile', label: 'Profile' },
+                      { key: 'emergency', label: 'Emergency Contacts' },
+                      { key: 'documents', label: 'Documents' },
+                    ] as const
+                  ).map((sub) => {
+                    const activeSub = profileSubTab === sub.key;
+                    return (
+                      <button
+                        key={sub.key}
+                        type="button"
+                        onClick={() => setProfileSubTab(sub.key)}
+                        className={cn(
+                          'relative flex h-[52px] items-center px-0.5 text-[14px] transition-colors',
+                          activeSub
+                            ? 'font-semibold text-[#166534]'
+                            : 'font-medium text-[#4e5e54] hover:text-[#1d2d22]'
+                        )}
+                      >
+                        {sub.label}
+                        {activeSub && (
+                          <span className="absolute right-0 bottom-0 left-0 h-[2px] bg-[#16a34a]" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {profileSubTab === 'emergency' ? (
+                  <div className="p-6">
+                    <EmergencyContactsPanel
+                      contacts={user.emergencyContacts || []}
+                      saving={updateProfileMutation.isPending}
+                      onSave={(emergencyContacts) =>
+                        updateProfileMutation.mutate({ emergencyContacts } as never)
+                      }
+                    />
+                  </div>
+                ) : profileSubTab === 'documents' ? (
+                  <div className="p-6">
+                    <DocumentsPanel
+                      documents={user.documents || []}
+                      saving={updateProfileMutation.isPending}
+                      onSave={(documents) =>
+                        updateProfileMutation.mutate({ documents } as never)
+                      }
+                    />
+                  </div>
+                ) : (
                   <form
                     onSubmit={profileForm.handleSubmit((values) =>
                       updateProfileMutation.mutate(values)
                     )}
-                    className="space-y-6"
+                    className="space-y-5 p-6"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                      <div className="flex items-center gap-4">
-                        <label
-                          className="group relative cursor-pointer"
-                          title="Click to upload profile photo"
+                    {/* Profile Picture Dashed Dropzone */}
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-1.5">
+                        <Label className="text-[13px] font-medium text-[#1d2d22]">
+                          Profile Picture
+                        </Label>
+                        <span
+                          title="Click the box below to upload a new profile photo"
+                          className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#97a39a] text-[10px] font-semibold text-[#4e5e54]"
                         >
-                          <Avatar className="h-16 w-16 border border-[#e1e6dc] transition group-hover:opacity-80">
+                          ?
+                        </span>
+                      </div>
+
+                      <div className="relative flex h-[120px] w-full items-center justify-center rounded-[10px] border border-dashed border-[#d2ddd5] bg-[#f8faf9]">
+                        <label className="group relative cursor-pointer">
+                          <Avatar className="h-[82px] w-[82px] rounded-[10px] border border-[#e5e7eb] transition group-hover:opacity-85">
                             <AvatarImage
                               src={resolveAvatarUrl(avatarPreview) || undefined}
                               alt={namePreview || user.name}
-                              className="object-cover"
+                              className="rounded-[10px] object-cover"
                             />
-                            <AvatarFallback className="bg-indigo-50 text-base font-semibold text-indigo-700">
+                            <AvatarFallback className="rounded-[10px] bg-[#e7f0e3] text-lg font-semibold text-[#244530]">
                               {getInitials(namePreview || user.name)}
                             </AvatarFallback>
                           </Avatar>
-                          <span className="absolute inset-0 flex items-center justify-center rounded-full bg-slate-900/45 text-white opacity-0 transition group-hover:opacity-100">
+                          <span className="absolute inset-0 flex items-center justify-center rounded-[10px] bg-slate-900/45 text-white opacity-0 transition group-hover:opacity-100">
                             {uploadingAvatar ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
+                              <Loader2 className="h-5 w-5 animate-spin" />
                             ) : (
-                              <Upload className="h-4 w-4" />
+                              <Upload className="h-5 w-5" />
                             )}
                           </span>
                           <input
@@ -964,152 +1006,29 @@ export default function SettingsPage() {
                             className="hidden"
                           />
                         </label>
-                        <div className="space-y-1">
-                          <p className="text-sm font-medium text-[#1d2d22]">
-                            {namePreview || user.name}
-                          </p>
-                          <p className="text-xs text-[#546359]">{user.email}</p>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#e1e6dc] bg-[#fefffb] px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-[#f7f9f3]">
-                          {uploadingAvatar ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#244530]" />
-                          ) : (
-                            <Upload className="h-3.5 w-3.5 text-[#244530]" />
-                          )}
-                          {uploadingAvatar ? 'Uploading...' : 'Upload Photo'}
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={handleAvatarUpload}
-                            disabled={uploadingAvatar}
-                            className="hidden"
-                          />
-                        </label>
-
                         {avatarPreview && (
-                          <Button
+                          <button
                             type="button"
-                            variant="outline"
-                            size="sm"
                             disabled={uploadingAvatar}
                             onClick={handleAvatarRemove}
-                            className="h-8 gap-1.5 border-rose-200 text-xs text-rose-700 hover:bg-rose-50"
+                            className="absolute right-3 bottom-2.5 rounded-md border border-rose-200 bg-white px-2 py-1 text-[11px] font-medium text-rose-600 hover:bg-rose-50"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
                             Remove
-                          </Button>
+                          </button>
                         )}
                       </div>
                     </div>
 
-                    <Separator />
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="space-y-2">
-                        <Label htmlFor="profile-name">Full Name</Label>
-                        <Input
-                          id="profile-name"
-                          placeholder="Jane Doe"
-                          {...profileForm.register('name')}
-                        />
-                        {profileForm.formState.errors.name && (
-                          <p className="text-xs text-rose-600">
-                            {profileForm.formState.errors.name.message}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="profile-email">Email Address</Label>
-                        <div className="relative">
-                          <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                          <Input
-                            id="profile-email"
-                            type="email"
-                            className="pl-9"
-                            {...profileForm.register('email')}
-                          />
-                        </div>
-                        {profileForm.formState.errors.email && (
-                          <p className="text-xs text-red-500">
-                            {profileForm.formState.errors.email.message}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="profile-phone">Phone</Label>
-                        <div className="relative">
-                          <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                          <Input
-                            id="profile-phone"
-                            placeholder="+1 (555) 123-4567"
-                            className="pl-9"
-                            {...profileForm.register('phone')}
-                          />
-                        </div>
-                        {profileForm.formState.errors.phone && (
-                          <p className="text-xs text-rose-600">
-                            {profileForm.formState.errors.phone.message}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="profile-avatar">Avatar URL</Label>
-                        <Input
-                          id="profile-avatar"
-                          placeholder="https://example.com/avatar.jpg"
-                          {...profileForm.register('avatar')}
-                        />
-                        {profileForm.formState.errors.avatar && (
-                          <p className="text-xs text-rose-600">
-                            {profileForm.formState.errors.avatar.message}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <Separator />
-
-                    {/* Additional Details Section */}
-                    <div className="space-y-4">
-                      <div>
-                        <h3 className="text-sm font-semibold text-[#1d2d22]">
-                          Additional Details
-                        </h3>
-                        <p className="text-xs text-[#546359]">
-                          Share your role details, skills, location, and bio with your team.
-                        </p>
-                      </div>
-
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="space-y-2">
-                          <Label htmlFor="profile-profession">Profession / Job Title</Label>
-                          <Input
-                            id="profile-profession"
-                            placeholder="e.g. Video Editor, Social Media Manager"
-                            {...profileForm.register('profession')}
-                          />
-                        </div>
-
-                        <div className="space-y-2">
-                          <Label htmlFor="profile-department">Department / Team</Label>
-                          <Input
-                            id="profile-department"
-                            placeholder="e.g. Creative, Content Strategy"
-                            {...profileForm.register('department')}
-                          />
-                        </div>
-
-                        <div className="space-y-2">
-                          <Label htmlFor="profile-salutation">Salutation</Label>
+                    {/* Row 1: Your Name | Your Email * | Your Password */}
+                    <div className="grid gap-4 md:grid-cols-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="profile-name" className="text-[13px] font-medium text-[#1d2d22]">
+                          Your Name
+                        </Label>
+                        <div className="flex h-[40px] overflow-hidden rounded-[10px] border border-[#e5e7eb] bg-white">
                           <select
-                            id="profile-salutation"
-                            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            aria-label="Salutation"
+                            className="h-full border-r border-[#e5e7eb] bg-[#f8f9fa] px-2.5 text-[13px] font-medium text-[#1d2d22] focus:outline-none"
                             {...profileForm.register('salutation')}
                           >
                             <option value="Mr">Mr</option>
@@ -1117,110 +1036,281 @@ export default function SettingsPage() {
                             <option value="Mrs">Mrs</option>
                             <option value="Dr">Dr</option>
                           </select>
-                        </div>
-
-                        <div className="space-y-2">
-                          <Label htmlFor="profile-gender">Gender</Label>
-                          <select
-                            id="profile-gender"
-                            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                            {...profileForm.register('gender')}
-                          >
-                            <option value="">Not specified</option>
-                            <option value="Male">Male</option>
-                            <option value="Female">Female</option>
-                            <option value="Other">Other</option>
-                          </select>
-                        </div>
-
-                        <div className="space-y-2">
-                          <Label htmlFor="profile-dob">Date of Birth</Label>
-                          <Input
-                            id="profile-dob"
-                            type="date"
-                            {...profileForm.register('dateOfBirth')}
+                          <input
+                            id="profile-name"
+                            placeholder="Siddharth Singh"
+                            className="min-w-0 flex-1 bg-transparent px-3 text-[13px] text-[#1d2d22] focus:outline-none"
+                            {...profileForm.register('name')}
                           />
                         </div>
+                        {profileForm.formState.errors.name && (
+                          <p className="text-xs text-rose-600">
+                            {profileForm.formState.errors.name.message}
+                          </p>
+                        )}
+                      </div>
 
-                        <div className="space-y-2">
-                          <Label htmlFor="profile-joining-date">Joining Date</Label>
-                          <Input
-                            id="profile-joining-date"
-                            type="date"
-                            {...profileForm.register('joiningDate')}
-                          />
-                        </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="profile-email" className="text-[13px] font-medium text-[#1d2d22]">
+                          Your Email <span className="font-semibold text-[#b42318]">*</span>
+                        </Label>
+                        <Input
+                          id="profile-email"
+                          type="email"
+                          className="h-[40px] rounded-[10px] border-[#e5e7eb] text-[13px]"
+                          {...profileForm.register('email')}
+                        />
+                        {profileForm.formState.errors.email && (
+                          <p className="text-xs text-rose-600">
+                            {profileForm.formState.errors.email.message}
+                          </p>
+                        )}
+                      </div>
 
-                        <div className="space-y-2">
-                          <Label htmlFor="profile-country">Country</Label>
-                          <Input
-                            id="profile-country"
-                            placeholder="e.g. India"
-                            {...profileForm.register('country')}
-                          />
-                        </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-[13px] font-medium text-[#1d2d22]">
+                          Your Password
+                        </Label>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('security')}
+                          className="flex h-[40px] w-full items-center justify-between rounded-[10px] border border-[#e5e7eb] bg-white px-3 text-left text-[12px] text-[#5d6b62] hover:bg-[#f8f9fa]"
+                        >
+                          <span>Must have at least 8 characters</span>
+                          <KeyRound className="h-3.5 w-3.5 text-[#647367]" />
+                        </button>
+                        <p className="text-[11px] text-[#647367]">
+                          Leave blank to keep the current password.
+                        </p>
+                      </div>
+                    </div>
 
-                        <div className="space-y-2">
-                          <Label htmlFor="profile-location">Location / City</Label>
-                          <Input
-                            id="profile-location"
-                            placeholder="e.g. Mumbai, India"
-                            {...profileForm.register('location')}
-                          />
-                        </div>
-
-                        <div className="space-y-2">
-                          <Label htmlFor="profile-portfolio">Portfolio / LinkedIn URL</Label>
-                          <Input
-                            id="profile-portfolio"
-                            placeholder="https://linkedin.com/in/username"
-                            {...profileForm.register('portfolioUrl')}
-                          />
-                          {profileForm.formState.errors.portfolioUrl && (
-                            <p className="text-xs text-rose-600">
-                              {profileForm.formState.errors.portfolioUrl.message}
-                            </p>
-                          )}
+                    {/* Row 2: Receive email notifications? | Enable Google Calendar */}
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label className="text-[13px] font-medium text-[#1d2d22]">
+                          Receive email notifications?
+                        </Label>
+                        <div className="flex items-center gap-5 pt-1">
+                          <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#1d2d22]">
+                            <input
+                              type="radio"
+                              checked={Boolean(profileForm.watch('emailNotifications'))}
+                              onChange={() => profileForm.setValue('emailNotifications', true)}
+                              className="h-4 w-4 accent-[#244530]"
+                            />
+                            Enable
+                          </label>
+                          <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#1d2d22]">
+                            <input
+                              type="radio"
+                              checked={!profileForm.watch('emailNotifications')}
+                              onChange={() => profileForm.setValue('emailNotifications', false)}
+                              className="h-4 w-4 accent-[#244530]"
+                            />
+                            Disable
+                          </label>
                         </div>
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="profile-skills">Skills / Expertise</Label>
+                        <Label className="text-[13px] font-medium text-[#1d2d22]">
+                          Enable Google Calendar
+                        </Label>
+                        <div className="flex items-center gap-5 pt-1">
+                          <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#1d2d22]">
+                            <input
+                              type="radio"
+                              checked={Boolean(profileForm.watch('googleCalendarEnabled'))}
+                              onChange={() => profileForm.setValue('googleCalendarEnabled', true)}
+                              className="h-4 w-4 accent-[#244530]"
+                            />
+                            Yes
+                          </label>
+                          <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#1d2d22]">
+                            <input
+                              type="radio"
+                              checked={!profileForm.watch('googleCalendarEnabled')}
+                              onChange={() => profileForm.setValue('googleCalendarEnabled', false)}
+                              className="h-4 w-4 accent-[#244530]"
+                            />
+                            No
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Row 3: Country | Mobile | Change Language */}
+                    <div className="grid gap-4 md:grid-cols-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="profile-country" className="text-[13px] font-medium text-[#1d2d22]">
+                          Country
+                        </Label>
                         <Input
-                          id="profile-skills"
-                          placeholder="e.g. Reels Editing, Copywriting, Premiere Pro, Meta Ads"
-                          {...profileForm.register('skills')}
+                          id="profile-country"
+                          placeholder="India"
+                          className="h-[40px] rounded-[10px] border-[#e5e7eb] text-[13px]"
+                          {...profileForm.register('country')}
                         />
                       </div>
 
-                      <div className="space-y-2">
-                        <Label htmlFor="profile-bio">Bio / About</Label>
-                        <Textarea
-                          id="profile-bio"
-                          rows={3}
-                          placeholder="Write a short bio about your experience and responsibilities..."
-                          {...profileForm.register('bio')}
+                      <div className="space-y-1.5">
+                        <Label htmlFor="profile-phone" className="text-[13px] font-medium text-[#1d2d22]">
+                          Mobile
+                        </Label>
+                        <div className="flex h-[40px] overflow-hidden rounded-[10px] border border-[#e5e7eb] bg-white">
+                          <input
+                            aria-label="Phone code"
+                            className="w-[60px] border-r border-[#e5e7eb] bg-[#f8f9fa] px-2.5 text-center text-[13px] font-medium text-[#1d2d22] focus:outline-none"
+                            {...profileForm.register('phoneCode')}
+                          />
+                          <input
+                            id="profile-phone"
+                            placeholder="9874940555"
+                            className="min-w-0 flex-1 bg-transparent px-3 text-[13px] text-[#1d2d22] focus:outline-none"
+                            {...profileForm.register('phone')}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="profile-language" className="text-[13px] font-medium text-[#1d2d22]">
+                          Change Language
+                        </Label>
+                        <select
+                          id="profile-language"
+                          className="flex h-[40px] w-full rounded-[10px] border border-[#e5e7eb] bg-white px-3 text-[13px] text-[#1d2d22] focus:outline-none"
+                          {...profileForm.register('language')}
+                        >
+                          <option value="English">English</option>
+                          <option value="Hindi">Hindi</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Row 4: Gender | Date of Birth | Slack Member ID */}
+                    <div className="grid gap-4 md:grid-cols-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="profile-gender" className="text-[13px] font-medium text-[#1d2d22]">
+                          Gender
+                        </Label>
+                        <select
+                          id="profile-gender"
+                          className="flex h-[40px] w-full rounded-[10px] border border-[#e5e7eb] bg-white px-3 text-[13px] text-[#1d2d22] focus:outline-none"
+                          {...profileForm.register('gender')}
+                        >
+                          <option value="">Not specified</option>
+                          <option value="Male">Male</option>
+                          <option value="Female">Female</option>
+                          <option value="Other">Other</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="profile-dob" className="text-[13px] font-medium text-[#1d2d22]">
+                          Date of Birth
+                        </Label>
+                        <Input
+                          id="profile-dob"
+                          type="date"
+                          className="h-[40px] rounded-[10px] border-[#e5e7eb] text-[13px]"
+                          {...profileForm.register('dateOfBirth')}
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="profile-slack" className="text-[13px] font-medium text-[#1d2d22]">
+                          Slack Member ID
+                        </Label>
+                        <div className="flex h-[40px] overflow-hidden rounded-[10px] border border-[#e5e7eb] bg-white">
+                          <span className="flex items-center border-r border-[#e5e7eb] bg-[#f8f9fa] px-3 text-[13px] font-medium text-[#5d6b62]">
+                            @
+                          </span>
+                          <input
+                            id="profile-slack"
+                            placeholder="e.g. U012ABC34"
+                            className="min-w-0 flex-1 bg-transparent px-3 text-[13px] text-[#1d2d22] focus:outline-none"
+                            {...profileForm.register('slackMemberId')}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Row 5: Marital Status | Marriage Anniversary Date */}
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="profile-marital" className="text-[13px] font-medium text-[#1d2d22]">
+                          Marital Status
+                        </Label>
+                        <select
+                          id="profile-marital"
+                          className="flex h-[40px] w-full rounded-[10px] border border-[#e5e7eb] bg-white px-3 text-[13px] text-[#1d2d22] focus:outline-none"
+                          {...profileForm.register('maritalStatus')}
+                        >
+                          <option value="">Not specified</option>
+                          <option value="Single">Single</option>
+                          <option value="Married">Married</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="profile-anniversary" className="text-[13px] font-medium text-[#1d2d22]">
+                          Marriage Anniversary Date
+                        </Label>
+                        <Input
+                          id="profile-anniversary"
+                          type="date"
+                          className="h-[40px] rounded-[10px] border-[#e5e7eb] text-[13px]"
+                          {...profileForm.register('anniversaryDate')}
                         />
                       </div>
                     </div>
 
-                    <div className="flex justify-end">
+                    {/* Row 6: Your Address */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="profile-address" className="text-[13px] font-medium text-[#1d2d22]">
+                        Your Address
+                      </Label>
+                      <Textarea
+                        id="profile-address"
+                        rows={3}
+                        placeholder="e.g. 132, My Street, Kingston, New York 12401"
+                        className="rounded-[10px] border-[#e5e7eb] text-[13px]"
+                        {...profileForm.register('address')}
+                      />
+                    </div>
+
+                    {/* Row 7: About */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="profile-bio" className="text-[13px] font-medium text-[#1d2d22]">
+                        About
+                      </Label>
+                      <Textarea
+                        id="profile-bio"
+                        rows={3}
+                        placeholder="Write a short bio about your experience and responsibilities..."
+                        className="rounded-[10px] border-[#e5e7eb] text-[13px]"
+                        {...profileForm.register('bio')}
+                      />
+                    </div>
+
+                    <div className="flex justify-end pt-2">
                       <Button
                         type="submit"
                         disabled={updateProfileMutation.isPending}
-                        className="gap-2"
+                        className="gap-2 bg-[#244530] px-5 text-white hover:bg-[#1d2d22]"
                       >
                         {updateProfileMutation.isPending ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
                           <Save className="h-4 w-4" />
                         )}
-                        Save Profile
+                        Save
                       </Button>
                     </div>
                   </form>
-                </CardContent>
-              </Card>
+                )}
+              </div>
 
               {isManagerUser && (
                 <Card className="border-[#e1e6dc] shadow-xs">
