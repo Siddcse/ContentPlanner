@@ -78,6 +78,24 @@ export interface User {
   lastLogin?: string;
   dateOfBirth?: string | null;
   joiningDate?: string | null;
+  slackMemberId?: string;
+  maritalStatus?: string;
+  anniversaryDate?: string | null;
+  emergencyContacts?: Array<{
+    _id?: string;
+    name: string;
+    relationship?: string;
+    phone: string;
+    email?: string;
+    address?: string;
+  }>;
+  documents?: Array<{
+    _id?: string;
+    name: string;
+    type?: string;
+    url?: string;
+    uploadedAt?: string;
+  }>;
   reportingTo?:
     | Pick<User, '_id' | 'publicId' | 'name' | 'email' | 'avatar' | 'profession' | 'department' | 'role'>
     | string

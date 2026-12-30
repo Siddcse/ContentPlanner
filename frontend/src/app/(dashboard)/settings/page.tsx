@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -11,19 +11,24 @@ import {
   AlertCircle,
   Bot,
   Building2,
+  CheckSquare,
+  ChevronRight,
   CreditCard,
+  Database,
   Eye,
   EyeOff,
   Globe,
   Info,
   KeyRound,
   Loader2,
+  Lock,
   Mail,
   MapPin,
   Phone,
   RefreshCw,
   RotateCcw,
   Save,
+  Search,
   ShieldCheck,
   Trash2,
   Upload,
@@ -38,6 +43,20 @@ import {
 } from '@/components/clients/ClientLogo';
 import { postsApi } from '@/services/api';
 import { AiSettingsPanel } from '@/components/settings/AiSettingsPanel';
+import {
+  BusinessAddressPanel,
+  type BusinessAddressItem,
+} from '@/components/settings/BusinessAddressPanel';
+import { DatabaseBackupPanel } from '@/components/settings/DatabaseBackupPanel';
+import {
+  DocumentsPanel,
+  EmergencyContactsPanel,
+} from '@/components/settings/ProfileSettingsExtraPanels';
+import { RolesPermissionsPanel } from '@/components/settings/RolesPermissionsPanel';
+import {
+  TaskSettingsPanel,
+  type TaskSettingsData,
+} from '@/components/settings/TaskSettingsPanel';
 import { resolveAvatarUrl } from '@/lib/avatar';
 import type { Agency, Post, SubscriptionPlan, User, UserRole } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -67,6 +86,8 @@ interface AgencyDetails extends Agency {
   website?: string;
   address?: string;
   description?: string;
+  businessAddresses?: BusinessAddressItem[];
+  taskSettings?: TaskSettingsData;
 }
 
 const ROLE_CONFIG: Record<UserRole, { label: string; className: string }> = {
@@ -301,6 +322,15 @@ export default function SettingsPage() {
   const canEditAgency = user?.role === 'super_admin';
   const roleBadge = user?.role ? ROLE_CONFIG[user.role] : null;
 
+  const [activeTab, setActiveTab] = useState('profile');
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (tab) setActiveTab(tab);
+  }, []);
+  const [settingsSearch, setSettingsSearch] = useState('');
+  const [profileSubTab, setProfileSubTab] = useState<'profile' | 'emergency' | 'documents'>(
+    'profile'
+  );
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -638,65 +668,246 @@ export default function SettingsPage() {
     ? AGENCY_STATUS_CONFIG[agency.status]
     : AGENCY_STATUS_CONFIG.active;
 
-  return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-10">
-      {/* Header */}
-      <div>
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold tracking-tight text-[#1d2d22]">
-            Settings
-          </h1>
-          {roleBadge ? (
-            <Badge
-              variant="outline"
-              className={cn('gap-1.5 font-medium', roleBadge.className)}
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {roleBadge.label}
-            </Badge>
-          ) : isAuthLoading ? (
-            <Skeleton className="h-6 w-28 rounded-full" />
-          ) : null}
-        </div>
-        <p className="mt-1 text-sm text-[#546359]">
-          {isAgencyAdmin
-            ? 'Manage your personal profile, security credentials, trash, and agency workspace.'
-            : 'Manage your personal profile, security credentials, and trash.'}
-        </p>
-      </div>
+  const navItems = useMemo(() => {
+    const items: Array<{
+      id: string;
+      label: string;
+      subtitle?: string;
+      description: string;
+      icon: typeof UserIcon;
+      adminBadge?: boolean;
+    }> = [
+      {
+        id: 'profile',
+        label: 'My Profile',
+        description: 'Manage your personal profile, emergency contacts, and documents.',
+        icon: UserIcon,
+      },
+      {
+        id: 'security',
+        label: 'Security Changes',
+        description: 'Update your account password and keep your login secure.',
+        icon: KeyRound,
+      },
+    ];
 
-      {/* Tabs */}
-      <Tabs defaultValue="profile" className="space-y-6">
-        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 bg-slate-100 p-1 sm:w-fit">
-          <TabsTrigger value="profile" className="gap-2">
-            <UserIcon className="h-4 w-4" />
-            My Profile
-          </TabsTrigger>
-          <TabsTrigger value="security" className="gap-2">
-            <KeyRound className="h-4 w-4" />
-            Security Changes
-          </TabsTrigger>
-          <TabsTrigger value="trash" className="gap-2">
-            <Trash2 className="h-4 w-4" />
-            Trash
-          </TabsTrigger>
-          {isAgencyAdmin && (
-            <TabsTrigger value="agency" className="gap-2">
-              <Building2 className="h-4 w-4" />
-              Agency Workspace
-            </TabsTrigger>
-          )}
-          {isAgencyAdmin && (
-            <TabsTrigger value="ai" className="gap-2">
-              <Bot className="h-4 w-4" />
-              AI Settings
-            </TabsTrigger>
-          )}
-        </TabsList>
+    if (isAgencyAdmin) {
+      items.push(
+        {
+          id: 'agency',
+          label: 'Company Settings',
+          subtitle: 'Agency Workspace',
+          description: 'Manage the company details associated with your agency workspace.',
+          icon: Building2,
+          adminBadge: true,
+        },
+        {
+          id: 'address',
+          label: 'Business Address',
+          description: 'Manage office addresses and choose the default for company documents.',
+          icon: MapPin,
+          adminBadge: true,
+        },
+        {
+          id: 'tasks',
+          label: 'Task Settings',
+          description: 'Set task defaults, reminders, workflow toggles, and client visibility.',
+          icon: CheckSquare,
+          adminBadge: true,
+        },
+        {
+          id: 'roles',
+          label: 'Roles & Permissions',
+          description: 'Manage roles and choose what each role can do across KVT Planner.',
+          icon: ShieldCheck,
+          adminBadge: true,
+        },
+        {
+          id: 'ai',
+          label: 'AI Settings',
+          description: 'Configure AI providers, model routing, and monthly usage limits.',
+          icon: Bot,
+          adminBadge: true,
+        }
+      );
+    }
+
+    if (canEditAgency) {
+      items.push({
+        id: 'backup',
+        label: 'Database Backup',
+        description: 'Schedule database snapshots and download or create manual backups.',
+        icon: Database,
+        adminBadge: true,
+      });
+    }
+
+    items.push({
+      id: 'trash',
+      label: 'Trash',
+      description: 'Restore soft-deleted content plans or permanently remove them.',
+      icon: Trash2,
+    });
+
+    return items;
+  }, [isAgencyAdmin, canEditAgency]);
+
+  const filteredNavItems = useMemo(() => {
+    const q = settingsSearch.trim().toLowerCase();
+    if (!q) return navItems;
+    return navItems.filter(
+      (item) =>
+        item.label.toLowerCase().includes(q) ||
+        (item.subtitle && item.subtitle.toLowerCase().includes(q))
+    );
+  }, [navItems, settingsSearch]);
+
+  const currentNavItem =
+    navItems.find((item) => item.id === activeTab) || navItems[0];
+
+  return (
+    <div className="mx-auto max-w-6xl pb-10">
+      <div className="flex flex-col overflow-hidden rounded-2xl border border-[#e1e6dc] bg-[#fefffb] shadow-xs lg:min-h-[720px] lg:flex-row">
+        {/* Left Settings Sub-Sidebar */}
+        <aside className="w-full shrink-0 border-b border-[#e1e6dc] bg-[#f7f9f3]/60 p-4 lg:w-[248px] lg:border-r lg:border-b-0">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between px-2">
+              <h1 className="text-base font-bold tracking-tight text-[#1d2d22]">Settings</h1>
+              {roleBadge ? (
+                <Badge
+                  variant="outline"
+                  className={cn('px-2 py-0.5 text-[10px] font-medium', roleBadge.className)}
+                >
+                  {roleBadge.label}
+                </Badge>
+              ) : isAuthLoading ? (
+                <Skeleton className="h-5 w-20 rounded-full" />
+              ) : null}
+            </div>
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#647367]" />
+              <Input
+                value={settingsSearch}
+                onChange={(e) => setSettingsSearch(e.target.value)}
+                placeholder="Search settings..."
+                className="h-9 border-[#d5ded1] bg-[#fefffb] pl-8 text-xs"
+              />
+            </div>
+          </div>
+
+          <nav className="mt-4 flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-x-visible lg:pb-0">
+            {filteredNavItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = currentNavItem.id === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={cn(
+                    'relative flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs transition-colors lg:w-full',
+                    isActive
+                      ? 'bg-[#e7f0e3]/80 font-semibold text-[#1d2d22]'
+                      : 'font-medium text-[#546359] hover:bg-[#fefffb] hover:text-[#1d2d22]'
+                  )}
+                >
+                  {isActive && (
+                    <span className="absolute top-1.5 bottom-1.5 left-0 hidden w-[3px] rounded-r bg-[#244530] lg:block" />
+                  )}
+                  <Icon
+                    className={cn(
+                      'h-4 w-4 shrink-0',
+                      isActive ? 'text-[#244530]' : 'text-[#647367]'
+                    )}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{item.label}</span>
+                    {item.subtitle && (
+                      <span className="block truncate text-[10px] font-normal text-[#647367]">
+                        {item.subtitle}
+                      </span>
+                    )}
+                  </span>
+                  {item.id === 'backup' && (
+                    <Lock className="h-3.5 w-3.5 shrink-0 text-[#647367]" />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
+
+        {/* Right Content Area */}
+        <div className="min-w-0 flex-1 p-5 sm:p-6">
+          <div className="mb-6 space-y-2 border-b border-[#e1e6dc] pb-4">
+            <div className="flex items-center gap-1.5 text-xs text-[#647367]">
+              <span>Settings</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+              <span className="font-medium text-[#1d2d22]">{currentNavItem.label}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="text-xl font-bold tracking-tight text-[#1d2d22]">
+                {currentNavItem.label}
+              </h2>
+              {currentNavItem.adminBadge && (
+                <Badge
+                  variant="outline"
+                  className="gap-1 border-[#c8dec0] bg-[#e7f0e3] text-[11px] font-medium text-[#244530]"
+                >
+                  <ShieldCheck className="h-3 w-3" />
+                  {canEditAgency ? 'Super Admin' : 'Admin'}
+                </Badge>
+              )}
+            </div>
+            <p className="text-sm text-[#546359]">{currentNavItem.description}</p>
+          </div>
+
+          <Tabs value={currentNavItem.id} onValueChange={setActiveTab} className="space-y-6">
+            <TabsList className="hidden" />
 
         {/* Tab 1: My Profile */}
         <TabsContent value="profile" className="space-y-6">
-          {isAuthLoading && !user ? (
+          {user && (
+            <div className="flex flex-wrap gap-2 border-b border-[#e1e6dc] pb-3">
+              {(
+                [
+                  { key: 'profile', label: 'Profile' },
+                  { key: 'emergency', label: 'Emergency Contacts' },
+                  { key: 'documents', label: 'Documents' },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.key}
+                  type="button"
+                  onClick={() => setProfileSubTab(sub.key)}
+                  className={cn(
+                    'rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
+                    profileSubTab === sub.key
+                      ? 'bg-[#244530] text-white'
+                      : 'bg-[#f7f9f3] text-[#546359] hover:text-[#1d2d22]'
+                  )}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {user && profileSubTab === 'emergency' ? (
+            <EmergencyContactsPanel
+              contacts={user.emergencyContacts || []}
+              saving={updateProfileMutation.isPending}
+              onSave={(emergencyContacts) =>
+                updateProfileMutation.mutate({ emergencyContacts } as never)
+              }
+            />
+          ) : user && profileSubTab === 'documents' ? (
+            <DocumentsPanel
+              documents={user.documents || []}
+              saving={updateProfileMutation.isPending}
+              onSave={(documents) => updateProfileMutation.mutate({ documents } as never)}
+            />
+          ) : isAuthLoading && !user ? (
             <ProfileSkeleton />
           ) : !user ? (
             <Card className="border-rose-200 bg-rose-50/40">
@@ -1592,7 +1803,41 @@ export default function SettingsPage() {
             <AiSettingsPanel />
           </TabsContent>
         )}
+
+        {isAgencyAdmin && (
+          <TabsContent value="address" className="space-y-6">
+            <BusinessAddressPanel
+              addresses={agency?.businessAddresses || []}
+              canEdit={canEditAgency || isAgencyAdmin}
+            />
+          </TabsContent>
+        )}
+
+        {isAgencyAdmin && (
+          <TabsContent value="tasks" className="space-y-6">
+            <TaskSettingsPanel
+              initialSettings={agency?.taskSettings}
+              taskApprovalEnabled={Boolean(agency?.taskApprovalEnabled)}
+              managerLiveTimelineEnabled={Boolean(agency?.managerLiveTimelineEnabled)}
+              canEdit={canEditAgency || isAgencyAdmin}
+            />
+          </TabsContent>
+        )}
+
+        {isAgencyAdmin && (
+          <TabsContent value="roles" className="space-y-6">
+            <RolesPermissionsPanel canEdit={canEditAgency || isAgencyAdmin} />
+          </TabsContent>
+        )}
+
+        {canEditAgency && (
+          <TabsContent value="backup" className="space-y-6">
+            <DatabaseBackupPanel />
+          </TabsContent>
+        )}
       </Tabs>
+        </div>
+      </div>
     </div>
   );
 }

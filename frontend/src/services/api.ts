@@ -467,6 +467,70 @@ export const agencyApi = {
     );
     return res.data;
   },
+  updateBusinessAddresses: async (
+    businessAddresses: Array<{
+      _id?: string;
+      location: string;
+      address: string;
+      country: string;
+      taxName?: string;
+      isDefault?: boolean;
+    }>
+  ) => {
+    const res = await api.put('/agency/settings/business-addresses', {
+      businessAddresses,
+    });
+    return res.data;
+  },
+  updateTaskSettings: async (data: {
+    daysBeforeDueDate?: number;
+    sendOnDueDate?: boolean;
+    daysAfterDueDate?: number;
+    defaultTaskStatus?: string;
+    taskboardDefaultLength?: number;
+    clientVisibility?: Record<string, boolean>;
+    taskApprovalEnabled?: boolean;
+    managerLiveTimelineEnabled?: boolean;
+  }) => {
+    const res = await api.put('/agency/settings/task-settings', data);
+    return res.data;
+  },
+  getRolesPermissions: async () => {
+    const res = await api.get('/agency/settings/roles-permissions');
+    return res.data;
+  },
+  updateRolesPermissions: async (
+    permissions: Record<string, Record<string, Record<string, string>>>
+  ) => {
+    const res = await api.put('/agency/settings/roles-permissions', {
+      permissions,
+    });
+    return res.data;
+  },
+  getBackups: async () => {
+    const res = await api.get('/agency/settings/backups');
+    return res.data;
+  },
+  updateBackupSchedule: async (data: {
+    enabled: boolean;
+    frequency: 'daily' | 'weekly' | 'monthly';
+    scheduledTime: string;
+    autoDeleteAfterDays: number;
+  }) => {
+    const res = await api.put('/agency/settings/backups/schedule', data);
+    return res.data;
+  },
+  createManualBackup: async () => {
+    const res = await api.post('/agency/settings/backups/run');
+    return res.data;
+  },
+  downloadBackupBlob: async () => {
+    const res = await api.get('/agency/settings/backups/download', {
+      responseType: 'blob',
+      timeout: 120000,
+    });
+    return res.data as Blob;
+  },
 };
 
 // HTML Content Calendar Imports
