@@ -1033,16 +1033,16 @@ export default function ReportsPage() {
                     Total Posts
                   </TableHead>
                   <TableHead className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-[#546359]">
-                    Approved
+                    Completed
                   </TableHead>
                   <TableHead className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-[#546359]">
                     Scheduled
                   </TableHead>
                   <TableHead className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-[#546359]">
-                    Published
+                    Posted
                   </TableHead>
                   <TableHead className="min-w-[190px] px-6 py-3 text-xs font-semibold uppercase tracking-wider text-[#546359]">
-                    Approval Rate
+                    Completion Rate
                   </TableHead>
                 </TableRow>
               </TableHeader>
