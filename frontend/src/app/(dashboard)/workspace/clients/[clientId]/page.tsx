@@ -3,6 +3,7 @@
 import { use, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PaginationControls } from '@/components/common/PaginationControls';
 import { format, parseISO } from 'date-fns';
 import toast from 'react-hot-toast';
 import {
@@ -832,36 +833,11 @@ export default function ManagerClientWorkDetailPage({
                             {standaloneTotalPages}
                           </span>
                         </span>
-                        <div className="flex items-center gap-1">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={standaloneCurrentPage <= 1}
-                            onClick={() =>
-                              setStandalonePage((p) => Math.max(1, p - 1))
-                            }
-                            className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs text-[#1d2d22]"
-                          >
-                            <ChevronLeft className="mr-0.5 h-3.5 w-3.5" />
-                            Prev
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={standaloneCurrentPage >= standaloneTotalPages}
-                            onClick={() =>
-                              setStandalonePage((p) =>
-                                Math.min(standaloneTotalPages, p + 1)
-                              )
-                            }
-                            className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs text-[#1d2d22]"
-                          >
-                            Next
-                            <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
-                          </Button>
-                        </div>
+                        <PaginationControls
+                          page={standaloneCurrentPage}
+                          totalPages={standaloneTotalPages}
+                          onPageChange={setStandalonePage}
+                        />
                       </div>
                     </div>
                   </>

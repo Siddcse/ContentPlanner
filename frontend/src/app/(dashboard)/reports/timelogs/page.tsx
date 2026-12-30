@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { PaginationControls } from '@/components/common/PaginationControls';
 import {
   addDays,
   endOfMonth,
@@ -1105,32 +1106,15 @@ export default function TimelogReportPage() {
               </Table>
 
               {pagination.pages > 1 && (
-                <div className="flex items-center justify-between border-t border-[#e1e6dc] px-6 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e1e6dc] px-6 py-3">
                   <p className="text-xs text-[#546359]">
                     Page {pagination.page} of {pagination.pages} ({pagination.total} total)
                   </p>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={pagination.page <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      className="h-8 gap-1 border-[#e1e6dc] text-xs"
-                    >
-                      <ChevronLeft className="h-3.5 w-3.5" />
-                      Prev
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={pagination.page >= pagination.pages}
-                      onClick={() => setPage((p) => p + 1)}
-                      className="h-8 gap-1 border-[#e1e6dc] text-xs"
-                    >
-                      Next
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
+                  <PaginationControls
+                    page={pagination.page}
+                    totalPages={pagination.pages}
+                    onPageChange={setPage}
+                  />
                 </div>
               )}
             </>

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
+import { PaginationControls } from '@/components/common/PaginationControls';
 import { endOfMonth, format, parseISO, startOfMonth } from 'date-fns';
 import {
   AlertCircle,
@@ -645,30 +646,15 @@ export default function ClientTasksPage() {
           )}
 
           {pagination.pages > 1 && (
-            <div className="flex items-center justify-between border-t border-[#e1e6dc] px-4 py-3 text-xs text-[#546359]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e1e6dc] px-4 py-3 text-xs text-[#546359]">
               <span>
                 Page {pagination.page} of {pagination.pages} ({pagination.total} tasks)
               </span>
-              <div className="flex items-center gap-1.5">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={pagination.page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="h-8 border-[#e1e6dc] px-2.5"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={pagination.page >= pagination.pages}
-                  onClick={() => setPage((p) => Math.min(pagination.pages, p + 1))}
-                  className="h-8 border-[#e1e6dc] px-2.5"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
+              <PaginationControls
+                page={pagination.page}
+                totalPages={pagination.pages}
+                onPageChange={setPage}
+              />
             </div>
           )}
         </CardContent>

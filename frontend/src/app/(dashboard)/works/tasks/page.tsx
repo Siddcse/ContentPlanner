@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { CsvImportDialog } from '@/components/common/CsvImportDialog';
+import { PaginationControls } from '@/components/common/PaginationControls';
 import { workApi } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -736,7 +737,7 @@ export default function WorksTasksPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs text-[#546359]">
                     Page{' '}
                     <span className="font-semibold text-[#1d2d22]">
@@ -749,32 +750,11 @@ export default function WorksTasksPage() {
                   </span>
 
                   {pagination.pages > 1 && (
-                    <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={page <= 1}
-                        onClick={() => setPage((p) => Math.max(1, p - 1))}
-                        className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs"
-                      >
-                        <ChevronLeft className="mr-0.5 h-3.5 w-3.5" />
-                        Prev
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={page >= pagination.pages}
-                        onClick={() =>
-                          setPage((p) => Math.min(pagination.pages, p + 1))
-                        }
-                        className="h-7 border-[#e1e6dc] bg-[#fefffb] px-2 text-xs"
-                      >
-                        Next
-                        <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
-                      </Button>
-                    </div>
+                    <PaginationControls
+                      page={pagination.page}
+                      totalPages={pagination.pages}
+                      onPageChange={setPage}
+                    />
                   )}
                 </div>
               </div>

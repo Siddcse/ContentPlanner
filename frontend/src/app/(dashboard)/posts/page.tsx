@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PaginationControls } from '@/components/common/PaginationControls';
 import {
   endOfMonth,
   endOfWeek,
@@ -1652,34 +1653,17 @@ export default function PostsPage() {
           })()}
 
           {/* Pagination */}
-          <div className="flex items-center justify-between rounded-xl border border-[#e1e6dc] bg-[#fefffb] px-4 py-3 text-xs text-[#546359]">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e1e6dc] bg-[#fefffb] px-4 py-3 text-xs text-[#546359]">
             <span>
               Showing page <strong className="text-slate-700">{page}</strong> of{' '}
               <strong className="text-slate-700">{totalPages}</strong> (
               {pagination.total} total)
             </span>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="h-8 gap-1 px-2.5"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-                Prev
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="h-8 gap-1 px-2.5"
-              >
-                Next
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
+            <PaginationControls
+              page={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
           </div>
         </div>
       )}
