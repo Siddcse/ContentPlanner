@@ -8,9 +8,16 @@ export function formatDurationHMS(totalSeconds: number): string {
 
 export function formatElapsedMinutes(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
-  const hrs = Math.floor(safe / 3600);
+  const days = Math.floor(safe / 86400);
+  const hrs = Math.floor((safe % 86400) / 3600);
   const mins = Math.floor((safe % 3600) / 60);
   const secs = safe % 60;
+  if (days > 0) {
+    const parts = [`${days}d`];
+    if (hrs > 0) parts.push(`${hrs}h`);
+    if (mins > 0) parts.push(`${mins}m`);
+    return parts.join(' ');
+  }
   if (hrs > 0) {
     return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
   }

@@ -93,10 +93,12 @@ function formatDateTimeSafe(dateStr?: string | null) {
 function formatDurationCompact(seconds?: number): string {
   const s = Math.max(0, Math.round(seconds || 0));
   if (s === 0) return '0s';
-  const h = Math.floor(s / 3600);
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
   const remS = s % 60;
   const parts: string[] = [];
+  if (d > 0) parts.push(`${d}d`);
   if (h > 0) parts.push(`${h}h`);
   if (m > 0) parts.push(`${m}m`);
   if (parts.length === 0 && remS > 0) parts.push(`${remS}s`);
