@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Bell, CheckCircle2, Info, Loader2, Save, Send } from 'lucide-react';
+import { Bell, CheckCircle2, Eye, EyeOff, Info, Loader2, Save, Send } from 'lucide-react';
 import { agencyApi } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { Button } from '@/components/ui/button';
@@ -48,6 +48,7 @@ export function NotificationSettingsPanel() {
   const [encryption, setEncryption] = useState<'ssl' | 'tls' | 'none'>('ssl');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [testRecipient, setTestRecipient] = useState('');
 
   // Slack state
@@ -278,7 +279,7 @@ export function NotificationSettingsPanel() {
                     Mail From Name <span className="text-rose-600">*</span>
                   </Label>
                   <Input
-                    placeholder="PMS - KVTM"
+                    placeholder="Enter sender name"
                     value={mailFromName}
                     onChange={(e) => setMailFromName(e.target.value)}
                     className="h-[40px] rounded-[10px] border-[#e5e7eb]"
@@ -290,7 +291,8 @@ export function NotificationSettingsPanel() {
                   </Label>
                   <Input
                     type="email"
-                    placeholder="pms@kvtmedia.com"
+                    autoComplete="off"
+                    placeholder="Enter the email"
                     value={mailFromEmail}
                     onChange={(e) => setMailFromEmail(e.target.value)}
                     className="h-[40px] rounded-[10px] border-[#e5e7eb]"
@@ -305,7 +307,7 @@ export function NotificationSettingsPanel() {
                     value={enableQueue ? 'yes' : 'no'}
                     onValueChange={(v) => setEnableQueue(v === 'yes')}
                   >
-                    <SelectTrigger className="h-[40px] rounded-[10px] border-[#e5e7eb]">
+                    <SelectTrigger className="h-[40px] w-full rounded-[10px] border-[#e5e7eb]">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -371,7 +373,7 @@ export function NotificationSettingsPanel() {
                     value={encryption}
                     onValueChange={(v) => v && setEncryption(v as 'ssl' | 'tls' | 'none')}
                   >
-                    <SelectTrigger className="h-[40px] rounded-[10px] border-[#e5e7eb]">
+                    <SelectTrigger className="h-[40px] w-full rounded-[10px] border-[#e5e7eb]">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -387,7 +389,8 @@ export function NotificationSettingsPanel() {
                     Mail Username <span className="text-rose-600">*</span>
                   </Label>
                   <Input
-                    placeholder="pms@kvtmedia.com"
+                    autoComplete="off"
+                    placeholder="Enter the email"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     className="h-[40px] rounded-[10px] border-[#e5e7eb]"
@@ -396,17 +399,32 @@ export function NotificationSettingsPanel() {
 
                 <div className="space-y-1.5">
                   <Label className="text-[13px] font-medium text-[#1d2d22]">Mail Password</Label>
-                  <Input
-                    type="password"
-                    placeholder={
-                      data?.email?.hasPassword
-                        ? data.email.passwordMasked || 'Saved (leave blank to keep)'
-                        : 'Enter SMTP app password'
-                    }
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="h-[40px] rounded-[10px] border-[#e5e7eb]"
-                  />
+                  <div className="relative">
+                    <Input
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      placeholder={
+                        data?.email?.hasPassword
+                          ? data.email.passwordMasked || 'Saved (leave blank to keep)'
+                          : 'Enter the password'
+                      }
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="h-[40px] rounded-[10px] border-[#e5e7eb] pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute top-1/2 right-3 -translate-y-1/2 text-[#647367] hover:text-[#1d2d22]"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
 
