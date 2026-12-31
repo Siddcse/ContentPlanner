@@ -1266,6 +1266,33 @@ export default function SettingsPage() {
                       </div>
                     </div>
 
+                    {/* Profession / Job Title | Department / Team */}
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="profile-profession" className="text-[13px] font-medium text-[#1d2d22]">
+                          Profession / Job Title
+                        </Label>
+                        <Input
+                          id="profile-profession"
+                          placeholder="e.g. Graphic Designer & SMM"
+                          className="h-[40px] rounded-[10px] border-[#e5e7eb] text-[13px]"
+                          {...profileForm.register('profession')}
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="profile-department" className="text-[13px] font-medium text-[#1d2d22]">
+                          Department / Team
+                        </Label>
+                        <Input
+                          id="profile-department"
+                          placeholder="e.g. Social Media"
+                          className="h-[40px] rounded-[10px] border-[#e5e7eb] text-[13px]"
+                          {...profileForm.register('department')}
+                        />
+                      </div>
+                    </div>
+
                     {/* Row 6: Your Address */}
                     <div className="space-y-1.5">
                       <Label htmlFor="profile-address" className="text-[13px] font-medium text-[#1d2d22]">
