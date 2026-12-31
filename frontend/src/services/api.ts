@@ -531,6 +531,24 @@ export const agencyApi = {
     });
     return res.data as Blob;
   },
+  getNotificationSettings: async () => {
+    const res = await api.get('/agency/settings/notifications');
+    return res.data;
+  },
+  updateNotificationSettings: async (data: Record<string, unknown>) => {
+    const res = await api.put('/agency/settings/notifications', data);
+    return res.data;
+  },
+  sendTestNotificationEmail: async (to?: string) => {
+    const res = await api.post('/agency/settings/notifications/test-email', {
+      ...(to ? { to } : {}),
+    });
+    return res.data;
+  },
+  sendTestSlackNotification: async () => {
+    const res = await api.post('/agency/settings/notifications/test-slack');
+    return res.data;
+  },
 };
 
 // HTML Content Calendar Imports

@@ -9,6 +9,7 @@ import { z } from 'zod';
 import toast from 'react-hot-toast';
 import {
   AlertCircle,
+  Bell,
   Bot,
   Building2,
   CheckSquare,
@@ -48,6 +49,7 @@ import {
   type BusinessAddressItem,
 } from '@/components/settings/BusinessAddressPanel';
 import { DatabaseBackupPanel } from '@/components/settings/DatabaseBackupPanel';
+import { NotificationSettingsPanel } from '@/components/settings/NotificationSettingsPanel';
 import {
   DocumentsPanel,
   EmergencyContactsPanel,
@@ -754,6 +756,13 @@ export default function SettingsPage() {
           label: 'AI Settings',
           description: 'Configure AI providers, model routing, and monthly usage limits.',
           icon: Bot,
+          adminBadge: true,
+        },
+        {
+          id: 'notifications',
+          label: 'Notification Settings',
+          description: 'Configure Email SMTP, Slack, Push, and real-time notification channels.',
+          icon: Bell,
           adminBadge: true,
         }
       );
@@ -1944,6 +1953,12 @@ export default function SettingsPage() {
         {isAgencyAdmin && (
           <TabsContent value="roles" className="space-y-6">
             <RolesPermissionsPanel canEdit={canEditAgency || isAgencyAdmin} />
+          </TabsContent>
+        )}
+
+        {isAgencyAdmin && (
+          <TabsContent value="notifications" className="space-y-6">
+            <NotificationSettingsPanel />
           </TabsContent>
         )}
 
